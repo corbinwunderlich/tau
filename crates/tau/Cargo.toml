@@ -1,0 +1,4 @@
+[package]
+name = "tau"
+version.workspace = true
+edition.workspace = true
