@@ -3,9 +3,9 @@ name = "tau"
 version.workspace = true
 edition.workspace = true
 
+[dependencies]
+lasso = { version = "0.7.3", default-features = false, features = ["no-std"] }
+
 [features]
 default = ["std"]
 std = []
-
-[dependencies]
-lasso = { version = "0.7.3", features = ["no-std"] }
