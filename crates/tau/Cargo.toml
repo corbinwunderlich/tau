@@ -2,3 +2,10 @@
 name = "tau"
 version.workspace = true
 edition.workspace = true
+
+[features]
+default = ["std"]
+std = []
+
+[dependencies]
+lasso = { version = "0.7.3", features = ["no-std"] }
