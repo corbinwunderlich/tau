@@ -45,5 +45,5 @@ BinaryLiteral      ::= "0" [bB] [01]+
 STRING_LITERAL    ::= '"' (Char - ('"' | "\") | Escape)* '"'
 CHARACTER_LITERAL ::= "'" (Char - ("'" | "\" | Newline) | Escape) "'"
 
-Escape ::= "\" ("0" | "a" | "b" | "n" | "t" | "r" | "\" | "'" | '"')
+Escape ::= "\" ("0" | "n" | "t" | "r" | "\" | "'" | '"')
          | "\x" HexDigit HexDigit

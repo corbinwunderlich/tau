@@ -5,4 +5,5 @@ extern crate alloc;
 #[cfg(feature = "std")]
 extern crate std;
 
-mod lexer;
+pub mod lexer;
+pub mod source;
