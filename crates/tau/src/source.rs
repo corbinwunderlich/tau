@@ -22,6 +22,12 @@ pub struct Span {
     pub end: Pos,
 }
 
+impl Span {
+    pub fn new(start: Pos, end: Pos) -> Self {
+        Self { start, end }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Location {
     pub line: NonZeroUsize,

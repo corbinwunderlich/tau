@@ -10,7 +10,9 @@ use tau::{
 
 #[test]
 fn lex_string_literal() {
-    let (lexer, tokens) = common::lex(r#""test""#);
+    let (pool, diagnostics, tokens) = common::lex(r#""test""#);
+
+    check!(diagnostics.count() == 0);
 
     assert!(tokens.len() == 2);
 
@@ -21,14 +23,16 @@ fn lex_string_literal() {
             end: source::Pos::new(6)
         }
     );
-    check!(lexer.pool().resolve_string(&index) == "test");
+    check!(pool.resolve_string(&index) == "test");
 
     check!(tokens[1] == Token::Eof);
 }
 
 #[test]
 fn lex_string_literal_with_escaped_double_quote() {
-    let (lexer, tokens) = common::lex(r#""test\"""#);
+    let (pool, diagnostics, tokens) = common::lex(r#""test\"""#);
+
+    check!(diagnostics.count() == 0);
 
     assert!(tokens.len() == 2);
 
@@ -39,14 +43,16 @@ fn lex_string_literal_with_escaped_double_quote() {
             end: source::Pos::new(8)
         }
     );
-    check!(lexer.pool().resolve_string(&index) == r#"test""#);
+    check!(pool.resolve_string(&index) == r#"test""#);
 
     check!(tokens[1] == Token::Eof);
 }
 
 #[test]
 fn lex_empty_chraracter_literal() {
-    let (_, tokens) = common::lex("''");
+    let (_, diagnostics, tokens) = common::lex("''");
+
+    check!(diagnostics.count() == 1);
 
     assert!(tokens.len() == 2);
 
@@ -56,7 +62,9 @@ fn lex_empty_chraracter_literal() {
 
 #[test]
 fn lex_basic_character_literal() {
-    let (_, tokens) = common::lex("'a'");
+    let (_, diagnostics, tokens) = common::lex("'a'");
+
+    check!(diagnostics.count() == 0);
 
     assert!(tokens.len() == 2);
 
@@ -73,7 +81,9 @@ fn lex_basic_character_literal() {
 
 #[test]
 fn lex_character_literal_with_escaped_single_quote() {
-    let (_, tokens) = common::lex("'\\''");
+    let (_, diagnostics, tokens) = common::lex("'\\''");
+
+    check!(diagnostics.count() == 0);
 
     assert!(tokens.len() == 2);
 
@@ -90,7 +100,9 @@ fn lex_character_literal_with_escaped_single_quote() {
 
 #[test]
 fn lex_character_literal_with_escaped_newline() {
-    let (_, tokens) = common::lex("'\\n'");
+    let (_, diagnostics, tokens) = common::lex("'\\n'");
+
+    check!(diagnostics.count() == 0);
 
     assert!(tokens.len() == 2);
 
@@ -107,7 +119,9 @@ fn lex_character_literal_with_escaped_newline() {
 
 #[test]
 fn lex_character_literal_with_hex_code() {
-    let (_, tokens) = common::lex("'\\x2a'");
+    let (_, diagnostics, tokens) = common::lex("'\\x2a'");
+
+    check!(diagnostics.count() == 0);
 
     assert!(tokens.len() == 2);
 
@@ -124,7 +138,9 @@ fn lex_character_literal_with_hex_code() {
 
 #[test]
 fn lex_decimal_integer_literal() {
-    let (_, tokens) = common::lex("358");
+    let (_, diagnostics, tokens) = common::lex("358");
+
+    check!(diagnostics.count() == 0);
 
     assert!(tokens.len() == 2);
 
@@ -141,7 +157,9 @@ fn lex_decimal_integer_literal() {
 
 #[test]
 fn lex_binary_integer_literal() {
-    let (_, tokens) = common::lex("0b100101");
+    let (_, diagnostics, tokens) = common::lex("0b100101");
+
+    check!(diagnostics.count() == 0);
 
     assert!(tokens.len() == 2);
 
@@ -158,7 +176,9 @@ fn lex_binary_integer_literal() {
 
 #[test]
 fn lex_octal_integer_literal() {
-    let (_, tokens) = common::lex("0o641");
+    let (_, diagnostics, tokens) = common::lex("0o641");
+
+    check!(diagnostics.count() == 0);
 
     assert!(tokens.len() == 2);
 
@@ -175,7 +195,9 @@ fn lex_octal_integer_literal() {
 
 #[test]
 fn lex_hex_integer_literal() {
-    let (_, tokens) = common::lex("0x2b79");
+    let (_, diagnostics, tokens) = common::lex("0x2b79");
+
+    check!(diagnostics.count() == 0);
 
     assert!(tokens.len() == 2);
 
@@ -192,7 +214,9 @@ fn lex_hex_integer_literal() {
 
 #[test]
 fn lex_identifier() {
-    let (lexer, tokens) = common::lex("testident");
+    let (pool, diagnostics, tokens) = common::lex("testident");
+
+    check!(diagnostics.count() == 0);
 
     assert!(tokens.len() == 2);
 
@@ -203,14 +227,16 @@ fn lex_identifier() {
             end: source::Pos::new(9)
         }
     );
-    check!(lexer.pool().resolve_identifier(&index) == "testident");
+    check!(pool.resolve_identifier(&index) == "testident");
 
     check!(tokens[1] == Token::Eof);
 }
 
 #[test]
 fn lex_type() {
-    let (lexer, tokens) = common::lex("Int");
+    let (pool, diagnostics, tokens) = common::lex("Int");
+
+    check!(diagnostics.count() == 0);
 
     assert!(tokens.len() == 2);
 
@@ -221,14 +247,16 @@ fn lex_type() {
             end: source::Pos::new(3)
         }
     );
-    check!(lexer.pool().resolve_identifier(&index) == "Int");
+    check!(pool.resolve_identifier(&index) == "Int");
 
     check!(tokens[1] == Token::Eof);
 }
 
 #[test]
 fn lex_keyword() {
-    let (_, tokens) = common::lex("func");
+    let (_, diagnostics, tokens) = common::lex("func");
+
+    check!(diagnostics.count() == 0);
 
     assert!(tokens.len() == 2);
 
@@ -245,7 +273,9 @@ fn lex_keyword() {
 
 #[test]
 fn lex_literal_token() {
-    let (_, tokens) = common::lex("/");
+    let (_, diagnostics, tokens) = common::lex("/");
+
+    check!(diagnostics.count() == 0);
 
     assert!(tokens.len() == 2);
 
@@ -262,7 +292,9 @@ fn lex_literal_token() {
 
 #[test]
 fn lexer_skips_whitespace() {
-    let (_, tokens) = common::lex("     ");
+    let (_, diagnostics, tokens) = common::lex("     ");
+
+    check!(diagnostics.count() == 0);
 
     assert!(tokens.len() == 1);
     check!(tokens[0] == Token::Eof);
@@ -270,10 +302,12 @@ fn lexer_skips_whitespace() {
 
 #[test]
 fn lexer_skips_comments() {
-    let (_, tokens) = common::lex(indoc! {"
+    let (_, diagnostics, tokens) = common::lex(indoc! {"
         # first comment
         # second comment
     "});
+
+    check!(diagnostics.count() == 0);
 
     assert!(tokens.len() == 1);
     check!(tokens[0] == Token::Eof);

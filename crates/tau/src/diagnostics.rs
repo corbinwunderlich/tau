@@ -1,0 +1,34 @@
+use core::fmt;
+
+use alloc::{boxed::Box, vec::Vec};
+
+use crate::source;
+
+pub enum Level {
+    Error,
+    Warning,
+}
+
+pub trait Diagnostic: fmt::Display {
+    fn level(&self) -> Level;
+    fn span(&self) -> source::Span;
+}
+
+#[derive(Default)]
+pub struct Diagnostics {
+    items: Vec<Box<dyn Diagnostic>>,
+}
+
+impl Diagnostics {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn add(&mut self, diagnostic: impl Diagnostic + 'static) {
+        self.items.push(Box::new(diagnostic));
+    }
+
+    pub fn count(&self) -> usize {
+        self.items.len()
+    }
+}

@@ -1,13 +1,15 @@
 use tau::{
-    lexer::{Lexer, token::TokenStream},
+    diagnostics::Diagnostics,
+    lexer::{Lexer, pool::Pool, token::TokenStream},
     source,
 };
 
-pub fn lex(text: impl Into<Box<str>>) -> (Lexer<'static>, TokenStream) {
+pub fn lex(text: impl Into<Box<str>>) -> (Pool, &'static mut Diagnostics, TokenStream) {
     let entry = Box::leak(Box::new(source::Entry::new("", text)));
+    let diagnostics = Box::leak(Box::new(Diagnostics::new()));
 
-    let mut lexer = Lexer::new(entry);
+    let mut lexer = Lexer::new(entry, diagnostics);
     let tokens = lexer.lex();
 
-    (lexer, tokens)
+    (lexer.pool(), diagnostics, tokens)
 }

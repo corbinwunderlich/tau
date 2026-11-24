@@ -6,12 +6,11 @@ edition.workspace = true
 [dependencies]
 lasso = { version = "0.7.3", default-features = false, features = ["no-std"] }
 phf = { version = "0.14.0", default-features = false, features = ["macros"] }
-thiserror = { version = "2.0.21", default-features = false }
-
-[features]
-default = ["std"]
-std = ["phf/std", "thiserror/std"]
 
 [dev-dependencies]
 assert2 = "0.4.1"
 indoc = "2"
+
+[features]
+default = ["std"]
+std = ["phf/std"]
