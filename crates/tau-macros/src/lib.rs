@@ -9,7 +9,7 @@ pub fn derive_diagnostic(input: TokenStream) -> TokenStream {
     let ident = &input.ident;
     let (impl_generics, ty_generics, where_clause) = input.generics.split_for_impl();
 
-    let mut level: Option<Variant> = None;
+    let mut severity: Option<Variant> = None;
     let mut msg: Option<LitStr> = None;
 
     for attr in &input.attrs {
@@ -18,8 +18,8 @@ pub fn derive_diagnostic(input: TokenStream) -> TokenStream {
         }
 
         attr.parse_nested_meta(|meta| {
-            if meta.path.is_ident("level") {
-                level = Some(meta.value()?.parse()?);
+            if meta.path.is_ident("severity") {
+                severity = Some(meta.value()?.parse()?);
 
                 return Ok(());
             }
@@ -35,7 +35,7 @@ pub fn derive_diagnostic(input: TokenStream) -> TokenStream {
         .unwrap();
     }
 
-    let level = level.expect("level field must be provided");
+    let severity = severity.expect("severity field must be provided");
     let msg = msg.expect("msg field must be provided");
 
     let fields: Vec<_> = match &input.data {
@@ -74,8 +74,8 @@ pub fn derive_diagnostic(input: TokenStream) -> TokenStream {
         }
 
         impl #impl_generics crate::diagnostics::Diagnostic for #ident #ty_generics #where_clause {
-            fn level(&self) -> crate::diagnostics::Level {
-                crate::diagnostics::Level::#level
+            fn severity(&self) -> crate::diagnostics::Severity {
+                crate::diagnostics::Severity::#severity
             }
 
             fn span(&self) -> crate::source::Span {

@@ -4,13 +4,13 @@ use alloc::{boxed::Box, vec::Vec};
 
 use crate::source;
 
-pub enum Level {
+pub enum Severity {
     Error,
     Warning,
 }
 
 pub trait Diagnostic: fmt::Display {
-    fn level(&self) -> Level;
+    fn severity(&self) -> Severity;
     fn span(&self) -> source::Span;
 }
 
