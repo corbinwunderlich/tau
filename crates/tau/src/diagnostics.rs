@@ -25,6 +25,12 @@ impl Diagnostics {
     }
 
     pub fn add(&mut self, diagnostic: impl Diagnostic + 'static) {
+        const MAX_ERRORS: usize = 20;
+
+        if self.count() >= MAX_ERRORS {
+            return;
+        }
+
         self.items.push(Box::new(diagnostic));
     }
 
