@@ -1,4 +1,4 @@
-use core::num::NonZeroUsize;
+use core::num::NonZeroU32;
 
 use alloc::vec::Vec;
 
@@ -7,11 +7,11 @@ pub use entry::Entry;
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct Pos {
-    pub offset: usize,
+    pub offset: u32,
 }
 
 impl Pos {
-    pub fn new(offset: usize) -> Self {
+    pub fn new(offset: u32) -> Self {
         Self { offset }
     }
 }
@@ -30,12 +30,12 @@ impl Span {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Location {
-    pub line: NonZeroUsize,
-    pub col: NonZeroUsize,
+    pub line: NonZeroU32,
+    pub col: NonZeroU32,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub struct Id(usize);
+pub struct Id(u32);
 
 #[derive(Default, Clone)]
 pub struct Map {
@@ -50,10 +50,10 @@ impl Map {
     pub fn add(&mut self, entry: Entry) -> Id {
         self.entries.push(entry);
 
-        Id(self.entries.len() - 1)
+        Id(self.entries.len() as u32 - 1)
     }
 
     pub fn get(&self, id: Id) -> &Entry {
-        &self.entries[id.0]
+        &self.entries[id.0 as usize]
     }
 }

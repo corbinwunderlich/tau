@@ -1,4 +1,4 @@
-use core::num::NonZeroUsize;
+use core::num::NonZeroU32;
 
 use alloc::boxed::Box;
 
@@ -6,7 +6,7 @@ use crate::source::{Location, Pos};
 
 #[derive(Clone)]
 pub struct Entry {
-    line_offsets: Box<[usize]>,
+    line_offsets: Box<[u32]>,
 
     pub name: Box<str>,
     pub text: Box<str>,
@@ -19,7 +19,7 @@ impl Entry {
         Entry {
             line_offsets: text
                 .lines()
-                .map(|line| line.as_ptr() as usize - (text.as_ptr() as usize))
+                .map(|line| line.as_ptr() as u32 - (text.as_ptr() as u32))
                 .collect(),
 
             name: name.into(),
@@ -27,16 +27,16 @@ impl Entry {
         }
     }
 
-    fn find_line_start_idx(&self, offset: usize) -> usize {
-        self.line_offsets.partition_point(|start| *start <= offset) - 1
+    fn find_line_start_idx(&self, offset: u32) -> u32 {
+        self.line_offsets.partition_point(|start| *start <= offset) as u32 - 1
     }
 
     pub fn resolve(&self, pos: Pos) -> Location {
         let line = self.find_line_start_idx(pos.offset);
 
         Location {
-            line: NonZeroUsize::new(line + 1).unwrap(),
-            col: NonZeroUsize::new(pos.offset - self.line_offsets[line] + 1).unwrap(),
+            line: NonZeroU32::new(line + 1).unwrap(),
+            col: NonZeroU32::new(pos.offset - self.line_offsets[line as usize] + 1).unwrap(),
         }
     }
 }
@@ -75,8 +75,8 @@ mod tests {
         check!(
             entry.resolve(Pos::new(6))
                 == Location {
-                    line: NonZeroUsize::new(2).unwrap(),
-                    col: NonZeroUsize::new(1).unwrap()
+                    line: NonZeroU32::new(2).unwrap(),
+                    col: NonZeroU32::new(1).unwrap()
                 }
         );
     }

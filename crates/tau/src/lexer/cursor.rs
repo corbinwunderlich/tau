@@ -18,24 +18,32 @@ impl<'src> Cursor<'src> {
     }
 
     pub fn current(&self) -> Option<char> {
-        self.entry.text.get(self.pos.offset..)?.chars().nth(0)
+        self.entry
+            .text
+            .get(self.pos.offset as usize..)?
+            .chars()
+            .nth(0)
     }
 
     pub fn peek(&self) -> Option<char> {
-        self.entry.text.get(self.pos.offset..)?.chars().nth(1)
+        self.entry
+            .text
+            .get(self.pos.offset as usize..)?
+            .chars()
+            .nth(1)
     }
 
     pub fn advance(&mut self) {
         self.advance_by(1)
     }
 
-    pub fn advance_by(&mut self, count: usize) {
+    pub fn advance_by(&mut self, count: u32) {
         for _ in 0..count {
             let Some(c) = self.current() else {
                 break;
             };
 
-            self.pos.offset += c.len_utf8();
+            self.pos.offset += c.len_utf8() as u32;
         }
     }
 
@@ -61,13 +69,13 @@ impl<'src> Cursor<'src> {
         if self
             .entry
             .text
-            .get(self.pos.offset..)
+            .get(self.pos.offset as usize..)
             .is_none_or(|rest| !rest.starts_with(expected))
         {
             return false;
         }
 
-        self.advance_by(expected.chars().count());
+        self.advance_by(expected.chars().count() as u32);
 
         true
     }
@@ -86,7 +94,7 @@ impl<'src> Cursor<'src> {
         self.slice(start)
     }
 
-    pub fn take(&mut self, count: usize) -> &'src str {
+    pub fn take(&mut self, count: u32) -> &'src str {
         let start = self.pos;
 
         self.advance_by(count);
@@ -95,7 +103,7 @@ impl<'src> Cursor<'src> {
     }
 
     pub fn slice(&self, from: source::Pos) -> &'src str {
-        &self.entry.text[from.offset..self.pos.offset]
+        &self.entry.text[from.offset as usize..self.pos.offset as usize]
     }
 }
 
