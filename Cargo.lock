@@ -286,6 +286,15 @@ dependencies = [
  "indoc",
  "lasso",
  "phf",
+ "tau_macros",
+]
+
+[[package]]
+name = "tau_macros"
+version = "0.1.0"
+dependencies = [
+ "quote",
+ "syn 2.0.119",
 ]
 
 [[package]]
