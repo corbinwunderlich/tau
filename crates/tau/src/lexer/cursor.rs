@@ -130,14 +130,18 @@ mod tests {
 
     #[test]
     fn test_advance() {
-        let entry = source::Entry::new("", "test");
+        let entry = source::Entry::new("", "tést");
         let mut cursor = Cursor::new(&entry);
 
         check!(let Some('t') = cursor.current());
 
         cursor.advance();
 
-        check!(let Some('e') = cursor.current());
+        check!(let Some('é') = cursor.current());
+
+        check!(cursor.pos().offset == 1);
+        cursor.advance_by(100);
+        check!(cursor.pos().offset == 5);
     }
 
     #[test]

@@ -146,6 +146,8 @@ impl<'src, 'diag> Lexer<'src, 'diag> {
 
     fn read_symbol(&mut self) -> Result<Token> {
         let Some(symbol) = Symbol::lookup(&mut self.cursor) else {
+            self.cursor.advance();
+
             return Err(InvalidToken::new().into());
         };
 
@@ -228,8 +230,8 @@ impl<'src, 'diag> Lexer<'src, 'diag> {
                 return Err(UnexpectedToken::new("'", Token::Eof.to_string()).into());
             }
             Some('\'') => return Err(EmptyCharacterLiteral::new().into()),
-            Some('\\') => self.read_escape_sequence()?,
-            Some(c) => c,
+            Some('\\') => self.read_escape_sequence(),
+            Some(c) => Ok(c),
         };
 
         if !self.cursor.match_char('\'') {
@@ -244,7 +246,7 @@ impl<'src, 'diag> Lexer<'src, 'diag> {
             .into());
         }
 
-        Ok(Token::Literal(Literal::Character(value)))
+        Ok(Token::Literal(Literal::Character(value?)))
     }
 
     fn next_token(&mut self) -> (Token, source::Span) {

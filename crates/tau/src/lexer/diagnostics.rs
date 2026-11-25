@@ -30,7 +30,7 @@ pub struct IntegerLiteralTooLarge;
 pub struct EmptyCharacterLiteral;
 
 #[derive(Diagnostic)]
-#[diagnostic(severity = Error, msg = "expected {expected}, found {found}")]
+#[diagnostic(severity = Error, msg = "expected `{expected}`, found {found}")]
 pub struct UnexpectedToken {
     expected: &'static str,
     found: String,

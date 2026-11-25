@@ -108,12 +108,12 @@ macro_rules! define_symbols {
                     }
                 };
 
-                for symbol in SYMBOLS {
-                    if !cursor.match_str(symbol.0) {
+                for (lexeme, symbol) in SYMBOLS {
+                    if !cursor.match_str(lexeme) {
                         continue;
                     }
 
-                    return Some(symbol.1);
+                    return Some(*symbol);
                 }
 
                 None
