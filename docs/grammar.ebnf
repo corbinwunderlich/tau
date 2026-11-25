@@ -18,7 +18,6 @@ Term         ::= Factor (("*" | "/") Factor)*
 Factor       ::= FunctionCall
                | IDENT
                | STRING_LITERAL
-               | CHARACTER_LITERAL
                | INTEGER_LITERAL
                | Group
 FunctionCall ::= IDENT "(" (Expr ("," Expr)*)? ")"
@@ -43,7 +42,6 @@ OctalLiteral       ::= "0" [oO] [0-7]+
 BinaryLiteral      ::= "0" [bB] [01]+
 
 STRING_LITERAL    ::= '"' (Char - ('"' | "\") | Escape)* '"'
-CHARACTER_LITERAL ::= "'" (Char - ("'" | "\" | Newline) | Escape) "'"
 
-Escape ::= "\" ("0" | "n" | "t" | "r" | "\" | "'" | '"')
+Escape ::= "\" ("0" | "n" | "t" | "r" | "\" | '"')
          | "\x" HexDigit HexDigit

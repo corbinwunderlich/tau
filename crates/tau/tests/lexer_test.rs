@@ -26,106 +26,69 @@ fn string_literal() {
     );
 
     check!(
-        dump(r#""test"#)
+        dump(r#""\0" "\n" "\t" "\r" "\\" "\"""#)
             == indoc! {r#"
-                0..5 Invalid
-                5..5 Eof
-                ---
-                error @ 0..5: expected `"`, found end of file
-            "#}
-    );
-}
-
-#[test]
-fn chraracter_literal() {
-    check!(
-        dump("'a'")
-            == indoc! {r#"
-                0..3 Literal(Character('a'))
-                3..3 Eof
-                ---
-            "#}
-    );
-
-    check!(
-        dump(r#"'\"#)
-            == indoc! {r#"
-                0..2 Invalid
-                2..2 Eof
-                ---
-                error @ 0..2: expected `'`, found end of file
-            "#}
-    );
-
-    check!(
-        dump(r#"'\''"#)
-            == indoc! {r#"
-                0..4 Literal(Character('\''))
-                4..4 Eof
-                ---
-            "#}
-    );
-
-    check!(
-        dump(r#"'\0' '\n' '\t' '\r' '\\' '\"'"#)
-            == indoc! {r#"
-                0..4 Literal(Character('\0'))
-                5..9 Literal(Character('\n'))
-                10..14 Literal(Character('\t'))
-                15..19 Literal(Character('\r'))
-                20..24 Literal(Character('\\'))
-                25..29 Literal(Character('"'))
+                0..4 Literal(String("\0"))
+                5..9 Literal(String("\n"))
+                10..14 Literal(String("\t"))
+                15..19 Literal(String("\r"))
+                20..24 Literal(String("\\"))
+                25..29 Literal(String("\""))
                 29..29 Eof
                 ---
             "#}
     );
 
     check!(
-        dump(r#"'\f'"#)
+        dump(r#""\f""#)
             == indoc! {r#"
-                0..4 Invalid
+                0..3 Invalid
+                3..4 Invalid
                 4..4 Eof
                 ---
-                error @ 0..4: bad escape sequence
+                error @ 0..3: bad escape sequence
+                error @ 3..4: expected `"`, found end of file
             "#}
     );
 
     check!(
-        dump(r#"'\x2a'"#)
+        dump(r#""\x2a""#)
             == indoc! {r#"
-                0..6 Literal(Character('*'))
+                0..6 Literal(String("*"))
                 6..6 Eof
                 ---
             "#}
     );
 
     check!(
-        dump(r#"'\xfg'"#)
-            == indoc! {r#"
-                0..6 Invalid
-                6..6 Eof
-                ---
-                error @ 0..6: invalid hex escape sequence
-            "#}
-    );
-
-    check!(
-        dump("'")
-            == indoc! {r#"
-                0..1 Invalid
-                1..1 Eof
-                ---
-                error @ 0..1: expected `'`, found end of file
-            "#}
-    );
-
-    check!(
-        dump("''")
+        dump(r#""\"#)
             == indoc! {r#"
                 0..2 Invalid
                 2..2 Eof
                 ---
-                error @ 0..2: empty character literal
+                error @ 0..2: unterminated escape sequence
+            "#}
+    );
+
+    check!(
+        dump(r#""\xfg""#)
+            == indoc! {r#"
+                0..5 Invalid
+                5..6 Invalid
+                6..6 Eof
+                ---
+                error @ 0..5: invalid hex escape sequence
+                error @ 5..6: expected `"`, found end of file
+            "#}
+    );
+
+    check!(
+        dump(r#""test"#)
+            == indoc! {r#"
+                0..5 Invalid
+                5..5 Eof
+                ---
+                error @ 0..5: expected `"`, found end of file
             "#}
     );
 }

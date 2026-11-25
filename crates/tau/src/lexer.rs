@@ -111,7 +111,6 @@ impl<'src, 'diag> Lexer<'src, 'diag> {
             Some('t') => Ok('\t'),
             Some('r') => Ok('\r'),
             Some('\\') => Ok('\\'),
-            Some('\'') => Ok('\''),
             Some('"') => Ok('"'),
             Some('x') => {
                 let digits = self.cursor.take(2);
@@ -220,35 +219,6 @@ impl<'src, 'diag> Lexer<'src, 'diag> {
         )))
     }
 
-    fn read_character(&mut self) -> Result<Token> {
-        self.cursor.advance();
-
-        let character = self.cursor.bump();
-
-        let value = match character {
-            None => {
-                return Err(UnexpectedToken::new("'", Token::Eof.to_string()).into());
-            }
-            Some('\'') => return Err(EmptyCharacterLiteral::new().into()),
-            Some('\\') => self.read_escape_sequence(),
-            Some(c) => Ok(c),
-        };
-
-        if !self.cursor.match_char('\'') {
-            let current = self.cursor.current();
-
-            return Err(UnexpectedToken::new(
-                "'",
-                current
-                    .map(|c| c.to_string())
-                    .unwrap_or(Token::Eof.to_string()),
-            )
-            .into());
-        }
-
-        Ok(Token::Literal(Literal::Character(value?)))
-    }
-
     fn next_token(&mut self) -> (Token, source::Span) {
         let current = self.cursor.current();
 
@@ -259,7 +229,6 @@ impl<'src, 'diag> Lexer<'src, 'diag> {
             Some(c) if c.is_alphabetic() => Ok(self.read_word()),
             Some(c) if c.is_ascii_digit() => self.read_number(),
             Some('"') => self.read_string(),
-            Some('\'') => self.read_character(),
             Some(_) => self.read_symbol(),
         }
         .unwrap_or_else(|diagnostic| {

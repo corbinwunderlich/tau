@@ -135,7 +135,6 @@ define_symbols! {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Literal {
     String(pool::Index),
-    Character(char),
     Integer(u64),
 }
 
@@ -143,7 +142,6 @@ impl fmt::Display for Literal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::String(_) => "string literal",
-            Self::Character(_) => "character literal",
             Self::Integer(_) => "integer literal",
         })
     }
