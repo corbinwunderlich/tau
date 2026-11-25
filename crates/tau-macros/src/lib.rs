@@ -82,6 +82,12 @@ pub fn derive_diagnostic(input: TokenStream) -> TokenStream {
                 self.span
             }
         }
+
+        impl #impl_generics ::core::convert::From<#ident #ty_generics #where_clause> for ::alloc::boxed::Box<dyn crate::diagnostics::Diagnostic> {
+            fn from(diagnostic: #ident #ty_generics) -> Self {
+                ::alloc::boxed::Box::new(diagnostic)
+            }
+        }
     };
 
     TokenStream::from(expanded)

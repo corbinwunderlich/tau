@@ -8,29 +8,31 @@ use crate::{
     source,
 };
 
-pub type TokenStream = Box<[Token]>;
+pub type TokenStream = Box<[(Token, source::Span)]>;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Token {
-    Keyword(source::Span, Keyword),
-    Symbol(source::Span, Symbol),
-    Literal(source::Span, Literal),
+    Keyword(Keyword),
+    Symbol(Symbol),
+    Literal(Literal),
 
-    Identifier(source::Span, pool::Index),
-    Type(source::Span, pool::Index),
+    Identifier(pool::Index),
+    Type(pool::Index),
 
     Eof,
+
+    #[default]
     Invalid,
 }
 
 impl fmt::Display for Token {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Keyword(_, keyword) => keyword.fmt(f),
-            Self::Symbol(_, symbol) => symbol.fmt(f),
-            Self::Literal(_, literal) => literal.fmt(f),
-            Self::Identifier(..) => f.write_str("identifier"),
-            Self::Type(..) => f.write_str("type"),
+            Self::Keyword(keyword) => keyword.fmt(f),
+            Self::Symbol(symbol) => symbol.fmt(f),
+            Self::Literal(literal) => literal.fmt(f),
+            Self::Identifier(_) => f.write_str("identifier"),
+            Self::Type(_) => f.write_str("type"),
             Self::Eof => f.write_str("end of file"),
             Self::Invalid => f.write_str("invalid token"),
         }

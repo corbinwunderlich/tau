@@ -1,11 +1,12 @@
 use alloc::{
+    boxed::Box,
     string::{String, ToString},
     vec::Vec,
 };
 use core::fmt;
 
 use crate::{
-    diagnostics::Diagnostics,
+    diagnostics::{Diagnostic, Diagnostics},
     lexer::{
         cursor::Cursor,
         diagnostics::*,
@@ -46,6 +47,8 @@ pub struct Lexer<'src, 'diag> {
     diagnostics: &'diag mut Diagnostics,
 }
 
+type Result<T> = core::result::Result<T, Box<dyn Diagnostic>>;
+
 impl<'src, 'diag> Lexer<'src, 'diag> {
     pub fn new(source_entry: &'src source::Entry, diagnostics: &'diag mut Diagnostics) -> Self {
         Self {
@@ -57,7 +60,7 @@ impl<'src, 'diag> Lexer<'src, 'diag> {
     }
 
     pub fn lex(&mut self) -> TokenStream {
-        let mut tokens: Vec<Token> = Vec::new();
+        let mut tokens: Vec<(Token, source::Span)> = Vec::new();
 
         loop {
             self.skip_whitespace_and_tokens();
@@ -66,7 +69,7 @@ impl<'src, 'diag> Lexer<'src, 'diag> {
 
             tokens.push(token);
 
-            if matches!(token, Token::Eof) {
+            if token.0 == Token::Eof {
                 break;
             }
         }
@@ -98,79 +101,62 @@ impl<'src, 'diag> Lexer<'src, 'diag> {
         }
     }
 
-    fn read_escape_sequence(&mut self) -> Option<char> {
+    fn read_escape_sequence(&mut self) -> Result<char> {
         let start = self.cursor.pos();
 
         let character = self.cursor.bump();
 
         match character {
-            None => {
-                self.diagnostics
-                    .add(UnterminatedEscapeSequence::new(self.span_from(start)));
-
-                None
-            }
-            Some('0') => Some('\0'),
-            Some('n') => Some('\n'),
-            Some('t') => Some('\t'),
-            Some('r') => Some('\r'),
-            Some('\\') => Some('\\'),
-            Some('\'') => Some('\''),
-            Some('"') => Some('"'),
+            None => Err(UnterminatedEscapeSequence::new(self.span_from(start)).into()),
+            Some('0') => Ok('\0'),
+            Some('n') => Ok('\n'),
+            Some('t') => Ok('\t'),
+            Some('r') => Ok('\r'),
+            Some('\\') => Ok('\\'),
+            Some('\'') => Ok('\''),
+            Some('"') => Ok('"'),
             Some('x') => {
                 let digits = self.cursor.take(2);
 
                 let Ok(value) = u8::from_str_radix(digits, 16) else {
-                    self.diagnostics
-                        .add(InvalidHexEscapeSequence::new(self.span_from(start)));
-
-                    return None;
+                    return Err(InvalidHexEscapeSequence::new(self.span_from(start)).into());
                 };
 
-                Some(char::from(value))
+                Ok(char::from(value))
             }
-            _ => {
-                self.diagnostics
-                    .add(BadEscapeSequence::new(self.span_from(start)));
-
-                None
-            }
+            _ => Err(BadEscapeSequence::new(self.span_from(start)).into()),
         }
     }
 
     fn read_word(&mut self) -> Token {
-        let start = self.cursor.pos();
         let word = self.cursor.take_while(|c| c.is_alphanumeric());
 
         if word.chars().next().is_some_and(|c| c.is_uppercase()) {
             let index = self.pool.insert_identifier(word);
 
-            return Token::Type(self.span_from(start), index);
+            return Token::Type(index);
         }
 
         if let Some(keyword) = Keyword::lookup(word) {
-            return Token::Keyword(self.span_from(start), keyword);
+            return Token::Keyword(keyword);
         }
 
         let index = self.pool.insert_identifier(word);
 
-        Token::Identifier(self.span_from(start), index)
+        Token::Identifier(index)
     }
 
-    fn read_symbol(&mut self) -> Option<Token> {
+    fn read_symbol(&mut self) -> Result<Token> {
         let start = self.cursor.pos();
 
         let Some(symbol) = Symbol::lookup(&mut self.cursor) else {
-            self.diagnostics
-                .add(InvalidToken::new(self.span_from(start)));
-
-            return None;
+            return Err(InvalidToken::new(self.span_from(start)).into());
         };
 
-        Some(Token::Symbol(self.span_from(start), symbol))
+        Ok(Token::Symbol(symbol))
     }
 
-    fn read_number(&mut self) -> Option<Token> {
+    fn read_number(&mut self) -> Result<Token> {
         let start = self.cursor.pos();
 
         let base = if self.cursor.current().is_some_and(|c| c == '0') {
@@ -199,35 +185,23 @@ impl<'src, 'diag> Lexer<'src, 'diag> {
         let digits = self.cursor.take_while(|c| c.is_digit(base as u32));
 
         if digits.is_empty() {
-            self.diagnostics
-                .add(BadIntegerLiteral::new(self.span_from(start), base));
-
-            return None;
+            return Err(BadIntegerLiteral::new(self.span_from(start), base).into());
         }
 
         if self.cursor.current().is_some_and(|c| c.is_alphanumeric()) {
             self.cursor.take_while(|c| c.is_alphanumeric());
 
-            self.diagnostics
-                .add(BadIntegerLiteral::new(self.span_from(start), base));
-
-            return None;
+            return Err(BadIntegerLiteral::new(self.span_from(start), base).into());
         }
 
         let Ok(value) = u64::from_str_radix(digits, base as u32) else {
-            self.diagnostics
-                .add(IntegerLiteralTooLarge::new(self.span_from(start)));
-
-            return None;
+            return Err(IntegerLiteralTooLarge::new(self.span_from(start)).into());
         };
 
-        Some(Token::Literal(
-            self.span_from(start),
-            Literal::Integer(value),
-        ))
+        Ok(Token::Literal(Literal::Integer(value)))
     }
 
-    fn read_string(&mut self) -> Option<Token> {
+    fn read_string(&mut self) -> Result<Token> {
         let start = self.cursor.pos();
 
         self.cursor.advance();
@@ -239,13 +213,12 @@ impl<'src, 'diag> Lexer<'src, 'diag> {
 
             match character {
                 None => {
-                    self.diagnostics.add(UnexpectedToken::new(
+                    return Err(UnexpectedToken::new(
                         self.span_from(start),
                         "\"",
                         Token::Eof.to_string(),
-                    ));
-
-                    return None;
+                    )
+                    .into());
                 }
                 Some('"') => break,
                 Some('\\') => value.push(self.read_escape_sequence()?),
@@ -253,13 +226,12 @@ impl<'src, 'diag> Lexer<'src, 'diag> {
             }
         }
 
-        Some(Token::Literal(
-            self.span_from(start),
-            Literal::String(self.pool.insert_string(value)),
-        ))
+        Ok(Token::Literal(Literal::String(
+            self.pool.insert_string(value),
+        )))
     }
 
-    fn read_character(&mut self) -> Option<Token> {
+    fn read_character(&mut self) -> Result<Token> {
         let start = self.cursor.pos();
 
         self.cursor.advance();
@@ -268,20 +240,14 @@ impl<'src, 'diag> Lexer<'src, 'diag> {
 
         let value = match character {
             None => {
-                self.diagnostics.add(UnexpectedToken::new(
+                return Err(UnexpectedToken::new(
                     self.span_from(start),
                     "'",
                     Token::Eof.to_string(),
-                ));
-
-                return None;
+                )
+                .into());
             }
-            Some('\'') => {
-                self.diagnostics
-                    .add(EmptyCharacterLiteral::new(self.span_from(start)));
-
-                return None;
-            }
+            Some('\'') => return Err(EmptyCharacterLiteral::new(self.span_from(start)).into()),
             Some('\\') => self.read_escape_sequence()?,
             Some(c) => c,
         };
@@ -289,44 +255,38 @@ impl<'src, 'diag> Lexer<'src, 'diag> {
         if !self.cursor.match_char('\'') {
             let current = self.cursor.current();
 
-            self.diagnostics.add(UnexpectedToken::new(
+            return Err(UnexpectedToken::new(
                 self.span_from(start),
                 "'",
                 current
                     .map(|c| c.to_string())
                     .unwrap_or(Token::Eof.to_string()),
-            ));
-
-            return None;
+            )
+            .into());
         }
 
-        Some(Token::Literal(
-            self.span_from(start),
-            Literal::Character(value),
-        ))
+        Ok(Token::Literal(Literal::Character(value)))
     }
 
-    fn next_token(&mut self) -> Token {
+    fn next_token(&mut self) -> (Token, source::Span) {
         let current = self.cursor.current();
 
-        match current {
-            None => Token::Eof,
-            Some(character) => {
-                if character.is_alphabetic() {
-                    return self.read_word();
-                }
+        let start = self.cursor.pos();
 
-                if character.is_ascii_digit() {
-                    return self.read_number().unwrap_or(Token::Invalid);
-                }
-
-                match character {
-                    '"' => self.read_string(),
-                    '\'' => self.read_character(),
-                    _ => self.read_symbol(),
-                }
-                .unwrap_or(Token::Invalid)
-            }
+        let token = match current {
+            None => Ok(Token::Eof),
+            Some(c) if c.is_alphabetic() => Ok(self.read_word()),
+            Some(c) if c.is_ascii_digit() => self.read_number(),
+            Some('"') => self.read_string(),
+            Some('\'') => self.read_character(),
+            Some(_) => self.read_symbol(),
         }
+        .unwrap_or_else(|diagnostic| {
+            self.diagnostics.add(diagnostic);
+
+            Token::Invalid
+        });
+
+        (token, self.span_from(start))
     }
 }
