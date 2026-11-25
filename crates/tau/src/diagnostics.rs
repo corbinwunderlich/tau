@@ -6,14 +6,12 @@ use crate::source;
 
 pub enum Severity {
     Error,
-    Warning,
 }
 
 impl fmt::Display for Severity {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::Error => "error",
-            Self::Warning => "warning",
         })
     }
 }
@@ -59,5 +57,40 @@ impl fmt::Display for Diagnostics {
         }
 
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use assert2::check;
+    use tau_macros::Diagnostic;
+
+    use super::*;
+
+    #[derive(Diagnostic)]
+    #[diagnostic(severity = Error, msg = "test")]
+    struct TestDiagnostic;
+
+    #[test]
+    fn test_add() {
+        let mut diagnostics = Diagnostics::new();
+
+        for i in 0..20 {
+            diagnostics.add(
+                TestDiagnostic::new(),
+                source::Span::new(source::Pos::default(), source::Pos::default()),
+            );
+
+            check!(diagnostics.items.len() == i + 1);
+        }
+
+        check!(diagnostics.items.len() == 20);
+
+        diagnostics.add(
+            TestDiagnostic::new(),
+            source::Span::new(source::Pos::default(), source::Pos::default()),
+        );
+
+        check!(diagnostics.items.len() == 20);
     }
 }
