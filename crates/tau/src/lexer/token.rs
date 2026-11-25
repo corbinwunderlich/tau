@@ -50,12 +50,6 @@ macro_rules! define_keywords {
         }
 
         impl Keyword {
-            pub const fn lexeme(&self) -> &'static str {
-                match self {
-                    $(Self::$variant => $str),*
-                }
-            }
-
             pub fn lookup(identifier: &str) -> Option<Keyword> {
                 static KEYWORDS: phf::Map<&'static str, Keyword> = phf_map! {
                     $($str => Keyword::$variant),*
@@ -68,7 +62,7 @@ macro_rules! define_keywords {
         impl fmt::Display for Keyword {
             fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
                 f.write_str(match self {
-                    $(Self::$variant => concat!("`", $str, "`")),*
+                    $(Self::$variant => $str),*
                 })
             }
         }
@@ -89,12 +83,6 @@ macro_rules! define_symbols {
         }
 
         impl Symbol {
-            pub const fn lexeme(&self) -> &'static str {
-                match self {
-                    $(Self::$variant => $str),*
-                }
-            }
-
             pub fn lookup(cursor: &mut Cursor) -> Option<Self> {
                 const SYMBOLS: &[(&str, Symbol)] = &[$(($str, Symbol::$variant)),*];
 
@@ -123,7 +111,7 @@ macro_rules! define_symbols {
         impl fmt::Display for Symbol {
             fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
                 f.write_str(match self {
-                    $(Self::$variant => concat!("`", $str, "`")),*
+                    $(Self::$variant => $str),*
                 })
             }
         }
