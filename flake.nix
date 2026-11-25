@@ -64,7 +64,10 @@
         };
 
         devShells.default = pkgs.mkShell {
-          packages = with pkgs; [cargo] ++ config.pre-commit.settings.enabledPackages;
+          packages = with pkgs; [cargo cargo-llvm-cov] ++ config.pre-commit.settings.enabledPackages;
+
+          LLVM_COV = "${pkgs.llvm}/bin/llvm-cov";
+          LLVM_PROFDATA = "${pkgs.llvm}/bin/llvm-profdata";
 
           inherit (config.pre-commit) shellHook;
         };
