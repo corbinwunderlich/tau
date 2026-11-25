@@ -41,6 +41,7 @@ pub fn derive_diagnostic(input: TokenStream) -> TokenStream {
     let fields: Vec<_> = match &input.data {
         Data::Struct(s) => match &s.fields {
             Fields::Named(f) => f.named.iter().collect(),
+            Fields::Unit => Vec::new(),
             _ => panic!("not a named field"),
         },
         _ => panic!("not a struct"),
@@ -76,10 +77,6 @@ pub fn derive_diagnostic(input: TokenStream) -> TokenStream {
         impl #impl_generics crate::diagnostics::Diagnostic for #ident #ty_generics #where_clause {
             fn severity(&self) -> crate::diagnostics::Severity {
                 crate::diagnostics::Severity::#severity
-            }
-
-            fn span(&self) -> crate::source::Span {
-                self.span
             }
         }
 

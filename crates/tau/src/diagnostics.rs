@@ -11,12 +11,11 @@ pub enum Severity {
 
 pub trait Diagnostic: fmt::Display {
     fn severity(&self) -> Severity;
-    fn span(&self) -> source::Span;
 }
 
 #[derive(Default)]
 pub struct Diagnostics {
-    items: Vec<Box<dyn Diagnostic>>,
+    items: Vec<(Box<dyn Diagnostic>, source::Span)>,
 }
 
 impl Diagnostics {
@@ -24,14 +23,16 @@ impl Diagnostics {
         Self::default()
     }
 
-    pub fn add(&mut self, diagnostic: impl Into<Box<dyn Diagnostic>>) {
+    pub fn add(&mut self, diagnostic: impl Into<Box<dyn Diagnostic>>, span: source::Span) {
         const MAX_ERRORS: u16 = 20;
 
         if self.count() >= MAX_ERRORS {
+            self.items.shrink_to_fit();
+
             return;
         }
 
-        self.items.push(diagnostic.into());
+        self.items.push((diagnostic.into(), span));
     }
 
     pub fn count(&self) -> u16 {
