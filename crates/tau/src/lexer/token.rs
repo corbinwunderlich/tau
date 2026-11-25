@@ -4,7 +4,10 @@ use core::fmt;
 use phf::phf_map;
 
 use crate::{
-    lexer::{Cursor, pool},
+    lexer::{
+        Cursor,
+        pool::{self, Pool},
+    },
     source,
 };
 
@@ -155,5 +158,39 @@ impl fmt::Display for Literal {
             Self::Character(_) => "character literal",
             Self::Integer(_) => "integer literal",
         })
+    }
+}
+
+pub struct Dump<'a> {
+    tokens: &'a TokenStream,
+    pool: &'a Pool,
+}
+
+impl<'a> Dump<'a> {
+    pub fn new(tokens: &'a TokenStream, pool: &'a Pool) -> Self {
+        Self { tokens, pool }
+    }
+}
+
+impl fmt::Display for Dump<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        for (token, span) in self.tokens {
+            write!(f, "{}..{} ", span.start.offset, span.end.offset)?;
+
+            match token {
+                Token::Literal(Literal::String(index)) => {
+                    writeln!(f, "Literal(String({:?}))", self.pool.resolve_string(index))?
+                }
+                Token::Identifier(index) => {
+                    writeln!(f, "Identifier({:?})", self.pool.resolve_identifier(index))?;
+                }
+                Token::Type(index) => {
+                    writeln!(f, "Type({:?})", self.pool.resolve_identifier(index))?;
+                }
+                other => writeln!(f, "{other:?}")?,
+            }
+        }
+
+        Ok(())
     }
 }

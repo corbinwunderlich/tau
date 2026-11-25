@@ -1,244 +1,178 @@
 mod common;
 
-use assert2::{assert, check};
+use assert2::check;
 use indoc::indoc;
 
-use tau::{
-    lexer::token::{Keyword, Literal, Symbol, Token},
-    source,
-};
+use crate::common::dump;
 
 #[test]
-fn lex_string_literal() {
-    let (pool, diagnostics, tokens) = common::lex(r#""test""#);
+fn string_literal() {
+    check!(
+        dump(r#""test""#)
+            == indoc! {r#"
+                0..6 Literal(String("test"))
+                6..6 Eof
+                ---
+            "#}
+    );
 
-    check!(diagnostics.count() == 0);
-
-    assert!(tokens.len() == 2);
-
-    assert!(let (Token::Literal(Literal::String(index)), span) = tokens[0]);
-    check!(span == source::Span::new(source::Pos::new(0), source::Pos::new(6)));
-    check!(pool.resolve_string(&index) == "test");
-
-    check!(tokens[1].0 == Token::Eof);
+    check!(
+        dump(r#""test\"""#)
+            == indoc! {r#"
+                0..8 Literal(String("test\""))
+                8..8 Eof
+                ---
+            "#}
+    );
 }
 
 #[test]
-fn lex_string_literal_with_escaped_double_quote() {
-    let (pool, diagnostics, tokens) = common::lex(r#""test\"""#);
+fn chraracter_literal() {
+    check!(
+        dump("'a'")
+            == indoc! {r#"
+                0..3 Literal(Character('a'))
+                3..3 Eof
+                ---
+            "#}
+    );
 
-    check!(diagnostics.count() == 0);
+    check!(
+        dump("'\\''")
+            == indoc! {r#"
+                0..4 Literal(Character('\''))
+                4..4 Eof
+                ---
+            "#}
+    );
 
-    assert!(tokens.len() == 2);
+    check!(
+        dump("'\\n'")
+            == indoc! {r#"
+                0..4 Literal(Character('\n'))
+                4..4 Eof
+                ---
+            "#}
+    );
 
-    assert!(let (Token::Literal(Literal::String(index)), span) = tokens[0]);
-    check!(span == source::Span::new(source::Pos::new(0), source::Pos::new(8)));
-    check!(pool.resolve_string(&index) == r#"test""#);
+    check!(
+        dump("'\\x2a'")
+            == indoc! {r#"
+                0..6 Literal(Character('*'))
+                6..6 Eof
+                ---
+            "#}
+    );
 
-    check!(tokens[1].0 == Token::Eof);
+    check!(
+        dump("''")
+            == indoc! {r#"
+                0..2 Invalid
+                2..2 Eof
+                ---
+                error @ 0..2: empty character literal
+            "#}
+    );
 }
 
 #[test]
-fn lex_empty_chraracter_literal() {
-    let (_, diagnostics, tokens) = common::lex("''");
+fn integer_literal() {
+    check!(
+        dump("358")
+            == indoc! {r#"
+                0..3 Literal(Integer(358))
+                3..3 Eof
+                ---
+            "#}
+    );
 
-    check!(diagnostics.count() == 1);
+    check!(
+        dump("0b100101")
+            == indoc! {r#"
+                0..8 Literal(Integer(37))
+                8..8 Eof
+                ---
+            "#}
+    );
 
-    assert!(tokens.len() == 2);
+    check!(
+        dump("0o641")
+            == indoc! {r#"
+                0..5 Literal(Integer(417))
+                5..5 Eof
+                ---
+            "#}
+    );
 
-    check!(tokens[0].0 == Token::Invalid);
-    check!(tokens[1].0 == Token::Eof);
+    check!(
+        dump("0x2b79")
+            == indoc! {r#"
+                0..6 Literal(Integer(11129))
+                6..6 Eof
+                ---
+            "#}
+    );
 }
 
 #[test]
-fn lex_basic_character_literal() {
-    let (_, diagnostics, tokens) = common::lex("'a'");
+fn word() {
+    check!(
+        dump("testident")
+            == indoc! {r#"
+                0..9 Identifier("testident")
+                9..9 Eof
+                ---
+            "#}
+    );
 
-    check!(diagnostics.count() == 0);
+    check!(
+        dump("Int")
+            == indoc! {r#"
+                0..3 Type("Int")
+                3..3 Eof
+                ---
+            "#}
+    );
 
-    assert!(tokens.len() == 2);
-
-    assert!(let (Token::Literal(Literal::Character('a')), span) = tokens[0]);
-    check!(span == source::Span::new(source::Pos::new(0), source::Pos::new(3)));
-
-    check!(tokens[1].0 == Token::Eof);
+    check!(
+        dump("func")
+            == indoc! {r#"
+                0..4 Keyword(Func)
+                4..4 Eof
+                ---
+            "#}
+    );
 }
 
 #[test]
-fn lex_character_literal_with_escaped_single_quote() {
-    let (_, diagnostics, tokens) = common::lex("'\\''");
-
-    check!(diagnostics.count() == 0);
-
-    assert!(tokens.len() == 2);
-
-    assert!(let (Token::Literal(Literal::Character('\'')), span) = tokens[0]);
-    check!(span == source::Span::new(source::Pos::new(0), source::Pos::new(4)));
-
-    check!(tokens[1].0 == Token::Eof);
+fn symbol() {
+    check!(
+        dump("/")
+            == indoc! {r#"
+                0..1 Symbol(ForwardSlash)
+                1..1 Eof
+                ---
+            "#}
+    );
 }
 
 #[test]
-fn lex_character_literal_with_escaped_newline() {
-    let (_, diagnostics, tokens) = common::lex("'\\n'");
+fn skip() {
+    check!(
+        dump("    ")
+            == indoc! {r#"
+                4..4 Eof
+                ---
+            "#}
+    );
 
-    check!(diagnostics.count() == 0);
-
-    assert!(tokens.len() == 2);
-
-    assert!(let (Token::Literal(Literal::Character('\n')), span) = tokens[0]);
-    check!(span == source::Span::new(source::Pos::new(0), source::Pos::new(4)));
-
-    check!(tokens[1].0 == Token::Eof);
-}
-
-#[test]
-fn lex_character_literal_with_hex_code() {
-    let (_, diagnostics, tokens) = common::lex("'\\x2a'");
-
-    check!(diagnostics.count() == 0);
-
-    assert!(tokens.len() == 2);
-
-    assert!(let (Token::Literal(Literal::Character('\x2a')), span) = tokens[0]);
-    check!(span == source::Span::new(source::Pos::new(0), source::Pos::new(6)));
-
-    check!(tokens[1].0 == Token::Eof);
-}
-
-#[test]
-fn lex_decimal_integer_literal() {
-    let (_, diagnostics, tokens) = common::lex("358");
-
-    check!(diagnostics.count() == 0);
-
-    assert!(tokens.len() == 2);
-
-    assert!(let (Token::Literal(Literal::Integer(358)), span) = tokens[0]);
-    check!(span == source::Span::new(source::Pos::new(0), source::Pos::new(3)));
-
-    check!(tokens[1].0 == Token::Eof);
-}
-
-#[test]
-fn lex_binary_integer_literal() {
-    let (_, diagnostics, tokens) = common::lex("0b100101");
-
-    check!(diagnostics.count() == 0);
-
-    assert!(tokens.len() == 2);
-
-    assert!(let (Token::Literal(Literal::Integer(0b100101)), span) = tokens[0]);
-    check!(span == source::Span::new(source::Pos::new(0), source::Pos::new(8)));
-
-    check!(tokens[1].0 == Token::Eof);
-}
-
-#[test]
-fn lex_octal_integer_literal() {
-    let (_, diagnostics, tokens) = common::lex("0o641");
-
-    check!(diagnostics.count() == 0);
-
-    assert!(tokens.len() == 2);
-
-    assert!(let (Token::Literal(Literal::Integer(0o641)), span) = tokens[0]);
-    check!(span == source::Span::new(source::Pos::new(0), source::Pos::new(5)));
-
-    check!(tokens[1].0 == Token::Eof);
-}
-
-#[test]
-fn lex_hex_integer_literal() {
-    let (_, diagnostics, tokens) = common::lex("0x2b79");
-
-    check!(diagnostics.count() == 0);
-
-    assert!(tokens.len() == 2);
-
-    assert!(let (Token::Literal(Literal::Integer(0x2b79)), span) = tokens[0]);
-    check!(span == source::Span::new(source::Pos::new(0), source::Pos::new(6)));
-
-    check!(tokens[1].0 == Token::Eof);
-}
-
-#[test]
-fn lex_identifier() {
-    let (pool, diagnostics, tokens) = common::lex("testident");
-
-    check!(diagnostics.count() == 0);
-
-    assert!(tokens.len() == 2);
-
-    assert!(let (Token::Identifier(index), span) = tokens[0]);
-    check!(span == source::Span::new(source::Pos::new(0), source::Pos::new(9)));
-    check!(pool.resolve_identifier(&index) == "testident");
-
-    check!(tokens[1].0 == Token::Eof);
-}
-
-#[test]
-fn lex_type() {
-    let (pool, diagnostics, tokens) = common::lex("Int");
-
-    check!(diagnostics.count() == 0);
-
-    assert!(tokens.len() == 2);
-
-    assert!(let (Token::Type(index), span) = tokens[0]);
-    check!(span == source::Span::new(source::Pos::new(0), source::Pos::new(3)));
-    check!(pool.resolve_identifier(&index) == "Int");
-
-    check!(tokens[1].0 == Token::Eof);
-}
-
-#[test]
-fn lex_keyword() {
-    let (_, diagnostics, tokens) = common::lex("func");
-
-    check!(diagnostics.count() == 0);
-
-    assert!(tokens.len() == 2);
-
-    assert!(let (Token::Keyword(Keyword::Func), span) = tokens[0]);
-    check!(span == source::Span::new(source::Pos::new(0), source::Pos::new(4)));
-
-    check!(tokens[1].0 == Token::Eof);
-}
-
-#[test]
-fn lex_literal_token() {
-    let (_, diagnostics, tokens) = common::lex("/");
-
-    check!(diagnostics.count() == 0);
-
-    assert!(tokens.len() == 2);
-
-    assert!(let (Token::Symbol(Symbol::ForwardSlash), span) = tokens[0]);
-    check!(span == source::Span::new(source::Pos::new(0), source::Pos::new(1)));
-
-    check!(tokens[1].0 == Token::Eof);
-}
-
-#[test]
-fn lexer_skips_whitespace() {
-    let (_, diagnostics, tokens) = common::lex("     ");
-
-    check!(diagnostics.count() == 0);
-
-    assert!(tokens.len() == 1);
-    check!(tokens[0].0 == Token::Eof);
-}
-
-#[test]
-fn lexer_skips_comments() {
-    let (_, diagnostics, tokens) = common::lex(indoc! {"
-        # first comment
-        # second comment
-    "});
-
-    check!(diagnostics.count() == 0);
-
-    assert!(tokens.len() == 1);
-    check!(tokens[0].0 == Token::Eof);
+    check!(
+        dump(indoc! {r#"
+            # first comment
+            # second comment
+        "#}) == indoc! {r#"
+            33..33 Eof
+            ---
+        "#}
+    );
 }

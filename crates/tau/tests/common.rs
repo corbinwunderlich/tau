@@ -1,6 +1,10 @@
 use tau::{
     diagnostics::Diagnostics,
-    lexer::{Lexer, pool::Pool, token::TokenStream},
+    lexer::{
+        Lexer,
+        pool::Pool,
+        token::{Dump, TokenStream},
+    },
     source,
 };
 
@@ -12,4 +16,10 @@ pub fn lex(text: impl Into<Box<str>>) -> (Pool, &'static mut Diagnostics, TokenS
     let tokens = lexer.lex();
 
     (lexer.pool(), diagnostics, tokens)
+}
+
+pub fn dump(text: impl Into<Box<str>>) -> String {
+    let (pool, diagnostics, tokens) = lex(text);
+
+    format!("{}---\n{}", Dump::new(&tokens, &pool), diagnostics)
 }

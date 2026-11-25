@@ -9,6 +9,15 @@ pub enum Severity {
     Warning,
 }
 
+impl fmt::Display for Severity {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Error => "error",
+            Self::Warning => "warning",
+        })
+    }
+}
+
 pub trait Diagnostic: fmt::Display {
     fn severity(&self) -> Severity;
 }
@@ -37,5 +46,18 @@ impl Diagnostics {
 
     pub fn count(&self) -> u16 {
         self.items.len() as u16
+    }
+}
+
+impl fmt::Display for Diagnostics {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        for (diagnostic, span) in &self.items {
+            diagnostic.severity().fmt(f)?;
+            write!(f, " @ {}..{}: ", span.start.offset, span.end.offset)?;
+            diagnostic.fmt(f)?;
+            f.write_str("\n")?;
+        }
+
+        Ok(())
     }
 }
