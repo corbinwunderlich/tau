@@ -10,7 +10,7 @@ fn string_literal() {
     check!(
         dump(r#""test""#)
             == indoc! {r#"
-                0..6 Literal(String("test"))
+                0..6 String("test")
                 6..6 Eof
                 ---
             "#}
@@ -19,7 +19,7 @@ fn string_literal() {
     check!(
         dump(r#""test\"""#)
             == indoc! {r#"
-                0..8 Literal(String("test\""))
+                0..8 String("test\"")
                 8..8 Eof
                 ---
             "#}
@@ -28,12 +28,12 @@ fn string_literal() {
     check!(
         dump(r#""\0" "\n" "\t" "\r" "\\" "\"""#)
             == indoc! {r#"
-                0..4 Literal(String("\0"))
-                5..9 Literal(String("\n"))
-                10..14 Literal(String("\t"))
-                15..19 Literal(String("\r"))
-                20..24 Literal(String("\\"))
-                25..29 Literal(String("\""))
+                0..4 String("\0")
+                5..9 String("\n")
+                10..14 String("\t")
+                15..19 String("\r")
+                20..24 String("\\")
+                25..29 String("\"")
                 29..29 Eof
                 ---
             "#}
@@ -54,7 +54,7 @@ fn string_literal() {
     check!(
         dump(r#""\x2a""#)
             == indoc! {r#"
-                0..6 Literal(String("*"))
+                0..6 String("*")
                 6..6 Eof
                 ---
             "#}
@@ -98,7 +98,7 @@ fn integer_literal() {
     check!(
         dump("358")
             == indoc! {r#"
-                0..3 Literal(Integer(358))
+                0..3 Integer(358)
                 3..3 Eof
                 ---
             "#}
@@ -107,7 +107,7 @@ fn integer_literal() {
     check!(
         dump("0358")
             == indoc! {r#"
-                0..4 Literal(Integer(358))
+                0..4 Integer(358)
                 4..4 Eof
                 ---
             "#}
@@ -116,7 +116,7 @@ fn integer_literal() {
     check!(
         dump("0b100101")
             == indoc! {r#"
-                0..8 Literal(Integer(37))
+                0..8 Integer(37)
                 8..8 Eof
                 ---
             "#}
@@ -125,7 +125,7 @@ fn integer_literal() {
     check!(
         dump("0o641")
             == indoc! {r#"
-                0..5 Literal(Integer(417))
+                0..5 Integer(417)
                 5..5 Eof
                 ---
             "#}
@@ -134,7 +134,7 @@ fn integer_literal() {
     check!(
         dump("0x2b79")
             == indoc! {r#"
-                0..6 Literal(Integer(11129))
+                0..6 Integer(11129)
                 6..6 Eof
                 ---
             "#}
@@ -194,7 +194,7 @@ fn word() {
     check!(
         dump("func")
             == indoc! {r#"
-                0..4 Keyword(Func)
+                0..4 Func
                 4..4 Eof
                 ---
             "#}
@@ -206,7 +206,7 @@ fn symbol() {
     check!(
         dump("/")
             == indoc! {r#"
-                0..1 Symbol(ForwardSlash)
+                0..1 ForwardSlash
                 1..1 Eof
                 ---
             "#}

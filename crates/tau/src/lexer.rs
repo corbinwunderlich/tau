@@ -11,7 +11,7 @@ use crate::{
         cursor::Cursor,
         diagnostics::*,
         pool::Pool,
-        token::{Keyword, Literal, Symbol, Token, TokenStream},
+        token::{Token, TokenStream},
     },
     source,
 };
@@ -134,8 +134,8 @@ impl<'src, 'diag> Lexer<'src, 'diag> {
             return Token::Type(index);
         }
 
-        if let Some(keyword) = Keyword::lookup(word) {
-            return Token::Keyword(keyword);
+        if let Some(keyword) = Token::keyword(word) {
+            return keyword;
         }
 
         let index = self.pool.insert_identifier(word);
@@ -144,13 +144,11 @@ impl<'src, 'diag> Lexer<'src, 'diag> {
     }
 
     fn read_symbol(&mut self) -> Result<Token> {
-        let Some(symbol) = Symbol::lookup(&mut self.cursor) else {
+        Token::symbol(&mut self.cursor).ok_or({
             self.cursor.advance();
 
-            return Err(InvalidToken::new().into());
-        };
-
-        Ok(Token::Symbol(symbol))
+            InvalidToken::new().into()
+        })
     }
 
     fn read_number(&mut self) -> Result<Token> {
@@ -193,7 +191,7 @@ impl<'src, 'diag> Lexer<'src, 'diag> {
             return Err(IntegerLiteralTooLarge::new().into());
         };
 
-        Ok(Token::Literal(Literal::Integer(value)))
+        Ok(Token::Integer(value))
     }
 
     fn read_string(&mut self) -> Result<Token> {
@@ -214,9 +212,7 @@ impl<'src, 'diag> Lexer<'src, 'diag> {
             }
         }
 
-        Ok(Token::Literal(Literal::String(
-            self.pool.insert_string(value),
-        )))
+        Ok(Token::String(self.pool.insert_string(value)))
     }
 
     fn next_token(&mut self) -> (Token, source::Span) {

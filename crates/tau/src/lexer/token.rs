@@ -1,8 +1,6 @@
 use alloc::boxed::Box;
 use core::fmt;
 
-use phf::phf_map;
-
 use crate::{
     lexer::{
         Cursor,
@@ -13,136 +11,120 @@ use crate::{
 
 pub type TokenStream = Box<[(Token, source::Span)]>;
 
-#[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Token {
-    Keyword(Keyword),
-    Symbol(Symbol),
-    Literal(Literal),
+    Func,
+    Var,
+    Return,
+
+    Semicolon,
+    Comma,
+    LeftParen,
+    RightParen,
+    LeftBrace,
+    RightBrace,
+    Equals,
+    Plus,
+    Minus,
+    Asterisk,
+    ForwardSlash,
 
     Identifier(pool::Index),
     Type(pool::Index),
 
-    Eof,
+    String(pool::Index),
+    Integer(u64),
 
-    #[default]
+    Eof,
     Invalid,
+}
+
+impl Token {
+    pub const fn lexeme(&self) -> Option<&'static str> {
+        Some(match self {
+            Self::Func => "func",
+            Self::Var => "var",
+            Self::Return => "return",
+
+            Self::Semicolon => ";",
+            Self::Comma => ",",
+            Self::LeftParen => "(",
+            Self::RightParen => ")",
+            Self::LeftBrace => "{",
+            Self::RightBrace => "}",
+            Self::Equals => "=",
+            Self::Plus => "+",
+            Self::Minus => "-",
+            Self::Asterisk => "*",
+            Self::ForwardSlash => "/",
+
+            Self::Identifier(_)
+            | Self::Type(_)
+            | Self::String(_)
+            | Self::Integer(_)
+            | Self::Eof
+            | Self::Invalid => return None,
+        })
+    }
+
+    pub fn keyword(identifier: &str) -> Option<Self> {
+        const KEYWORDS: &[Token] = &[Token::Func, Token::Var, Token::Return];
+
+        KEYWORDS
+            .iter()
+            .copied()
+            .find(|keyword| keyword.lexeme().unwrap() == identifier)
+    }
+
+    pub fn symbol(cursor: &mut Cursor) -> Option<Self> {
+        const SYMBOLS: &[Token] = &[
+            Token::Semicolon,
+            Token::Comma,
+            Token::LeftParen,
+            Token::RightParen,
+            Token::LeftBrace,
+            Token::RightBrace,
+            Token::Equals,
+            Token::Plus,
+            Token::Minus,
+            Token::Asterisk,
+            Token::ForwardSlash,
+        ];
+
+        const _: () = {
+            let mut i = 1;
+
+            while i < SYMBOLS.len() {
+                assert!(
+                    SYMBOLS[i - 1].lexeme().unwrap().len() >= SYMBOLS[i].lexeme().unwrap().len()
+                );
+
+                i += 1;
+            }
+        };
+
+        SYMBOLS
+            .iter()
+            .copied()
+            .find(|symbol| cursor.match_str(symbol.lexeme().unwrap()))
+    }
 }
 
 impl fmt::Display for Token {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Keyword(keyword) => keyword.fmt(f),
-            Self::Symbol(symbol) => symbol.fmt(f),
-            Self::Literal(literal) => literal.fmt(f),
-            Self::Identifier(_) => f.write_str("identifier"),
-            Self::Type(_) => f.write_str("type"),
-            Self::Eof => f.write_str("end of file"),
-            Self::Invalid => f.write_str("invalid token"),
-        }
-    }
-}
-
-macro_rules! define_keywords {
-    ($($variant:ident => $str:literal),*,) => {
-        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-        pub enum Keyword {
-            $($variant),*
+        if let Some(lexeme) = self.lexeme() {
+            return write!(f, "`{lexeme}`");
         }
 
-        impl Keyword {
-            pub fn lookup(identifier: &str) -> Option<Keyword> {
-                static KEYWORDS: phf::Map<&'static str, Keyword> = phf_map! {
-                    $($str => Keyword::$variant),*
-                };
-
-                KEYWORDS.get(identifier).copied()
-            }
-        }
-
-        impl fmt::Display for Keyword {
-            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-                f.write_str(match self {
-                    $(Self::$variant => $str),*
-                })
-            }
-        }
-    }
-}
-
-define_keywords! {
-    Func => "func",
-    Var => "var",
-    Return => "return",
-}
-
-macro_rules! define_symbols {
-    ($($variant:ident => $str:literal),*,) => {
-        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-        pub enum Symbol {
-            $($variant),*
-        }
-
-        impl Symbol {
-            pub fn lookup(cursor: &mut Cursor) -> Option<Self> {
-                const SYMBOLS: &[(&str, Symbol)] = &[$(($str, Symbol::$variant)),*];
-
-                const _: () = {
-                    let mut i = 1;
-
-                    while i < SYMBOLS.len() {
-                        assert!(SYMBOLS[i - 1].0.len() >= SYMBOLS[i].0.len());
-
-                        i += 1;
-                    }
-                };
-
-                for (lexeme, symbol) in SYMBOLS {
-                    if !cursor.match_str(lexeme) {
-                        continue;
-                    }
-
-                    return Some(*symbol);
-                }
-
-                None
-            }
-        }
-
-        impl fmt::Display for Symbol {
-            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-                f.write_str(match self {
-                    $(Self::$variant => $str),*
-                })
-            }
-        }
-    };
-}
-
-define_symbols! {
-    Semicolon => ";",
-    Comma => ",",
-    LeftParen => "(",
-    RightParen => ")",
-    LeftBrace => "{",
-    RightBrace => "}",
-    Equals => "=",
-    Plus => "+",
-    Minus => "-",
-    Asterisk => "*",
-    ForwardSlash => "/",
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Literal {
-    String(pool::Index),
-    Integer(u64),
-}
-
-impl fmt::Display for Literal {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
+            Self::Identifier(_) => "identifier",
+            Self::Type(_) => "type",
+
             Self::String(_) => "string literal",
             Self::Integer(_) => "integer literal",
+
+            Self::Eof => "end of file",
+            _ => "invalid token",
         })
     }
 }
@@ -164,8 +146,8 @@ impl fmt::Display for Dump<'_> {
             write!(f, "{}..{} ", span.start.offset, span.end.offset)?;
 
             match token {
-                Token::Literal(Literal::String(index)) => {
-                    writeln!(f, "Literal(String({:?}))", self.pool.resolve_string(index))?
+                Token::String(index) => {
+                    writeln!(f, "String({:?})", self.pool.resolve_string(index))?
                 }
                 Token::Identifier(index) => {
                     writeln!(f, "Identifier({:?})", self.pool.resolve_identifier(index))?;

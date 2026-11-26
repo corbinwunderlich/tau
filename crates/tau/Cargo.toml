@@ -5,7 +5,6 @@ edition.workspace = true
 
 [dependencies]
 lasso = { version = "0.7.3", default-features = false, features = ["no-std"] }
-phf = { version = "0.14.0", default-features = false, features = ["macros"] }
 tau_macros = { path = "../tau-macros" }
 
 [dev-dependencies]
@@ -14,4 +13,4 @@ indoc = "2"
 
 [features]
 default = ["std"]
-std = ["phf/std"]
+std = []
