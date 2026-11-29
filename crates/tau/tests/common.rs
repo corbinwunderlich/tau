@@ -1,14 +1,19 @@
+use bumpalo::Bump;
 use tau::{
+    ast::Ast,
     diagnostics::Diagnostics,
     lexer::{
         Lexer,
-        pool::Pool,
-        token::{Dump, TokenStream},
+        pool::{self, Pool},
+        token::TokenStream,
     },
+    parser::Parser,
     source,
 };
 
-pub fn lex(text: impl Into<Box<str>>) -> (Pool, &'static mut Diagnostics, TokenStream) {
+pub fn lex(
+    text: impl Into<Box<str>>,
+) -> (Pool<pool::Resolved>, &'static mut Diagnostics, TokenStream) {
     let mut map = source::Map::new();
     let id = map.add(source::Entry::new("", text));
 
@@ -21,8 +26,20 @@ pub fn lex(text: impl Into<Box<str>>) -> (Pool, &'static mut Diagnostics, TokenS
     (lexer.pool(), diagnostics, tokens)
 }
 
-pub fn dump(text: impl Into<Box<str>>) -> String {
+pub fn parse(
+    text: impl Into<Box<str>>,
+) -> (
+    &'static Bump,
+    Ast<'static>,
+    Pool<pool::Resolved>,
+    &'static mut Diagnostics,
+) {
     let (pool, diagnostics, tokens) = lex(text);
 
-    format!("{}---\n{}", Dump::new(&tokens, &pool), diagnostics)
+    let arena = Box::leak(Box::new(Bump::new()));
+
+    let mut parser = Parser::new(tokens, arena, diagnostics);
+    let ast = parser.parse();
+
+    (arena, ast, pool, diagnostics)
 }

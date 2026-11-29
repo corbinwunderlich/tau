@@ -7,21 +7,22 @@ Stmt         ::= Block
                | VarDecl
                | Return
                | Assignment
+               | Factor ";"
 Block        ::= "{" Stmt* "}"
 FunctionDecl ::= "func" IDENT "(" (IDENT TYPE ("," IDENT TYPE)*)? ")" TYPE? Block
 VarDecl      ::= "var" IDENT TYPE ("=" Expr)? ";"
 Return       ::= "return" Expr? ";"
 Assignment   ::= Expr "=" Expr ";"
 
-Expr         ::= Term (("+" | "-") Term)*
-Term         ::= Factor (("*" | "/") Factor)*
-Factor       ::= FunctionCall
-               | IDENT
-               | STRING_LITERAL
-               | INTEGER_LITERAL
-               | Group
-FunctionCall ::= IDENT "(" (Expr ("," Expr)*)? ")"
-Group        ::= "(" Expr ")"
+Expr    ::= Term (("+" | "-") Term)*
+Term    ::= Factor (("*" | "/") Factor)*
+Factor  ::= Primary Call*
+Call    ::= "(" (Expr ("," Expr)*)? ")"
+Primary ::= IDENT
+          | STRING_LITERAL
+          | INTEGER_LITERAL
+          | Group
+Group   ::= "(" Expr ")"
 
 /* Lexical tokens */
 

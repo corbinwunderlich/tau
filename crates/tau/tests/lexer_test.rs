@@ -2,8 +2,15 @@ mod common;
 
 use assert2::check;
 use indoc::indoc;
+use tau::lexer::token::Dump;
 
-use crate::common::dump;
+use crate::common::lex;
+
+fn dump(text: impl Into<Box<str>>) -> String {
+    let (pool, diagnostics, tokens) = lex(text);
+
+    format!("{}---\n{}", Dump::new(&tokens, &pool), diagnostics)
+}
 
 #[test]
 fn string_literal() {
@@ -204,16 +211,19 @@ fn word() {
 #[test]
 fn symbol() {
     check!(
-        dump("/")
+        dump("+-*/")
             == indoc! {r#"
-                0..1 ForwardSlash
-                1..1 Eof
+                0..1 Plus
+                1..2 Minus
+                2..3 Asterisk
+                3..4 ForwardSlash
+                4..4 Eof
                 ---
             "#}
     );
 
     check!(
-        dump("$")
+        dump("~")
             == indoc! {r#"
                 0..1 Invalid
                 1..1 Eof

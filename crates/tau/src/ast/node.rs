@@ -1,0 +1,221 @@
+use core::fmt;
+use std::string::ToString;
+
+use bumpalo::boxed::Box;
+
+use crate::{ast::Dump, lexer::pool};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Ident(pool::Index);
+
+impl Ident {
+    pub fn new(index: pool::Index) -> Self {
+        Self(index)
+    }
+}
+
+impl From<Ident> for Expr<'_> {
+    fn from(ident: Ident) -> Self {
+        Expr::Ident(ident)
+    }
+}
+
+impl fmt::Display for Dump<'_, Ident> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.pool.resolve_identifier(&self.node.0))
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Type(pool::Index);
+
+impl Type {
+    pub fn new(index: pool::Index) -> Self {
+        Self(index)
+    }
+}
+
+impl fmt::Display for Dump<'_, Type> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.pool.resolve_identifier(&self.node.0))
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Expr<'a> {
+    Ident(Ident),
+    String(pool::Index),
+    Integer(u64),
+    Group(Box<'a, Expr<'a>>),
+
+    Add(Box<'a, Expr<'a>>, Box<'a, Expr<'a>>),
+    Sub(Box<'a, Expr<'a>>, Box<'a, Expr<'a>>),
+    Mult(Box<'a, Expr<'a>>, Box<'a, Expr<'a>>),
+    Div(Box<'a, Expr<'a>>, Box<'a, Expr<'a>>),
+
+    Call {
+        callee: Box<'a, Expr<'a>>,
+        args: Box<'a, [Expr<'a>]>,
+    },
+}
+
+impl<'a> From<Expr<'a>> for Stmt<'a> {
+    fn from(expr: Expr<'a>) -> Self {
+        Stmt::Expr(expr)
+    }
+}
+
+impl fmt::Display for Dump<'_, Expr<'_>> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.node {
+            Expr::Ident(ident) => write!(f, "(ident {})", Dump::new(ident, self.pool)),
+            Expr::String(index) => write!(f, "(string {})", self.pool.resolve_string(index)),
+            Expr::Integer(value) => write!(f, "(integer {value})"),
+            Expr::Group(expr) => {
+                write!(f, "(group {})", Dump::new(expr.as_ref(), self.pool))
+            }
+            Expr::Add(lhs, rhs) => write!(
+                f,
+                "(+ {} {})",
+                Dump::new(lhs.as_ref(), self.pool),
+                Dump::new(rhs.as_ref(), self.pool)
+            ),
+            Expr::Sub(lhs, rhs) => write!(
+                f,
+                "(- {} {})",
+                Dump::new(lhs.as_ref(), self.pool),
+                Dump::new(rhs.as_ref(), self.pool)
+            ),
+            Expr::Mult(lhs, rhs) => write!(
+                f,
+                "(* {} {})",
+                Dump::new(lhs.as_ref(), self.pool),
+                Dump::new(rhs.as_ref(), self.pool)
+            ),
+            Expr::Div(lhs, rhs) => write!(
+                f,
+                "(/ {} {})",
+                Dump::new(lhs.as_ref(), self.pool),
+                Dump::new(rhs.as_ref(), self.pool)
+            ),
+            Expr::Call { callee, args } => {
+                write!(f, "(call {}", Dump::new(callee.as_ref(), self.pool))?;
+
+                for arg in args.iter() {
+                    write!(f, " {}", Dump::new(arg, self.pool))?;
+                }
+
+                f.write_str(")")
+            }
+        }
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct Block<'a>(pub Box<'a, [Stmt<'a>]>);
+
+impl<'a> From<Block<'a>> for Stmt<'a> {
+    fn from(block: Block<'a>) -> Self {
+        Stmt::Block(block)
+    }
+}
+
+impl fmt::Display for Dump<'_, Block<'_>> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("(block")?;
+
+        for stmt in self.node.0.iter() {
+            write!(f, " {}", Dump::new(stmt, self.pool))?;
+        }
+
+        f.write_str(")")
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Stmt<'a> {
+    Expr(Expr<'a>),
+    Block(Block<'a>),
+    VarDecl {
+        ident: Ident,
+        ty: Type,
+        definition: Option<Expr<'a>>,
+    },
+    FunctionDecl {
+        ident: Ident,
+        params: Box<'a, [(Ident, Type)]>,
+        return_type: Option<Type>,
+        body: Block<'a>,
+    },
+    Return(Option<Expr<'a>>),
+    Assignment {
+        target: Expr<'a>,
+        value: Expr<'a>,
+    },
+}
+
+impl fmt::Display for Dump<'_, Stmt<'_>> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.node {
+            Stmt::Expr(expr) => Dump::new(expr, self.pool).fmt(f),
+            Stmt::Block(block) => Dump::new(block, self.pool).fmt(f),
+            Stmt::VarDecl {
+                ident,
+                ty,
+                definition,
+            } => {
+                write!(
+                    f,
+                    "(var {} {} = {})",
+                    Dump::new(ident, self.pool),
+                    Dump::new(ty, self.pool),
+                    if let Some(definition) = definition {
+                        Dump::new(definition, self.pool).to_string()
+                    } else {
+                        "none".to_string()
+                    }
+                )
+            }
+            Stmt::FunctionDecl {
+                ident,
+                params,
+                return_type,
+                body,
+            } => {
+                write!(f, "(func {}", Dump::new(ident, self.pool))?;
+
+                for param in params.iter() {
+                    write!(
+                        f,
+                        " ({} {})",
+                        Dump::new(&param.0, self.pool),
+                        Dump::new(&param.1, self.pool)
+                    )?;
+                }
+
+                if let Some(ty) = return_type {
+                    write!(f, " {}", Dump::new(ty, self.pool))?;
+                }
+
+                write!(f, " {})", Dump::new(body, self.pool))
+            }
+            Stmt::Return(expr) => {
+                write!(f, "(return")?;
+
+                if let Some(expr) = expr {
+                    write!(f, " {}", Dump::new(expr, self.pool))?;
+                }
+
+                f.write_str(")")
+            }
+            Stmt::Assignment { target, value } => {
+                write!(
+                    f,
+                    "(assign {} = {})",
+                    Dump::new(target, self.pool),
+                    Dump::new(value, self.pool)
+                )
+            }
+        }
+    }
+}

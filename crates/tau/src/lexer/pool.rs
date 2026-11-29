@@ -1,29 +1,53 @@
 pub type Index = lasso::Spur;
 
-#[derive(Default)]
-pub struct Pool {
+pub struct Lexing {
     identifiers: lasso::Rodeo,
     strings: lasso::Rodeo,
 }
 
-impl Pool {
+pub struct Resolved {
+    identifiers: lasso::RodeoResolver,
+    strings: lasso::RodeoResolver,
+}
+
+pub struct Pool<State>(State);
+
+impl Default for Pool<Lexing> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Pool<Lexing> {
     pub fn new() -> Self {
-        Self::default()
+        Self(Lexing {
+            identifiers: lasso::Rodeo::new(),
+            strings: lasso::Rodeo::new(),
+        })
     }
 
     pub fn insert_identifier(&mut self, identifier: impl AsRef<str>) -> Index {
-        self.identifiers.get_or_intern(identifier)
-    }
-
-    pub fn resolve_identifier(&self, index: &Index) -> &str {
-        self.identifiers.resolve(index)
+        self.0.identifiers.get_or_intern(identifier)
     }
 
     pub fn insert_string(&mut self, string: impl AsRef<str>) -> Index {
-        self.strings.get_or_intern(string)
+        self.0.strings.get_or_intern(string)
+    }
+
+    pub fn resolve(self) -> Pool<Resolved> {
+        Pool(Resolved {
+            identifiers: self.0.identifiers.into_resolver(),
+            strings: self.0.strings.into_resolver(),
+        })
+    }
+}
+
+impl Pool<Resolved> {
+    pub fn resolve_identifier(&self, index: &Index) -> &str {
+        self.0.identifiers.resolve(index)
     }
 
     pub fn resolve_string(&self, index: &Index) -> &str {
-        self.strings.resolve(index)
+        self.0.strings.resolve(index)
     }
 }

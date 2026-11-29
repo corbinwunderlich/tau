@@ -42,7 +42,7 @@ impl fmt::Display for Base {
 
 pub struct Lexer<'src, 'diag> {
     cursor: Cursor<'src>,
-    pool: Pool,
+    pool: Pool<pool::Lexing>,
 
     diagnostics: &'diag mut Diagnostics,
 }
@@ -77,8 +77,8 @@ impl<'src, 'diag> Lexer<'src, 'diag> {
         tokens.into_boxed_slice()
     }
 
-    pub fn pool(self) -> Pool {
-        self.pool
+    pub fn pool(self) -> Pool<pool::Resolved> {
+        self.pool.resolve()
     }
 
     fn span_from(&self, start: source::Pos) -> source::Span {
@@ -144,11 +144,13 @@ impl<'src, 'diag> Lexer<'src, 'diag> {
     }
 
     fn read_symbol(&mut self) -> Result<Token> {
-        Token::symbol(&mut self.cursor).ok_or({
+        let Some(token) = Token::symbol(&mut self.cursor) else {
             self.cursor.advance();
 
-            InvalidToken::new().into()
-        })
+            return Err(InvalidToken::new().into());
+        };
+
+        Ok(token)
     }
 
     fn read_number(&mut self) -> Result<Token> {

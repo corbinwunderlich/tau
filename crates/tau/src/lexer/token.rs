@@ -105,8 +105,8 @@ impl Token {
 
         SYMBOLS
             .iter()
-            .copied()
             .find(|symbol| cursor.match_str(symbol.lexeme().unwrap()))
+            .copied()
     }
 }
 
@@ -131,11 +131,11 @@ impl fmt::Display for Token {
 
 pub struct Dump<'a> {
     tokens: &'a TokenStream,
-    pool: &'a Pool,
+    pool: &'a Pool<pool::Resolved>,
 }
 
 impl<'a> Dump<'a> {
-    pub fn new(tokens: &'a TokenStream, pool: &'a Pool) -> Self {
+    pub fn new(tokens: &'a TokenStream, pool: &'a Pool<pool::Resolved>) -> Self {
         Self { tokens, pool }
     }
 }
