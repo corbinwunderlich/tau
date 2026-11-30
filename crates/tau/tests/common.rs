@@ -20,10 +20,10 @@ pub fn lex<'src>(
     let entry = map.get(id);
     let diagnostics = Box::leak(Box::new(Diagnostics::new()));
 
-    let mut lexer = Lexer::new(entry, diagnostics);
-    let tokens = lexer.lex();
+    let lexer = Lexer::new(entry, diagnostics);
+    let (tokens, pool) = lexer.lex();
 
-    (lexer.pool(), diagnostics, tokens)
+    (pool, diagnostics, tokens)
 }
 
 pub fn parse<'src>(
@@ -38,7 +38,7 @@ pub fn parse<'src>(
 
     let arena = Box::leak(Box::new(Bump::new()));
 
-    let mut parser = Parser::new(tokens, arena, diagnostics);
+    let parser = Parser::new(tokens, arena, diagnostics);
     let ast = parser.parse();
 
     (arena, ast, pool, diagnostics)

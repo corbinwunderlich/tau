@@ -63,7 +63,8 @@ impl<'src, 'diag> Lexer<'src, 'diag> {
         }
     }
 
-    pub fn lex(&mut self) -> TokenStream {
+    #[must_use]
+    pub fn lex(mut self) -> (TokenStream, Pool<pool::Resolved>) {
         let mut tokens: Vec<(Token, source::Span)> = Vec::new();
 
         loop {
@@ -78,12 +79,7 @@ impl<'src, 'diag> Lexer<'src, 'diag> {
             }
         }
 
-        tokens.into_boxed_slice()
-    }
-
-    #[must_use]
-    pub fn pool(self) -> Pool<pool::Resolved> {
-        self.pool.resolve()
+        (tokens.into_boxed_slice(), self.pool.resolve())
     }
 
     fn span_from(&self, start: source::Pos) -> source::Span {

@@ -51,7 +51,8 @@ impl<'arena, 'diag> Parser<'arena, 'diag> {
         self.diagnostics.add(diagnostic, span);
     }
 
-    pub fn parse(&mut self) -> Ast<'arena> {
+    #[must_use]
+    pub fn parse(mut self) -> Ast<'arena> {
         let mut nodes: Vec<&'arena node::Stmt> = Vec::new_in(self.arena);
 
         loop {
