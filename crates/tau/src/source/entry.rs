@@ -1,6 +1,6 @@
 use core::num::NonZeroU32;
 
-use alloc::boxed::Box;
+use alloc::{boxed::Box, vec, vec::Vec};
 
 use crate::source::{Location, Pos};
 
@@ -16,11 +16,11 @@ impl Entry {
     pub fn new(name: impl Into<Box<str>>, text: impl Into<Box<str>>) -> Self {
         let text = text.into();
 
+        let mut line_offsets: Vec<u32> = vec![0];
+        line_offsets.extend(text.match_indices('\n').map(|(i, _)| i as u32 + 1));
+
         Entry {
-            line_offsets: text
-                .lines()
-                .map(|line| line.as_ptr() as u32 - (text.as_ptr() as u32))
-                .collect(),
+            line_offsets: line_offsets.into_boxed_slice(),
 
             name: name.into(),
             text,
@@ -64,25 +64,32 @@ mod tests {
             "},
         );
 
-        check!(*entry.line_offsets == [0, 5, 10]);
+        check!(*entry.line_offsets == [0, 5, 10, 15]);
     }
 
     #[test]
     fn test_resolve() {
-        let entry = Entry::new(
-            "",
-            indoc! {"
-                line1
-                line2
-                line3
-            "},
-        );
-
         check!(
-            entry.resolve(Pos::new(6))
+            Entry::new(
+                "",
+                indoc! {"
+                    line1
+                    line2
+                    line3
+                "},
+            )
+            .resolve(Pos::new(6))
                 == Location {
                     line: NonZeroU32::new(2).unwrap(),
                     col: NonZeroU32::new(1).unwrap()
+                }
+        );
+
+        check!(
+            Entry::new("", "").resolve(Pos::new(0))
+                == Location {
+                    line: NonZeroU32::MIN,
+                    col: NonZeroU32::MIN
                 }
         );
     }
