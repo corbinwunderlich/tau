@@ -1,5 +1,4 @@
 use core::fmt;
-use std::string::ToString;
 
 use bumpalo::boxed::Box;
 
@@ -166,15 +165,16 @@ impl fmt::Display for Dump<'_, Stmt<'_>> {
             } => {
                 write!(
                     f,
-                    "(var {} {} = {})",
+                    "(var {} {}",
                     Dump::new(ident, self.pool),
-                    Dump::new(ty, self.pool),
-                    if let Some(definition) = definition {
-                        Dump::new(definition, self.pool).to_string()
-                    } else {
-                        "none".to_string()
-                    }
-                )
+                    Dump::new(ty, self.pool)
+                )?;
+
+                if let Some(definition) = definition {
+                    write!(f, " = {}", Dump::new(definition, self.pool))?;
+                }
+
+                f.write_str(")")
             }
             Stmt::FunctionDecl {
                 ident,

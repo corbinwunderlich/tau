@@ -109,7 +109,7 @@ fn var_decl() {
     check!(
         dump("var i Number;")
             == indoc! {"
-                (ast (var i Number = none))
+                (ast (var i Number))
                 ---
             "}
     );
