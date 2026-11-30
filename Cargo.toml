@@ -1,5 +1,5 @@
 [workspace]
-resolver = "2"
+resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
@@ -7,5 +7,5 @@ version = "0.1.0"
 edition = "2024"
 
 [workspace.lints.clippy]
-pedantic = { level = "deny", priority = -1 }
 cast_possible_truncation = { level = "allow" }
+pedantic = { level = "deny", priority = -1 }
