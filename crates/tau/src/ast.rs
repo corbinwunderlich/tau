@@ -1,22 +1,20 @@
 use core::fmt;
 
-use bumpalo::boxed::Box;
-
 use crate::lexer::pool::{self, Pool};
 
 pub mod node;
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Ast<'a> {
-    pub nodes: Box<'a, [node::Stmt<'a>]>,
+    pub nodes: &'a [&'a node::Stmt<'a>],
 }
 
 impl fmt::Display for Dump<'_, Ast<'_>> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("(ast")?;
 
-        for node in self.node.nodes.iter() {
-            write!(f, " {}", Dump::new(node, self.pool))?;
+        for node in self.node.nodes {
+            write!(f, " {}", Dump::new(*node, self.pool))?;
         }
 
         f.write_str(")")
