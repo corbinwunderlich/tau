@@ -5,15 +5,15 @@ use alloc::{boxed::Box, vec, vec::Vec};
 use crate::source::{Location, Pos};
 
 #[derive(Clone)]
-pub struct Entry {
+pub struct Entry<'src> {
     line_offsets: Box<[u32]>,
 
     pub name: Box<str>,
-    pub text: Box<str>,
+    pub text: &'src str,
 }
 
-impl Entry {
-    pub fn new(name: impl Into<Box<str>>, text: impl Into<Box<str>>) -> Self {
+impl<'src> Entry<'src> {
+    pub fn new(name: impl Into<Box<str>>, text: impl Into<&'src str>) -> Self {
         let text = text.into();
 
         let mut line_offsets: Vec<u32> = vec![0];

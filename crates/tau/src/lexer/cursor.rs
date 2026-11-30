@@ -1,7 +1,7 @@
 use crate::source;
 
 pub struct Cursor<'src> {
-    entry: &'src source::Entry,
+    entry: &'src source::Entry<'src>,
     pos: source::Pos,
 }
 

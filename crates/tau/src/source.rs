@@ -40,24 +40,24 @@ pub struct Location {
 pub struct Id(u32);
 
 #[derive(Default, Clone)]
-pub struct Map {
-    entries: Vec<Entry>,
+pub struct Map<'src> {
+    entries: Vec<Entry<'src>>,
 }
 
-impl Map {
+impl<'src> Map<'src> {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
-    pub fn add(&mut self, entry: Entry) -> Id {
+    pub fn add(&mut self, entry: Entry<'src>) -> Id {
         self.entries.push(entry);
 
         Id(self.entries.len() as u32 - 1)
     }
 
     #[must_use]
-    pub fn get(&self, id: Id) -> &Entry {
+    pub fn get(&self, id: Id) -> &Entry<'src> {
         &self.entries[id.0 as usize]
     }
 }

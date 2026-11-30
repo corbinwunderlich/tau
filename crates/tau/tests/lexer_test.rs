@@ -6,7 +6,7 @@ use tau::lexer::token::Dump;
 
 use crate::common::lex;
 
-fn dump(text: impl Into<Box<str>>) -> String {
+fn dump<'src>(text: impl Into<&'src str>) -> String {
     let (pool, diagnostics, tokens) = lex(text);
 
     format!("{}---\n{}", Dump::new(&tokens, &pool), diagnostics)

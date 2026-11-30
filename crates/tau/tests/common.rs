@@ -11,8 +11,8 @@ use tau::{
     source,
 };
 
-pub fn lex(
-    text: impl Into<Box<str>>,
+pub fn lex<'src>(
+    text: impl Into<&'src str>,
 ) -> (Pool<pool::Resolved>, &'static mut Diagnostics, TokenStream) {
     let mut map = source::Map::new();
     let id = map.add(source::Entry::new("", text));
@@ -26,8 +26,8 @@ pub fn lex(
     (lexer.pool(), diagnostics, tokens)
 }
 
-pub fn parse(
-    text: impl Into<Box<str>>,
+pub fn parse<'src>(
+    text: impl Into<&'src str>,
 ) -> (
     &'static Bump,
     Ast<'static>,

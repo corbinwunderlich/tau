@@ -6,7 +6,7 @@ use tau::ast::Dump;
 
 use crate::common::parse;
 
-fn dump(text: impl Into<Box<str>>) -> String {
+fn dump<'src>(text: impl Into<&'src str>) -> String {
     let (_, ast, pool, diagnostics) = parse(text);
 
     format!("{}\n---\n{}", Dump::new(&ast, &pool), diagnostics)
