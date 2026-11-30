@@ -12,7 +12,7 @@ Block        ::= "{" Stmt* "}"
 FunctionDecl ::= "func" IDENT "(" (IDENT TYPE ("," IDENT TYPE)*)? ")" TYPE? Block
 VarDecl      ::= "var" IDENT TYPE ("=" Expr)? ";"
 Return       ::= "return" Expr? ";"
-Assignment   ::= Expr "=" Expr ";"
+Assignment   ::= Factor "=" Expr ";"
 
 Expr    ::= Factor (("+" | "-" | "*" | "/") Expr)*
 Factor  ::= Primary Call*
@@ -41,7 +41,7 @@ HexadecimalLiteral ::= "0" [xX] HexDigit+
 OctalLiteral       ::= "0" [oO] [0-7]+
 BinaryLiteral      ::= "0" [bB] [01]+
 
-STRING_LITERAL    ::= '"' (Char - ('"' | "\") | Escape)* '"'
+STRING_LITERAL    ::= '"' (Char - ('"' | "\") | Escape | Newline)* '"'
 
 Escape ::= "\" ("0" | "n" | "t" | "r" | "\" | '"')
          | "\x" [0-7] HexDigit
