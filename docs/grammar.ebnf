@@ -14,8 +14,7 @@ VarDecl      ::= "var" IDENT TYPE ("=" Expr)? ";"
 Return       ::= "return" Expr? ";"
 Assignment   ::= Expr "=" Expr ";"
 
-Expr    ::= Term (("+" | "-") Term)*
-Term    ::= Factor (("*" | "/") Factor)*
+Expr    ::= Factor (("+" | "-" | "*" | "/") Expr)*
 Factor  ::= Primary Call*
 Call    ::= "(" (Expr ("," Expr)*)? ")"
 Primary ::= IDENT

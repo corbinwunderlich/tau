@@ -2,7 +2,10 @@ use alloc::vec::Vec;
 use bumpalo::{Bump, boxed::Box};
 
 use crate::{
-    ast::{Ast, node},
+    ast::{
+        Ast,
+        node::{self, BinOp},
+    },
     diagnostics::{Diagnostic, Diagnostics},
     lexer::token::{Token, TokenStream},
     parser::{
@@ -251,40 +254,36 @@ impl<'arena, 'diag> Parser<'arena, 'diag> {
     }
 
     fn parse_expr(&mut self) -> Result<node::Expr<'arena>> {
-        let mut lhs = self.parse_term()?;
-
-        loop {
-            let operation = match self.cursor.peek().0 {
-                Token::Plus => node::Expr::Add,
-                Token::Minus => node::Expr::Sub,
-                _ => break,
-            };
-
-            self.cursor.next();
-
-            let rhs = Box::new_in(self.parse_term()?, self.arena);
-
-            lhs = operation(Box::new_in(lhs, self.arena), rhs);
-        }
-
-        Ok(lhs)
+        self.parse_binary_expr(0)
     }
 
-    fn parse_term(&mut self) -> Result<node::Expr<'arena>> {
+    fn parse_binary_expr(&mut self, min_power: u8) -> Result<node::Expr<'arena>> {
         let mut lhs = self.parse_factor()?;
 
         loop {
-            let operation = match self.cursor.peek().0 {
-                Token::Asterisk => node::Expr::Mult,
-                Token::ForwardSlash => node::Expr::Div,
+            let op = match self.cursor.peek().0 {
+                Token::Plus => BinOp::Add,
+                Token::Minus => BinOp::Sub,
+                Token::Asterisk => BinOp::Mult,
+                Token::ForwardSlash => BinOp::Div,
                 _ => break,
             };
 
+            let power = op.power();
+
+            if power.0.get() < min_power {
+                break;
+            }
+
             self.cursor.next();
 
-            let rhs = Box::new_in(self.parse_factor()?, self.arena);
+            let rhs = Box::new_in(self.parse_binary_expr(power.1.get())?, self.arena);
 
-            lhs = operation(Box::new_in(lhs, self.arena), rhs);
+            lhs = node::Expr::Binary {
+                lhs: Box::new_in(lhs, self.arena),
+                op,
+                rhs,
+            }
         }
 
         Ok(lhs)

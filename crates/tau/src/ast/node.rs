@@ -1,4 +1,4 @@
-use core::fmt;
+use core::{fmt, num::NonZeroU8};
 
 use bumpalo::boxed::Box;
 
@@ -42,6 +42,39 @@ impl fmt::Display for Dump<'_, Type> {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BinOp {
+    Add,
+    Sub,
+    Mult,
+    Div,
+}
+
+impl fmt::Display for Dump<'_, BinOp> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self.node {
+            BinOp::Add => "+",
+            BinOp::Sub => "-",
+            BinOp::Mult => "*",
+            BinOp::Div => "/",
+        })
+    }
+}
+
+impl BinOp {
+    #[must_use]
+    pub const fn power(&self) -> (NonZeroU8, NonZeroU8) {
+        match self {
+            Self::Add | Self::Sub => {
+                const { (NonZeroU8::new(1).unwrap(), NonZeroU8::new(2).unwrap()) }
+            }
+            Self::Mult | Self::Div => {
+                const { (NonZeroU8::new(3).unwrap(), NonZeroU8::new(4).unwrap()) }
+            }
+        }
+    }
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum Expr<'a> {
     Ident(Ident),
@@ -49,10 +82,11 @@ pub enum Expr<'a> {
     Integer(u64),
     Group(Box<'a, Expr<'a>>),
 
-    Add(Box<'a, Expr<'a>>, Box<'a, Expr<'a>>),
-    Sub(Box<'a, Expr<'a>>, Box<'a, Expr<'a>>),
-    Mult(Box<'a, Expr<'a>>, Box<'a, Expr<'a>>),
-    Div(Box<'a, Expr<'a>>, Box<'a, Expr<'a>>),
+    Binary {
+        lhs: Box<'a, Expr<'a>>,
+        op: BinOp,
+        rhs: Box<'a, Expr<'a>>,
+    },
 
     Call {
         callee: Box<'a, Expr<'a>>,
@@ -75,30 +109,15 @@ impl fmt::Display for Dump<'_, Expr<'_>> {
             Expr::Group(expr) => {
                 write!(f, "(group {})", Dump::new(expr.as_ref(), self.pool))
             }
-            Expr::Add(lhs, rhs) => write!(
-                f,
-                "(+ {} {})",
-                Dump::new(lhs.as_ref(), self.pool),
-                Dump::new(rhs.as_ref(), self.pool)
-            ),
-            Expr::Sub(lhs, rhs) => write!(
-                f,
-                "(- {} {})",
-                Dump::new(lhs.as_ref(), self.pool),
-                Dump::new(rhs.as_ref(), self.pool)
-            ),
-            Expr::Mult(lhs, rhs) => write!(
-                f,
-                "(* {} {})",
-                Dump::new(lhs.as_ref(), self.pool),
-                Dump::new(rhs.as_ref(), self.pool)
-            ),
-            Expr::Div(lhs, rhs) => write!(
-                f,
-                "(/ {} {})",
-                Dump::new(lhs.as_ref(), self.pool),
-                Dump::new(rhs.as_ref(), self.pool)
-            ),
+            Expr::Binary { lhs, op, rhs } => {
+                write!(
+                    f,
+                    "({} {} {})",
+                    Dump::new(op, self.pool),
+                    Dump::new(lhs.as_ref(), self.pool),
+                    Dump::new(rhs.as_ref(), self.pool)
+                )
+            }
             Expr::Call { callee, args } => {
                 write!(f, "(call {}", Dump::new(callee.as_ref(), self.pool))?;
 
