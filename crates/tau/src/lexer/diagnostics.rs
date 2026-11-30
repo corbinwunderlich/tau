@@ -16,6 +16,10 @@ pub struct UnterminatedEscapeSequence;
 pub struct InvalidHexEscapeSequence;
 
 #[derive(Diagnostic)]
+#[diagnostic(severity = Error, msg = "hex escape sequence cannot be larger than 0x7F")]
+pub struct HexEscapeSequenceTooLarge;
+
+#[derive(Diagnostic)]
 #[diagnostic(severity = Error, msg = "bad {base} integer literal")]
 pub struct BadIntegerLiteral {
     base: Base,

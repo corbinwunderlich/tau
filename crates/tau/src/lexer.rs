@@ -10,8 +10,9 @@ use crate::{
     lexer::{
         cursor::Cursor,
         diagnostics::{
-            BadEscapeSequence, BadIntegerLiteral, IntegerLiteralTooLarge, InvalidHexEscapeSequence,
-            InvalidToken, UnexpectedToken, UnterminatedEscapeSequence,
+            BadEscapeSequence, BadIntegerLiteral, HexEscapeSequenceTooLarge,
+            IntegerLiteralTooLarge, InvalidHexEscapeSequence, InvalidToken, UnexpectedToken,
+            UnterminatedEscapeSequence,
         },
         pool::Pool,
         token::{Token, TokenStream},
@@ -119,9 +120,17 @@ impl<'src, 'diag> Lexer<'src, 'diag> {
             Some('x') => {
                 let digits = self.cursor.take(2);
 
+                if digits.starts_with('+') {
+                    return Err(InvalidHexEscapeSequence::new().into());
+                }
+
                 let Ok(value) = u8::from_str_radix(digits, 16) else {
                     return Err(InvalidHexEscapeSequence::new().into());
                 };
+
+                if value > i8::MAX as u8 {
+                    return Err(HexEscapeSequenceTooLarge::new().into());
+                }
 
                 Ok(char::from(value))
             }
