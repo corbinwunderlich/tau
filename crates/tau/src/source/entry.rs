@@ -31,12 +31,18 @@ impl Entry {
         self.line_offsets.partition_point(|start| *start <= offset) as u32 - 1
     }
 
+    #[must_use]
     pub fn resolve(&self, pos: Pos) -> Location {
         let line = self.find_line_start_idx(pos.offset);
 
         Location {
-            line: NonZeroU32::new(line + 1).unwrap(),
-            col: NonZeroU32::new(pos.offset - self.line_offsets[line as usize] + 1).unwrap(),
+            line: NonZeroU32::new(line.saturating_add(1)).unwrap_or(NonZeroU32::MIN),
+            col: NonZeroU32::new(
+                pos.offset
+                    .saturating_sub(self.line_offsets[line as usize])
+                    .saturating_add(1),
+            )
+            .unwrap_or(NonZeroU32::MIN),
         }
     }
 }

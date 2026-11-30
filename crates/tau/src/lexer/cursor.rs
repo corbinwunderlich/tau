@@ -34,7 +34,7 @@ impl<'src> Cursor<'src> {
     }
 
     pub fn advance(&mut self) {
-        self.advance_by(1)
+        self.advance_by(1);
     }
 
     pub fn advance_by(&mut self, count: u32) {

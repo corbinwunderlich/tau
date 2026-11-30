@@ -19,6 +19,7 @@ impl Default for Pool<Lexing> {
 }
 
 impl Pool<Lexing> {
+    #[must_use]
     pub fn new() -> Self {
         Self(Lexing {
             identifiers: lasso::Rodeo::new(),
@@ -34,6 +35,7 @@ impl Pool<Lexing> {
         self.0.strings.get_or_intern(string)
     }
 
+    #[must_use]
     pub fn resolve(self) -> Pool<Resolved> {
         Pool(Resolved {
             identifiers: self.0.identifiers.into_resolver(),
@@ -43,10 +45,12 @@ impl Pool<Lexing> {
 }
 
 impl Pool<Resolved> {
+    #[must_use]
     pub fn resolve_identifier(&self, index: &Index) -> &str {
         self.0.identifiers.resolve(index)
     }
 
+    #[must_use]
     pub fn resolve_string(&self, index: &Index) -> &str {
         self.0.strings.resolve(index)
     }

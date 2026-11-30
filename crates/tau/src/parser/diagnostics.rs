@@ -15,8 +15,8 @@ pub struct UnexpectedToken<Expected: fmt::Display + 'static, Found: fmt::Display
 pub struct OneOf<const N: usize>([Box<str>; N]);
 
 impl<const N: usize> OneOf<N> {
-    pub fn new(_0: [Token; N]) -> Self {
-        Self(_0.map(|token| format!("{token}").into_boxed_str()))
+    pub fn new(tokens: [Token; N]) -> Self {
+        Self(tokens.map(|token| format!("{token}").into_boxed_str()))
     }
 }
 

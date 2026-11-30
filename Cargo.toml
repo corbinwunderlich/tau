@@ -8,3 +8,4 @@ edition = "2024"
 
 [workspace.lints.clippy]
 pedantic = { level = "deny", priority = -1 }
+cast_possible_truncation = { level = "allow" }

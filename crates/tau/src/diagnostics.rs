@@ -26,6 +26,7 @@ pub struct Diagnostics {
 }
 
 impl Diagnostics {
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
@@ -42,6 +43,7 @@ impl Diagnostics {
         self.items.push((diagnostic.into(), span));
     }
 
+    #[must_use]
     pub fn count(&self) -> u16 {
         self.items.len() as u16
     }

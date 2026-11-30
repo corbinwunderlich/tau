@@ -9,7 +9,10 @@ use crate::{
     diagnostics::{Diagnostic, Diagnostics},
     lexer::{
         cursor::Cursor,
-        diagnostics::*,
+        diagnostics::{
+            BadEscapeSequence, BadIntegerLiteral, IntegerLiteralTooLarge, InvalidHexEscapeSequence,
+            InvalidToken, UnexpectedToken, UnterminatedEscapeSequence,
+        },
         pool::Pool,
         token::{Token, TokenStream},
     },
@@ -77,6 +80,7 @@ impl<'src, 'diag> Lexer<'src, 'diag> {
         tokens.into_boxed_slice()
     }
 
+    #[must_use]
     pub fn pool(self) -> Pool<pool::Resolved> {
         self.pool.resolve()
     }
@@ -126,9 +130,9 @@ impl<'src, 'diag> Lexer<'src, 'diag> {
     }
 
     fn read_word(&mut self) -> Token {
-        let word = self.cursor.take_while(|c| c.is_alphanumeric());
+        let word = self.cursor.take_while(char::is_alphanumeric);
 
-        if word.chars().next().is_some_and(|c| c.is_uppercase()) {
+        if word.chars().next().is_some_and(char::is_uppercase) {
             let index = self.pool.insert_identifier(word);
 
             return Token::Type(index);
@@ -183,8 +187,8 @@ impl<'src, 'diag> Lexer<'src, 'diag> {
             return Err(BadIntegerLiteral::new(base).into());
         }
 
-        if self.cursor.current().is_some_and(|c| c.is_alphanumeric()) {
-            self.cursor.take_while(|c| c.is_alphanumeric());
+        if self.cursor.current().is_some_and(char::is_alphanumeric) {
+            self.cursor.take_while(char::is_alphanumeric);
 
             return Err(BadIntegerLiteral::new(base).into());
         }

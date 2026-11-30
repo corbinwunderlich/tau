@@ -5,7 +5,10 @@ use crate::{
     ast::{Ast, node},
     diagnostics::{Diagnostic, Diagnostics},
     lexer::token::{Token, TokenStream},
-    parser::{cursor::Cursor, diagnostics::*},
+    parser::{
+        cursor::Cursor,
+        diagnostics::{OneOf, UnexpectedToken},
+    },
     source,
 };
 
@@ -226,10 +229,10 @@ impl<'arena, 'diag> Parser<'arena, 'diag> {
     fn parse_return(&mut self) -> Result<node::Stmt<'arena>> {
         self.expect(Token::Return)?;
 
-        let definition = if self.cursor.peek().0 != Token::Semicolon {
-            Some(self.parse_expr()?)
-        } else {
+        let definition = if self.cursor.peek().0 == Token::Semicolon {
             None
+        } else {
+            Some(self.parse_expr()?)
         };
 
         self.expect(Token::Semicolon)?;

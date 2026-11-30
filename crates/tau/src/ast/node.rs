@@ -8,6 +8,7 @@ use crate::{ast::Dump, lexer::pool};
 pub struct Ident(pool::Index);
 
 impl Ident {
+    #[must_use]
     pub fn new(index: pool::Index) -> Self {
         Self(index)
     }
@@ -29,6 +30,7 @@ impl fmt::Display for Dump<'_, Ident> {
 pub struct Type(pool::Index);
 
 impl Type {
+    #[must_use]
     pub fn new(index: pool::Index) -> Self {
         Self(index)
     }

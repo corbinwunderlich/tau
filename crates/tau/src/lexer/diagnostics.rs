@@ -26,10 +26,6 @@ pub struct BadIntegerLiteral {
 pub struct IntegerLiteralTooLarge;
 
 #[derive(Diagnostic)]
-#[diagnostic(severity = Error, msg = "empty character literal")]
-pub struct EmptyCharacterLiteral;
-
-#[derive(Diagnostic)]
 #[diagnostic(severity = Error, msg = "expected `{expected}`, found {found}")]
 pub struct UnexpectedToken {
     expected: &'static str,

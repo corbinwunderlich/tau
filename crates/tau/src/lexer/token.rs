@@ -40,8 +40,9 @@ pub enum Token {
 }
 
 impl Token {
-    pub const fn lexeme(&self) -> Option<&'static str> {
-        Some(match self {
+    #[must_use]
+    pub const fn lexeme(&self) -> &'static str {
+        match self {
             Self::Func => "func",
             Self::Var => "var",
             Self::Return => "return",
@@ -63,17 +64,19 @@ impl Token {
             | Self::String(_)
             | Self::Integer(_)
             | Self::Eof
-            | Self::Invalid => return None,
-        })
+            | Self::Invalid => "",
+        }
     }
 
+    #[must_use]
     pub fn keyword(identifier: &str) -> Option<Self> {
         const KEYWORDS: &[Token] = &[Token::Func, Token::Var, Token::Return];
 
-        KEYWORDS
-            .iter()
-            .copied()
-            .find(|keyword| keyword.lexeme().unwrap() == identifier)
+        KEYWORDS.iter().copied().find(|keyword| {
+            debug_assert_ne!(keyword.lexeme(), "");
+
+            keyword.lexeme() == identifier
+        })
     }
 
     pub fn symbol(cursor: &mut Cursor) -> Option<Self> {
@@ -95,9 +98,7 @@ impl Token {
             let mut i = 1;
 
             while i < SYMBOLS.len() {
-                assert!(
-                    SYMBOLS[i - 1].lexeme().unwrap().len() >= SYMBOLS[i].lexeme().unwrap().len()
-                );
+                assert!(SYMBOLS[i - 1].lexeme().len() >= SYMBOLS[i].lexeme().len());
 
                 i += 1;
             }
@@ -105,14 +106,20 @@ impl Token {
 
         SYMBOLS
             .iter()
-            .find(|symbol| cursor.match_str(symbol.lexeme().unwrap()))
+            .find(|symbol| {
+                debug_assert_ne!(symbol.lexeme(), "");
+
+                cursor.match_str(symbol.lexeme())
+            })
             .copied()
     }
 }
 
 impl fmt::Display for Token {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if let Some(lexeme) = self.lexeme() {
+        if let lexeme = self.lexeme()
+            && !lexeme.is_empty()
+        {
             return write!(f, "`{lexeme}`");
         }
 
@@ -135,6 +142,7 @@ pub struct Dump<'a> {
 }
 
 impl<'a> Dump<'a> {
+    #[must_use]
     pub fn new(tokens: &'a TokenStream, pool: &'a Pool<pool::Resolved>) -> Self {
         Self { tokens, pool }
     }
@@ -147,7 +155,7 @@ impl fmt::Display for Dump<'_> {
 
             match token {
                 Token::String(index) => {
-                    writeln!(f, "String({:?})", self.pool.resolve_string(index))?
+                    writeln!(f, "String({:?})", self.pool.resolve_string(index))?;
                 }
                 Token::Identifier(index) => {
                     writeln!(f, "Identifier({:?})", self.pool.resolve_identifier(index))?;

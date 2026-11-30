@@ -11,6 +11,7 @@ pub struct Pos {
 }
 
 impl Pos {
+    #[must_use]
     pub fn new(offset: u32) -> Self {
         Self { offset }
     }
@@ -23,6 +24,7 @@ pub struct Span {
 }
 
 impl Span {
+    #[must_use]
     pub fn new(start: Pos, end: Pos) -> Self {
         Self { start, end }
     }
@@ -43,6 +45,7 @@ pub struct Map {
 }
 
 impl Map {
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
@@ -53,6 +56,7 @@ impl Map {
         Id(self.entries.len() as u32 - 1)
     }
 
+    #[must_use]
     pub fn get(&self, id: Id) -> &Entry {
         &self.entries[id.0 as usize]
     }
