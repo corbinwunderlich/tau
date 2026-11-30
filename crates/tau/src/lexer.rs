@@ -142,7 +142,7 @@ impl<'src, 'diag> Lexer<'src, 'diag> {
         let word = self.cursor.take_while(char::is_alphanumeric);
 
         if word.chars().next().is_some_and(char::is_uppercase) {
-            let index = self.pool.insert_identifier(word);
+            let index = self.pool.insert(word);
 
             return Token::Type(index);
         }
@@ -151,7 +151,7 @@ impl<'src, 'diag> Lexer<'src, 'diag> {
             return keyword;
         }
 
-        let index = self.pool.insert_identifier(word);
+        let index = self.pool.insert(word);
 
         Token::Identifier(index)
     }
@@ -227,7 +227,7 @@ impl<'src, 'diag> Lexer<'src, 'diag> {
             }
         }
 
-        Ok(Token::String(self.pool.insert_string(value)))
+        Ok(Token::String(self.pool.insert(value)))
     }
 
     fn next_token(&mut self) -> (Token, source::Span) {

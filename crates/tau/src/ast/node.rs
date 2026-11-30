@@ -22,7 +22,7 @@ impl From<Ident> for Expr<'_> {
 
 impl fmt::Display for Dump<'_, Ident> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.pool.resolve_identifier(&self.node.0))
+        f.write_str(self.pool.resolve(&self.node.0))
     }
 }
 
@@ -38,7 +38,7 @@ impl Type {
 
 impl fmt::Display for Dump<'_, Type> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.pool.resolve_identifier(&self.node.0))
+        f.write_str(self.pool.resolve(&self.node.0))
     }
 }
 
@@ -104,7 +104,7 @@ impl fmt::Display for Dump<'_, Expr<'_>> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.node {
             Expr::Ident(ident) => write!(f, "(ident {})", Dump::new(ident, self.pool)),
-            Expr::String(index) => write!(f, "(string {})", self.pool.resolve_string(index)),
+            Expr::String(index) => write!(f, "(string {})", self.pool.resolve(index)),
             Expr::Integer(value) => write!(f, "(integer {value})"),
             Expr::Group(expr) => {
                 write!(f, "(group {})", Dump::new(expr.as_ref(), self.pool))
