@@ -5,50 +5,49 @@ use crate::{
         Ast,
         node::{self, BinOp},
     },
-    diagnostics::{Diagnostic, Diagnostics},
+    diagnostics::DiagnosticEngine,
     lexer::token::{Token, TokenStream},
     parser::{
         cursor::Cursor,
         diagnostics::{OneOf, UnexpectedToken},
     },
-    source,
 };
 
 mod cursor;
 mod diagnostics;
 
-pub struct Parser<'arena, 'diag> {
+pub struct Parser<'arena, 'd, 'diag> {
     cursor: Cursor,
 
     arena: &'arena Bump,
-    diagnostics: &'diag mut Diagnostics,
+    diags: &'d mut DiagnosticEngine<'diag>,
 }
 
-type Result<T> = core::result::Result<T, Option<(alloc::boxed::Box<dyn Diagnostic>, source::Span)>>;
+enum Error {
+    Recoverable,
+    Fatal,
+}
 
-impl<'arena, 'diag> Parser<'arena, 'diag> {
+impl From<core::result::Result<(), ()>> for Error {
+    fn from(result: core::result::Result<(), ()>) -> Self {
+        result.map_or_else(|()| Error::Fatal, |()| Error::Recoverable)
+    }
+}
+
+type Result<T> = core::result::Result<T, Error>;
+
+impl<'arena, 'd, 'diag> Parser<'arena, 'd, 'diag> {
     pub fn new(
         tokens: TokenStream,
         arena: &'arena Bump,
-        diagnostics: &'diag mut Diagnostics,
+        diagnostics: &'d mut DiagnosticEngine<'diag>,
     ) -> Self {
         Self {
             cursor: Cursor::new(tokens),
 
             arena,
-            diagnostics,
+            diags: diagnostics,
         }
-    }
-
-    fn add_diagnostic(
-        &mut self,
-        diagnostic: Option<(alloc::boxed::Box<dyn Diagnostic>, source::Span)>,
-    ) {
-        let Some((diagnostic, span)) = diagnostic else {
-            return;
-        };
-
-        self.diagnostics.add(diagnostic, span);
     }
 
     #[must_use]
@@ -64,8 +63,11 @@ impl<'arena, 'diag> Parser<'arena, 'diag> {
                 Ok(stmt) => {
                     nodes.push(stmt);
                 }
-                Err(diagnostic) => {
-                    self.add_diagnostic(diagnostic);
+                Err(Error::Recoverable) => {
+                    continue;
+                }
+                Err(Error::Fatal) => {
+                    break;
                 }
             }
         }
@@ -78,24 +80,30 @@ impl<'arena, 'diag> Parser<'arena, 'diag> {
     fn expect(&mut self, expected: Token) -> Result<()> {
         match self.cursor.next() {
             (token, _) if token == expected => Ok(()),
-            (token, span) => Err(Some((UnexpectedToken::new(expected, token).into(), span))),
+            (token, span) => Err(self
+                .diags
+                .add_spanned(UnexpectedToken::new(expected, token), span)
+                .into()),
         }
     }
 
     fn expect_ident(&mut self) -> Result<node::Ident> {
         match self.cursor.next() {
             (Token::Identifier(index), _) => Ok(node::Ident::new(index)),
-            (token, span) => Err(Some((
-                UnexpectedToken::new("identifier", token).into(),
-                span,
-            ))),
+            (token, span) => Err(self
+                .diags
+                .add_spanned(UnexpectedToken::new("identifier", token), span)
+                .into()),
         }
     }
 
     fn expect_type(&mut self) -> Result<node::Type> {
         match self.cursor.next() {
             (Token::Type(index), _) => Ok(node::Type::new(index)),
-            (token, span) => Err(Some((UnexpectedToken::new("type", token).into(), span))),
+            (token, span) => Err(self
+                .diags
+                .add_spanned(UnexpectedToken::new("type", token), span)
+                .into()),
         }
     }
 
@@ -118,14 +126,16 @@ impl<'arena, 'diag> Parser<'arena, 'diag> {
                         expr.into()
                     }
                     (token, span) => {
-                        return Err(Some((
-                            UnexpectedToken::new(
-                                OneOf::new([Token::Equals, Token::Semicolon]),
-                                token,
+                        return Err(self
+                            .diags
+                            .add_spanned(
+                                UnexpectedToken::new(
+                                    OneOf::new([Token::Equals, Token::Semicolon]),
+                                    token,
+                                ),
+                                span,
                             )
-                            .into(),
-                            span,
-                        )));
+                            .into());
                     }
                 }
             }
@@ -146,7 +156,8 @@ impl<'arena, 'diag> Parser<'arena, 'diag> {
 
             match self.parse_stmt() {
                 Ok(statement) => statements.push(statement),
-                Err(diagnostic) => self.add_diagnostic(diagnostic),
+                Err(Error::Recoverable) => continue,
+                Err(Error::Fatal) => break,
             }
         }
 
@@ -334,10 +345,10 @@ impl<'arena, 'diag> Parser<'arena, 'diag> {
                 node::Expr::Group(expr)
             }
             token => {
-                return Err(Some((
-                    UnexpectedToken::new("expression", token).into(),
-                    span,
-                )));
+                return Err(self
+                    .diags
+                    .add_spanned(UnexpectedToken::new("expression", token), span)
+                    .into());
             }
         });
 

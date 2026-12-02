@@ -1,7 +1,7 @@
 use bumpalo::Bump;
 use tau::{
     ast::Ast,
-    diagnostics::Diagnostics,
+    diagnostics::DiagnosticEngine,
     lexer::{
         Lexer,
         pool::{self, Pool},
@@ -13,12 +13,18 @@ use tau::{
 
 pub fn lex<'src>(
     text: impl Into<&'src str>,
-) -> (Pool<pool::Resolved>, &'static mut Diagnostics, TokenStream) {
+) -> (
+    Pool<pool::Resolved>,
+    &'static mut DiagnosticEngine<'static>,
+    TokenStream,
+) {
     let mut map = source::Map::new();
     let id = map.add(source::Entry::new("", text));
 
     let entry = map.get(id);
-    let diagnostics = Box::leak(Box::new(Diagnostics::new()));
+    let diagnostics = Box::leak(Box::new(DiagnosticEngine::new(Box::leak(Box::new(
+        Bump::new(),
+    )))));
 
     let lexer = Lexer::new(entry, diagnostics);
     let (tokens, pool) = lexer.lex();
@@ -32,7 +38,7 @@ pub fn parse<'src>(
     &'static Bump,
     Ast<'static>,
     Pool<pool::Resolved>,
-    &'static mut Diagnostics,
+    &'static mut DiagnosticEngine<'static>,
 ) {
     let (pool, diagnostics, tokens) = lex(text);
 

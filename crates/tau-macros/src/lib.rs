@@ -74,13 +74,13 @@ pub fn derive_diagnostic(input: TokenStream) -> TokenStream {
             }
         }
 
-        impl #impl_generics crate::diagnostics::Diagnostic for #ident #ty_generics #where_clause {
-            fn severity(&self) -> crate::diagnostics::Severity {
-                crate::diagnostics::Severity::#severity
+        impl #impl_generics ::tau::diagnostics::Diagnostic for #ident #ty_generics #where_clause {
+            fn severity(&self) -> ::tau::diagnostics::Severity {
+                ::tau::diagnostics::Severity::#severity
             }
         }
 
-        impl #impl_generics ::core::convert::From<#ident #ty_generics #where_clause> for ::alloc::boxed::Box<dyn crate::diagnostics::Diagnostic> {
+        impl #impl_generics ::core::convert::From<#ident #ty_generics> for ::alloc::boxed::Box<dyn ::tau::diagnostics::Diagnostic> #where_clause {
             fn from(diagnostic: #ident #ty_generics) -> Self {
                 ::alloc::boxed::Box::new(diagnostic)
             }

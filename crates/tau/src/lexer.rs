@@ -1,12 +1,11 @@
 use alloc::{
-    boxed::Box,
     string::{String, ToString},
     vec::Vec,
 };
 use core::fmt;
 
 use crate::{
-    diagnostics::{Diagnostic, Diagnostics},
+    diagnostics::DiagnosticEngine,
     lexer::{
         cursor::Cursor,
         diagnostics::{
@@ -44,22 +43,25 @@ impl fmt::Display for Base {
     }
 }
 
-pub struct Lexer<'src, 'diag> {
+pub struct Lexer<'src, 'd, 'diag> {
     cursor: Cursor<'src>,
     pool: Pool<pool::Lexing>,
 
-    diagnostics: &'diag mut Diagnostics,
+    diags: &'d mut DiagnosticEngine<'diag>,
 }
 
-type Result<T> = core::result::Result<T, Box<dyn Diagnostic>>;
+type Result<T> = core::result::Result<T, core::result::Result<u16, ()>>;
 
-impl<'src, 'diag> Lexer<'src, 'diag> {
-    pub fn new(source_entry: &'src source::Entry, diagnostics: &'diag mut Diagnostics) -> Self {
+impl<'src, 'd, 'diag> Lexer<'src, 'd, 'diag> {
+    pub fn new(
+        source_entry: &'src source::Entry,
+        diagnostics: &'d mut DiagnosticEngine<'diag>,
+    ) -> Self {
         Self {
             cursor: Cursor::new(source_entry),
             pool: Pool::new(),
 
-            diagnostics,
+            diags: diagnostics,
         }
     }
 
@@ -68,9 +70,11 @@ impl<'src, 'diag> Lexer<'src, 'diag> {
         let mut tokens: Vec<(Token, source::Span)> = Vec::new();
 
         loop {
-            self.skip_whitespace_and_tokens();
+            self.skip_whitespace_and_comments();
 
-            let token = self.next_token();
+            let Ok(token) = self.next_token() else {
+                break;
+            };
 
             tokens.push(token);
 
@@ -86,7 +90,7 @@ impl<'src, 'diag> Lexer<'src, 'diag> {
         source::Span::new(start, self.cursor.pos())
     }
 
-    fn skip_whitespace_and_tokens(&mut self) {
+    fn skip_whitespace_and_comments(&mut self) {
         while let Some(character) = self.cursor.current() {
             if character.is_whitespace() {
                 self.cursor.advance();
@@ -106,7 +110,7 @@ impl<'src, 'diag> Lexer<'src, 'diag> {
         let character = self.cursor.bump();
 
         match character {
-            None => Err(UnterminatedEscapeSequence::new().into()),
+            None => Err(self.diags.add(UnterminatedEscapeSequence::new())),
             Some('0') => Ok('\0'),
             Some('n') => Ok('\n'),
             Some('t') => Ok('\t'),
@@ -117,20 +121,20 @@ impl<'src, 'diag> Lexer<'src, 'diag> {
                 let digits = self.cursor.take(2);
 
                 if digits.starts_with('+') {
-                    return Err(InvalidHexEscapeSequence::new().into());
+                    return Err(self.diags.add(InvalidHexEscapeSequence::new()));
                 }
 
                 let Ok(value) = u8::from_str_radix(digits, 16) else {
-                    return Err(InvalidHexEscapeSequence::new().into());
+                    return Err(self.diags.add(InvalidHexEscapeSequence::new()));
                 };
 
                 if value > i8::MAX as u8 {
-                    return Err(HexEscapeSequenceTooLarge::new().into());
+                    return Err(self.diags.add(HexEscapeSequenceTooLarge::new()));
                 }
 
                 Ok(char::from(value))
             }
-            _ => Err(BadEscapeSequence::new().into()),
+            _ => Err(self.diags.add(BadEscapeSequence::new())),
         }
     }
 
@@ -156,7 +160,7 @@ impl<'src, 'diag> Lexer<'src, 'diag> {
         let Some(token) = Token::symbol(&mut self.cursor) else {
             self.cursor.advance();
 
-            return Err(InvalidToken::new().into());
+            return Err(self.diags.add(InvalidToken::new()));
         };
 
         Ok(token)
@@ -189,17 +193,17 @@ impl<'src, 'diag> Lexer<'src, 'diag> {
         let digits = self.cursor.take_while(|c| c.is_digit(base as u32));
 
         if digits.is_empty() {
-            return Err(BadIntegerLiteral::new(base).into());
+            return Err(self.diags.add(BadIntegerLiteral::new(base)));
         }
 
         if self.cursor.current().is_some_and(char::is_alphanumeric) {
             self.cursor.take_while(char::is_alphanumeric);
 
-            return Err(BadIntegerLiteral::new(base).into());
+            return Err(self.diags.add(BadIntegerLiteral::new(base)));
         }
 
         let Ok(value) = u64::from_str_radix(digits, base as u32) else {
-            return Err(IntegerLiteralTooLarge::new().into());
+            return Err(self.diags.add(IntegerLiteralTooLarge::new()));
         };
 
         Ok(Token::Integer(value))
@@ -215,7 +219,9 @@ impl<'src, 'diag> Lexer<'src, 'diag> {
 
             match character {
                 None => {
-                    return Err(UnexpectedToken::new("\"", Token::Eof.to_string()).into());
+                    return Err(self
+                        .diags
+                        .add(UnexpectedToken::new("\"", Token::Eof.to_string())));
                 }
                 Some('"') => break,
                 Some('\\') => value.push(self.read_escape_sequence()?),
@@ -226,7 +232,7 @@ impl<'src, 'diag> Lexer<'src, 'diag> {
         Ok(Token::String(self.pool.insert(value)))
     }
 
-    fn next_token(&mut self) -> (Token, source::Span) {
+    fn next_token(&mut self) -> core::result::Result<(Token, source::Span), ()> {
         let current = self.cursor.current();
 
         let start = self.cursor.pos();
@@ -237,13 +243,21 @@ impl<'src, 'diag> Lexer<'src, 'diag> {
             Some(c) if c.is_ascii_digit() => self.read_number(),
             Some('"') => self.read_string(),
             Some(_) => self.read_symbol(),
-        }
-        .unwrap_or_else(|diagnostic| {
-            self.diagnostics.add(diagnostic, self.span_from(start));
+        };
 
-            Token::Invalid
-        });
+        let span = self.span_from(start);
 
-        (token, self.span_from(start))
+        Ok((
+            match token {
+                Ok(token) => token,
+                Err(Ok(diag)) => {
+                    self.diags.span(diag, span);
+
+                    Token::Invalid
+                }
+                Err(Err(())) => return Err(()),
+            },
+            span,
+        ))
     }
 }
