@@ -3,11 +3,13 @@ use core::fmt;
 
 use tau_macros::Diagnostic;
 
-use crate::lexer::token::Token;
+use crate::{lexer::token::Token, source};
 
 #[derive(Diagnostic)]
-#[diagnostic(severity = Error, msg = "expected {expected}, found {found}")]
+#[diag(severity = Error, msg = "expected {expected}, found {found}")]
 pub struct UnexpectedToken<Expected: fmt::Display + 'static, Found: fmt::Display + 'static> {
+    span: source::Span,
+
     expected: Expected,
     found: Found,
 }

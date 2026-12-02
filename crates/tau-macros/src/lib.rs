@@ -2,7 +2,7 @@ use proc_macro::TokenStream;
 use quote::quote;
 use syn::{Data, DeriveInput, Fields, LitStr, Variant, parse_macro_input};
 
-#[proc_macro_derive(Diagnostic, attributes(diagnostic))]
+#[proc_macro_derive(Diagnostic, attributes(diag, primary_span))]
 pub fn derive_diagnostic(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
 
@@ -13,7 +13,7 @@ pub fn derive_diagnostic(input: TokenStream) -> TokenStream {
     let mut msg: Option<LitStr> = None;
 
     for attr in &input.attrs {
-        if !attr.path().is_ident("diagnostic") {
+        if !attr.path().is_ident("diag") {
             continue;
         }
 
@@ -35,40 +35,98 @@ pub fn derive_diagnostic(input: TokenStream) -> TokenStream {
         .unwrap();
     }
 
-    let severity = severity.expect("severity field must be provided");
-    let msg = msg.expect("msg field must be provided");
-
-    let fields: Vec<_> = match &input.data {
-        Data::Struct(s) => match &s.fields {
-            Fields::Named(f) => f.named.iter().collect(),
-            Fields::Unit => Vec::new(),
-            _ => panic!("not a named field"),
-        },
-        _ => panic!("not a struct"),
+    let Some(severity) = severity else {
+        return syn::Error::new_spanned(&input, "severity field must be provided")
+            .to_compile_error()
+            .into();
     };
 
-    let new_params = fields.iter().map(|f| {
-        let name = &f.ident;
-        let ty = &f.ty;
+    let Some(msg) = msg else {
+        return syn::Error::new_spanned(&input, "msg field must be provided")
+            .to_compile_error()
+            .into();
+    };
 
-        quote! { #name: #ty }
-    });
+    let Data::Struct(data) = input.data else {
+        return syn::Error::new_spanned(&input, "Diagnostic can only be derived on structs")
+            .to_compile_error()
+            .into();
+    };
+
+    let primary_span = &match data
+        .fields
+        .iter()
+        .filter(|field| {
+            field
+                .attrs
+                .iter()
+                .any(|attr| attr.path().is_ident("primary_span"))
+        })
+        .collect::<Vec<_>>()
+        .as_slice()
+    {
+        [span] => span,
+        [_, ..] => {
+            return syn::Error::new_spanned(&data.fields, "expected only one primary span")
+                .to_compile_error()
+                .into();
+        }
+        _ => {
+            let Some(field) = data
+                .fields
+                .iter()
+                .find(|field| field.ident.as_ref().is_some_and(|ident| ident == "span"))
+            else {
+                return syn::Error::new_spanned(&data.fields, "expected one primary span")
+                    .to_compile_error()
+                    .into();
+            };
+
+            field
+        }
+    }
+    .ident;
+
+    let fields: Vec<_> = match &data.fields {
+        Fields::Named(f) => f
+            .named
+            .iter()
+            .filter(|field| field.ident != *primary_span)
+            .collect(),
+        fields => {
+            return syn::Error::new_spanned(fields, "anonymous fields are not allowed")
+                .to_compile_error()
+                .into();
+        }
+    };
+
+    let new_params: Vec<_> = fields
+        .iter()
+        .map(|f| {
+            let name = &f.ident;
+            let ty = &f.ty;
+
+            quote! { #name: #ty }
+        })
+        .collect();
 
     let field_names: Vec<_> = fields.iter().map(|f| &f.ident).collect();
 
     let expanded = quote! {
         impl #impl_generics #ident #ty_generics #where_clause {
             pub fn new(#(#new_params),*) -> Self {
-                Self {
-                    #(#field_names),*
-                }
+                Self::new_spanned(#(#field_names,)* ::tau::source::Span::default())
+            }
+
+            pub fn new_spanned(#(#new_params,)* #primary_span: ::tau::source::Span) -> Self {
+                Self { #(#field_names,)* #primary_span }
             }
         }
 
         impl #impl_generics ::core::fmt::Display for #ident #ty_generics #where_clause {
             fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
                 #[allow(unused_variables)]
-                let Self { #(#field_names),* } = self;
+                let Self { #(#field_names,)* .. } = self;
 
                 ::core::write!(f, #msg)
             }
@@ -78,11 +136,13 @@ pub fn derive_diagnostic(input: TokenStream) -> TokenStream {
             fn severity(&self) -> ::tau::diagnostics::Severity {
                 ::tau::diagnostics::Severity::#severity
             }
-        }
 
-        impl #impl_generics ::core::convert::From<#ident #ty_generics> for ::alloc::boxed::Box<dyn ::tau::diagnostics::Diagnostic> #where_clause {
-            fn from(diagnostic: #ident #ty_generics) -> Self {
-                ::alloc::boxed::Box::new(diagnostic)
+            fn span(&self) -> ::tau::source::Span {
+                self.#primary_span
+            }
+
+            fn set_span(&mut self, span: source::Span) -> () {
+                self.#primary_span = span;
             }
         }
     };

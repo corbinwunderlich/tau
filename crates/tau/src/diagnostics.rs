@@ -18,11 +18,17 @@ impl fmt::Display for Severity {
 
 pub trait Diagnostic: fmt::Display {
     fn severity(&self) -> Severity;
+
+    fn span(&self) -> source::Span;
+    fn set_span(&mut self, span: source::Span) -> ();
 }
+
+#[derive(Debug)]
+pub struct TooManyErrors;
 
 pub struct DiagnosticEngine<'a> {
     arena: &'a Bump,
-    items: Vec<'a, (&'a dyn Diagnostic, source::Span)>,
+    items: Vec<'a, &'a dyn Diagnostic>,
 }
 
 impl<'a> DiagnosticEngine<'a> {
@@ -34,45 +40,42 @@ impl<'a> DiagnosticEngine<'a> {
         }
     }
 
-    pub fn add(&mut self, diagnostic: impl Diagnostic + 'a) -> Result<u16, ()> {
+    pub fn create(&self, diagnostic: impl Diagnostic + 'a) -> &'a mut dyn Diagnostic {
+        self.arena.alloc(diagnostic)
+    }
+
+    pub fn emit(&mut self, diagnostic: &'a dyn Diagnostic) -> Result<(), TooManyErrors> {
         const MAX_ERRORS: u16 = 20;
 
         if self.count() >= MAX_ERRORS {
             self.items.shrink_to_fit();
 
-            return Err(());
+            return Err(TooManyErrors);
         }
 
-        self.items
-            .push((self.arena.alloc(diagnostic), source::Span::default()));
-
-        Ok(self.items.len() as u16 - 1)
-    }
-
-    pub fn add_spanned(
-        &mut self,
-        diagnostic: impl Diagnostic + 'a,
-        span: source::Span,
-    ) -> Result<(), ()> {
-        let id = self.add(diagnostic)?;
-        self.span(id, span);
+        self.items.push(diagnostic);
 
         Ok(())
+    }
+
+    pub fn create_and_emit(
+        &mut self,
+        diagnostic: impl Diagnostic + 'a,
+    ) -> Result<(), TooManyErrors> {
+        self.emit(self.create(diagnostic))
     }
 
     #[must_use]
     pub fn count(&self) -> u16 {
         self.items.len() as u16
     }
-
-    pub fn span(&mut self, diagnostic: u16, span: source::Span) {
-        self.items[diagnostic as usize].1 = span;
-    }
 }
 
 impl fmt::Display for DiagnosticEngine<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        for (diagnostic, span) in &self.items {
+        for diagnostic in &self.items {
+            let span = diagnostic.span();
+
             diagnostic.severity().fmt(f)?;
             write!(f, " @ {}..{}: ", span.start.offset, span.end.offset)?;
             diagnostic.fmt(f)?;
@@ -91,8 +94,10 @@ mod tests {
     use super::*;
 
     #[derive(Diagnostic)]
-    #[diagnostic(severity = Error, msg = "test")]
-    struct TestDiagnostic;
+    #[diag(severity = Error, msg = "test")]
+    struct TestDiagnostic {
+        span: source::Span,
+    }
 
     #[test]
     fn test_add() {
@@ -101,14 +106,14 @@ mod tests {
         let mut diagnostics = DiagnosticEngine::new(&arena);
 
         for i in 0..20 {
-            diagnostics.add(TestDiagnostic::new()).unwrap();
+            diagnostics.create_and_emit(TestDiagnostic::new()).unwrap();
 
             check!(diagnostics.items.len() == i + 1);
         }
 
         check!(diagnostics.items.len() == 20);
 
-        check!(diagnostics.add(TestDiagnostic::new()).is_err());
+        check!(diagnostics.create_and_emit(TestDiagnostic::new()).is_err());
 
         check!(diagnostics.items.len() == 20);
     }

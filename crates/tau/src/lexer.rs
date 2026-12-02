@@ -5,7 +5,7 @@ use alloc::{
 use core::fmt;
 
 use crate::{
-    diagnostics::DiagnosticEngine,
+    diagnostics::{Diagnostic, DiagnosticEngine},
     lexer::{
         cursor::Cursor,
         diagnostics::{
@@ -50,7 +50,7 @@ pub struct Lexer<'src, 'd, 'diag> {
     diags: &'d mut DiagnosticEngine<'diag>,
 }
 
-type Result<T> = core::result::Result<T, core::result::Result<u16, ()>>;
+type Result<'diag, T> = core::result::Result<T, &'diag mut dyn Diagnostic>;
 
 impl<'src, 'd, 'diag> Lexer<'src, 'd, 'diag> {
     pub fn new(
@@ -106,11 +106,11 @@ impl<'src, 'd, 'diag> Lexer<'src, 'd, 'diag> {
         }
     }
 
-    fn read_escape_sequence(&mut self) -> Result<char> {
+    fn read_escape_sequence(&mut self) -> Result<'diag, char> {
         let character = self.cursor.bump();
 
         match character {
-            None => Err(self.diags.add(UnterminatedEscapeSequence::new())),
+            None => Err(self.diags.create(UnterminatedEscapeSequence::new())),
             Some('0') => Ok('\0'),
             Some('n') => Ok('\n'),
             Some('t') => Ok('\t'),
@@ -121,20 +121,20 @@ impl<'src, 'd, 'diag> Lexer<'src, 'd, 'diag> {
                 let digits = self.cursor.take(2);
 
                 if digits.starts_with('+') {
-                    return Err(self.diags.add(InvalidHexEscapeSequence::new()));
+                    return Err(self.diags.create(InvalidHexEscapeSequence::new()));
                 }
 
                 let Ok(value) = u8::from_str_radix(digits, 16) else {
-                    return Err(self.diags.add(InvalidHexEscapeSequence::new()));
+                    return Err(self.diags.create(InvalidHexEscapeSequence::new()));
                 };
 
                 if value > i8::MAX as u8 {
-                    return Err(self.diags.add(HexEscapeSequenceTooLarge::new()));
+                    return Err(self.diags.create(HexEscapeSequenceTooLarge::new()));
                 }
 
                 Ok(char::from(value))
             }
-            _ => Err(self.diags.add(BadEscapeSequence::new())),
+            _ => Err(self.diags.create(BadEscapeSequence::new())),
         }
     }
 
@@ -156,17 +156,17 @@ impl<'src, 'd, 'diag> Lexer<'src, 'd, 'diag> {
         Token::Identifier(index)
     }
 
-    fn read_symbol(&mut self) -> Result<Token> {
+    fn read_symbol(&mut self) -> Result<'diag, Token> {
         let Some(token) = Token::symbol(&mut self.cursor) else {
             self.cursor.advance();
 
-            return Err(self.diags.add(InvalidToken::new()));
+            return Err(self.diags.create(InvalidToken::new()));
         };
 
         Ok(token)
     }
 
-    fn read_number(&mut self) -> Result<Token> {
+    fn read_number(&mut self) -> Result<'diag, Token> {
         let base = if self.cursor.current().is_some_and(|c| c == '0') {
             match self.cursor.peek().unwrap_or('\0') {
                 'x' | 'X' => {
@@ -193,23 +193,23 @@ impl<'src, 'd, 'diag> Lexer<'src, 'd, 'diag> {
         let digits = self.cursor.take_while(|c| c.is_digit(base as u32));
 
         if digits.is_empty() {
-            return Err(self.diags.add(BadIntegerLiteral::new(base)));
+            return Err(self.diags.create(BadIntegerLiteral::new(base)));
         }
 
         if self.cursor.current().is_some_and(char::is_alphanumeric) {
             self.cursor.take_while(char::is_alphanumeric);
 
-            return Err(self.diags.add(BadIntegerLiteral::new(base)));
+            return Err(self.diags.create(BadIntegerLiteral::new(base)));
         }
 
         let Ok(value) = u64::from_str_radix(digits, base as u32) else {
-            return Err(self.diags.add(IntegerLiteralTooLarge::new()));
+            return Err(self.diags.create(IntegerLiteralTooLarge::new()));
         };
 
         Ok(Token::Integer(value))
     }
 
-    fn read_string(&mut self) -> Result<Token> {
+    fn read_string(&mut self) -> Result<'diag, Token> {
         self.cursor.advance();
 
         let mut value = String::new();
@@ -221,7 +221,7 @@ impl<'src, 'd, 'diag> Lexer<'src, 'd, 'diag> {
                 None => {
                     return Err(self
                         .diags
-                        .add(UnexpectedToken::new("\"", Token::Eof.to_string())));
+                        .create(UnexpectedToken::new("\"", Token::Eof.to_string())));
                 }
                 Some('"') => break,
                 Some('\\') => value.push(self.read_escape_sequence()?),
@@ -250,12 +250,14 @@ impl<'src, 'd, 'diag> Lexer<'src, 'd, 'diag> {
         Ok((
             match token {
                 Ok(token) => token,
-                Err(Ok(diag)) => {
-                    self.diags.span(diag, span);
+                Err(diag) => {
+                    diag.set_span(span);
 
-                    Token::Invalid
+                    match self.diags.emit(diag) {
+                        Ok(()) => Token::Invalid,
+                        Err(_) => return Err(()),
+                    }
                 }
-                Err(Err(())) => return Err(()),
             },
             span,
         ))
