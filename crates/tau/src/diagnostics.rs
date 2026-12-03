@@ -4,13 +4,16 @@ use bumpalo::{Bump, collections::Vec};
 
 use crate::source;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Severity {
     Error,
+    Fatal,
 }
 
 impl fmt::Display for Severity {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
+            Self::Fatal => "fatal",
             Self::Error => "error",
         })
     }
@@ -52,7 +55,11 @@ impl<'a> DiagnosticEngine<'a> {
     pub fn emit(&mut self, diagnostic: &'a dyn Diagnostic) -> Result<(), TooManyErrors> {
         const MAX_ERRORS: u16 = 20;
 
-        if self.count() >= MAX_ERRORS {
+        if self.count() + 1 >= MAX_ERRORS {
+            if self.count() + 1 == MAX_ERRORS {
+                self.items.push(diagnostic);
+            }
+
             self.items.shrink_to_fit();
 
             return Err(TooManyErrors);
@@ -110,11 +117,15 @@ mod tests {
 
         let mut diagnostics = DiagnosticEngine::new(&arena);
 
-        for i in 0..20 {
+        for i in 0..19 {
             diagnostics.create_and_emit(TestDiagnostic::new()).unwrap();
 
             check!(diagnostics.items.len() == i + 1);
         }
+
+        check!(diagnostics.items.len() == 19);
+
+        check!(diagnostics.create_and_emit(TestDiagnostic::new()).is_err());
 
         check!(diagnostics.items.len() == 20);
 

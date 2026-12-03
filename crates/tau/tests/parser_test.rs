@@ -25,6 +25,18 @@ fn invalid() {
 }
 
 #[test]
+fn recurse() {
+    check!(
+        dump(&*"(".repeat(5000))
+            == indoc! {"
+                (ast)
+                ---
+                fatal @ 256..257: syntax depth exceeded maximum of 256
+            "}
+    );
+}
+
+#[test]
 fn block() {
     check!(
         dump("{}")

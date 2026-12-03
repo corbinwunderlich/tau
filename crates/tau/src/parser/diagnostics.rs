@@ -38,3 +38,11 @@ impl<const N: usize> fmt::Display for OneOf<N> {
         }
     }
 }
+
+pub const MAX_DEPTH: u16 = 256;
+
+#[derive(Diagnostic)]
+#[diag(severity = Fatal, msg = "syntax depth exceeded maximum of {MAX_DEPTH}")]
+pub struct MaxDepthExceeded {
+    span: source::Span,
+}

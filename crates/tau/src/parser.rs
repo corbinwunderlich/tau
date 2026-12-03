@@ -1,3 +1,6 @@
+use alloc::rc::Rc;
+use core::cell::Cell;
+
 use bumpalo::{Bump, collections::Vec};
 
 use crate::{
@@ -5,22 +8,47 @@ use crate::{
         Ast,
         node::{self, BinOp},
     },
-    diagnostics::{Diagnostic, DiagnosticEngine},
+    diagnostics::{Diagnostic, DiagnosticEngine, Severity},
     lexer::token::{Token, TokenStream},
     parser::{
         cursor::Cursor,
-        diagnostics::{OneOf, UnexpectedToken},
+        diagnostics::{MAX_DEPTH, MaxDepthExceeded, OneOf, UnexpectedToken},
     },
 };
 
 mod cursor;
 mod diagnostics;
 
+type Depth = Rc<Cell<u16>>;
+
 pub struct Parser<'arena, 'd, 'diag> {
     cursor: Cursor,
+    depth: Depth,
 
     arena: &'arena Bump,
     diags: &'d mut DiagnosticEngine<'diag>,
+}
+
+struct DepthGuard(Depth);
+
+impl Drop for DepthGuard {
+    fn drop(&mut self) {
+        self.0.set(self.0.get() - 1);
+    }
+}
+
+macro_rules! check_depth {
+    ($self:ident) => {
+        if $self.depth.get() >= MAX_DEPTH {
+            return Err($self
+                .diags
+                .create(MaxDepthExceeded::new_spanned($self.cursor.peek().1)));
+        }
+
+        $self.depth.set($self.depth.get() + 1);
+
+        let _depth_guard = DepthGuard(Rc::clone(&$self.depth));
+    };
 }
 
 type Result<'diag, T> = core::result::Result<T, &'diag dyn Diagnostic>;
@@ -33,6 +61,7 @@ impl<'arena, 'd, 'diag> Parser<'arena, 'd, 'diag> {
     ) -> Self {
         Self {
             cursor: Cursor::new(tokens),
+            depth: Rc::new(Cell::new(0)),
 
             arena,
             diags: diagnostics,
@@ -51,6 +80,11 @@ impl<'arena, 'd, 'diag> Parser<'arena, 'd, 'diag> {
             match self.parse_stmt() {
                 Ok(stmt) => {
                     nodes.push(stmt);
+                }
+                Err(diagnostic) if diagnostic.severity() == Severity::Fatal => {
+                    let _ = self.diags.emit(diagnostic);
+
+                    break;
                 }
                 Err(diagnostic) => match self.diags.emit(diagnostic) {
                     Ok(()) => {}
@@ -94,6 +128,8 @@ impl<'arena, 'd, 'diag> Parser<'arena, 'd, 'diag> {
     }
 
     fn parse_stmt(&mut self) -> Result<'diag, &'arena node::Stmt<'arena>> {
+        check_depth!(self);
+
         let (token, _) = self.cursor.peek();
 
         let stmt = self.arena.alloc(match token {
@@ -256,6 +292,8 @@ impl<'arena, 'd, 'diag> Parser<'arena, 'd, 'diag> {
     }
 
     fn parse_binary_expr(&mut self, min_power: u8) -> Result<'diag, &'arena node::Expr<'arena>> {
+        check_depth!(self);
+
         let mut lhs = self.parse_factor()?;
 
         loop {
