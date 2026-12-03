@@ -18,9 +18,11 @@ impl fmt::Display for Severity {
 
 pub trait Diagnostic: fmt::Display {
     fn severity(&self) -> Severity;
-
     fn span(&self) -> source::Span;
-    fn set_span(&mut self, span: source::Span) -> ();
+}
+
+pub trait UnspannedDiagnostic: Diagnostic {
+    fn attach_span(&mut self, span: source::Span) -> ();
 }
 
 #[derive(Debug)]
@@ -40,7 +42,10 @@ impl<'a> DiagnosticEngine<'a> {
         }
     }
 
-    pub fn create(&self, diagnostic: impl Diagnostic + 'a) -> &'a mut dyn Diagnostic {
+    pub fn create(
+        &self,
+        diagnostic: impl UnspannedDiagnostic + 'a,
+    ) -> &'a mut dyn UnspannedDiagnostic {
         self.arena.alloc(diagnostic)
     }
 
@@ -60,7 +65,7 @@ impl<'a> DiagnosticEngine<'a> {
 
     pub fn create_and_emit(
         &mut self,
-        diagnostic: impl Diagnostic + 'a,
+        diagnostic: impl UnspannedDiagnostic + 'a,
     ) -> Result<(), TooManyErrors> {
         self.emit(self.create(diagnostic))
     }

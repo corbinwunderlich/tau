@@ -5,7 +5,7 @@ use alloc::{
 use core::fmt;
 
 use crate::{
-    diagnostics::{Diagnostic, DiagnosticEngine},
+    diagnostics::{DiagnosticEngine, UnspannedDiagnostic},
     lexer::{
         cursor::Cursor,
         diagnostics::{
@@ -50,7 +50,7 @@ pub struct Lexer<'src, 'd, 'diag> {
     diags: &'d mut DiagnosticEngine<'diag>,
 }
 
-type Result<'diag, T> = core::result::Result<T, &'diag mut dyn Diagnostic>;
+type Result<'diag, T> = core::result::Result<T, &'diag mut dyn UnspannedDiagnostic>;
 
 impl<'src, 'd, 'diag> Lexer<'src, 'd, 'diag> {
     pub fn new(
@@ -251,7 +251,7 @@ impl<'src, 'd, 'diag> Lexer<'src, 'd, 'diag> {
             match token {
                 Ok(token) => token,
                 Err(diag) => {
-                    diag.set_span(span);
+                    diag.attach_span(span);
 
                     match self.diags.emit(diag) {
                         Ok(()) => Token::Invalid,

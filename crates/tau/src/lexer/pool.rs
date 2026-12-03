@@ -1,9 +1,20 @@
 pub type Index = lasso::Spur;
 
-pub struct Lexing(lasso::Rodeo);
-pub struct Resolved(lasso::RodeoResolver);
+mod private {
+    pub trait State {}
+}
 
-pub struct Pool<State>(State);
+pub trait PoolState: private::State {}
+
+pub struct Lexing(lasso::Rodeo);
+impl private::State for Lexing {}
+impl PoolState for Lexing {}
+
+pub struct Resolved(lasso::RodeoResolver);
+impl private::State for Resolved {}
+impl PoolState for Resolved {}
+
+pub struct Pool<State: PoolState = Lexing>(State);
 
 impl Default for Pool<Lexing> {
     fn default() -> Self {

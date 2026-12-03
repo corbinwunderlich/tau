@@ -23,7 +23,7 @@ pub struct Parser<'arena, 'd, 'diag> {
     diags: &'d mut DiagnosticEngine<'diag>,
 }
 
-type Result<'diag, T> = core::result::Result<T, &'diag mut dyn Diagnostic>;
+type Result<'diag, T> = core::result::Result<T, &'diag dyn Diagnostic>;
 
 impl<'arena, 'd, 'diag> Parser<'arena, 'd, 'diag> {
     pub fn new(

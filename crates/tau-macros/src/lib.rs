@@ -140,8 +140,10 @@ pub fn derive_diagnostic(input: TokenStream) -> TokenStream {
             fn span(&self) -> ::tau::source::Span {
                 self.#primary_span
             }
+        }
 
-            fn set_span(&mut self, span: source::Span) -> () {
+        impl #impl_generics ::tau::diagnostics::UnspannedDiagnostic for #ident #ty_generics #where_clause {
+            fn attach_span(&mut self, span: source::Span) -> () {
                 self.#primary_span = span;
             }
         }
