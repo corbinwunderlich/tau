@@ -5,7 +5,7 @@ use alloc::{
 use core::fmt;
 
 use crate::{
-    diagnostics::{DiagnosticEngine, UnspannedDiagnostic},
+    diagnostics::{DiagnosticEngine, TooManyErrors, UnspannedDiagnostic},
     lexer::{
         cursor::Cursor,
         diagnostics::{
@@ -232,7 +232,7 @@ impl<'src, 'd, 'diag> Lexer<'src, 'd, 'diag> {
         Ok(Token::String(self.pool.insert(value)))
     }
 
-    fn next_token(&mut self) -> core::result::Result<(Token, source::Span), ()> {
+    fn next_token(&mut self) -> core::result::Result<(Token, source::Span), TooManyErrors> {
         let current = self.cursor.current();
 
         let start = self.cursor.pos();
@@ -255,7 +255,7 @@ impl<'src, 'd, 'diag> Lexer<'src, 'd, 'diag> {
 
                     match self.diags.emit(diag) {
                         Ok(()) => Token::Invalid,
-                        Err(_) => return Err(()),
+                        Err(TooManyErrors) => return Err(TooManyErrors),
                     }
                 }
             },

@@ -30,6 +30,31 @@ impl Cursor {
 
         token
     }
+
+    pub fn skip_if(&mut self, predicate: impl Fn(Token) -> bool) -> bool {
+        let token = self.peek().0;
+
+        if !predicate(token) || token == Token::Eof {
+            return false;
+        }
+
+        self.next();
+
+        true
+    }
+
+    pub fn skip_while(&mut self, predicate: impl Fn(Token) -> bool) {
+        while self.skip_if(&predicate) {}
+    }
+
+    pub fn skip_to(&mut self, token: Token) {
+        self.skip_while(|t| t != token);
+    }
+
+    pub fn skip_past(&mut self, token: Token) {
+        self.skip_to(token);
+        self.next();
+    }
 }
 
 #[cfg(test)]
@@ -65,5 +90,23 @@ mod tests {
 
         check!(cursor.next() == tokens[0]);
         check!(cursor.next() == tokens[1]);
+    }
+
+    #[test]
+    fn test_skip_if() {
+        let tokens: TokenStream = Box::new([
+            (
+                Token::Invalid,
+                source::Span::new(source::Pos::new(0), source::Pos::new(1)),
+            ),
+            (
+                Token::Eof,
+                source::Span::new(source::Pos::new(1), source::Pos::new(1)),
+            ),
+        ]);
+        let mut cursor = Cursor::new(tokens.clone());
+
+        check!(cursor.skip_if(|token| token == Token::Invalid));
+        check!(!cursor.skip_if(|token| token == Token::Eof));
     }
 }

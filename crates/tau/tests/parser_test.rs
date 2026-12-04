@@ -31,7 +31,7 @@ fn recurse() {
             == indoc! {"
                 (ast)
                 ---
-                fatal @ 256..257: syntax depth exceeded maximum of 256
+                fatal @ 255..256: syntax depth exceeded maximum of 256
             "}
     );
 }
@@ -66,9 +66,10 @@ fn block() {
     check!(
         dump("{1}")
             == indoc! {"
-                (ast (block))
+                (ast)
                 ---
                 error @ 2..3: expected `=` or `;`, found `}`
+                error @ 3..3: expected `}`, found end of file
             "}
     );
 }
@@ -86,10 +87,9 @@ fn function_decl() {
     check!(
         dump("func Void() {}")
             == indoc! {"
-                (ast (block))
+                (ast)
                 ---
                 error @ 5..9: expected identifier, found type
-                error @ 10..11: expected expression, found `)`
             "}
     );
 
@@ -104,14 +104,9 @@ fn function_decl() {
     check!(
         dump("func add(a number, b Number) Number {}")
             == indoc! {"
-                (ast (block))
+                (ast)
                 ---
                 error @ 11..17: expected type, found identifier
-                error @ 17..18: expected expression, found `,`
-                error @ 21..27: expected `=` or `;`, found type
-                error @ 21..27: expected expression, found type
-                error @ 27..28: expected expression, found `)`
-                error @ 29..35: expected expression, found type
             "}
     );
 }

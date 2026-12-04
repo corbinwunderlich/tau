@@ -8,7 +8,7 @@ use crate::{
         Ast,
         node::{self, BinOp},
     },
-    diagnostics::{Diagnostic, DiagnosticEngine, Severity},
+    diagnostics::{Diagnostic, DiagnosticEngine, Severity, TooManyErrors},
     lexer::token::{Token, TokenStream},
     parser::{
         cursor::Cursor,
@@ -88,7 +88,7 @@ impl<'arena, 'd, 'diag> Parser<'arena, 'd, 'diag> {
                 }
                 Err(diagnostic) => match self.diags.emit(diagnostic) {
                     Ok(()) => {}
-                    Err(_) => break,
+                    Err(TooManyErrors) => break,
                 },
             }
         }
@@ -132,33 +132,51 @@ impl<'arena, 'd, 'diag> Parser<'arena, 'd, 'diag> {
 
         let (token, _) = self.cursor.peek();
 
-        let stmt = self.arena.alloc(match token {
-            Token::LeftBrace => self.parse_block()?.into(),
-            Token::Func => self.parse_function_decl()?,
-            Token::Var => self.parse_var_decl()?,
-            Token::Return => self.parse_return()?,
-            _ => {
-                let expr = self.parse_factor()?;
+        let stmt: Result<'diag, &'arena node::Stmt<'arena>> = match token {
+            Token::LeftBrace => self.parse_block().map(Into::into),
+            Token::Func => self
+                .parse_function_decl()
+                .inspect_err(|_| self.cursor.skip_past(Token::RightBrace)),
+            Token::Var => self
+                .parse_var_decl()
+                .inspect_err(|_| self.cursor.skip_past(Token::Semicolon)),
+            Token::Return => self
+                .parse_return()
+                .inspect_err(|_| self.cursor.skip_past(Token::Semicolon)),
+            _ => 'arm: {
+                let expr = match self.parse_expr() {
+                    Ok(expr) => expr,
+                    Err(err) => {
+                        self.cursor.skip_past(Token::Semicolon);
+
+                        break 'arm Err(err);
+                    }
+                };
 
                 match self.cursor.peek() {
-                    (Token::Equals, _) => self.parse_assignment(expr)?,
+                    (Token::Equals, _) => self
+                        .parse_assignment(expr)
+                        .inspect_err(|_| self.cursor.skip_past(Token::Semicolon)),
                     (Token::Semicolon, _) => {
                         self.cursor.next();
 
-                        expr.into()
+                        Ok(expr.into())
                     }
-                    (token, span) => {
-                        return Err(self.diags.create(UnexpectedToken::new_spanned(
-                            OneOf::new([Token::Equals, Token::Semicolon]),
-                            token,
-                            span,
-                        )));
-                    }
+                    (token, span) => Err(self.diags.create(UnexpectedToken::new_spanned(
+                        OneOf::new([Token::Equals, Token::Semicolon]),
+                        token,
+                        span,
+                    )) as &dyn Diagnostic),
                 }
             }
-        });
+        }
+        .map(|stmt| &*self.arena.alloc(stmt));
 
-        Ok(stmt)
+        if stmt.is_err() {
+            self.cursor.skip_past(Token::Semicolon);
+        }
+
+        stmt
     }
 
     fn parse_block(&mut self) -> Result<'diag, node::Block<'arena>> {
@@ -173,10 +191,18 @@ impl<'arena, 'd, 'diag> Parser<'arena, 'd, 'diag> {
 
             match self.parse_stmt() {
                 Ok(statement) => statements.push(statement),
-                Err(diagnostic) => match self.diags.emit(diagnostic) {
-                    Ok(()) => {}
-                    Err(_) => break,
-                },
+                Err(diagnostic) if diagnostic.severity() == Severity::Fatal => {
+                    return Err(diagnostic);
+                }
+                Err(diagnostic) => {
+                    if let Ok(()) = self.diags.emit(diagnostic) {
+                        continue;
+                    }
+
+                    self.cursor.skip_to(Token::RightBrace);
+
+                    break;
+                }
             }
         }
 
