@@ -1,6 +1,6 @@
 /* Syntax */
 
-Ast ::= Stmt+
+Ast ::= Stmt*
 
 Stmt         ::= Block
                | FunctionDecl
