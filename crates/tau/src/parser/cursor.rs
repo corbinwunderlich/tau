@@ -1,6 +1,6 @@
 use crate::{
     lexer::token::{Token, TokenStream},
-    source,
+    source::Spanned,
 };
 
 pub struct Cursor {
@@ -10,20 +10,20 @@ pub struct Cursor {
 
 impl Cursor {
     pub fn new(tokens: TokenStream) -> Self {
-        debug_assert!(matches!(tokens.last(), Some((Token::Eof, _))));
+        debug_assert!(tokens.last().is_some_and(|token| **token == Token::Eof));
 
         Self { tokens, pos: 0 }
     }
 
-    fn nth(&self, n: u32) -> (Token, source::Span) {
+    fn nth(&self, n: u32) -> Spanned<Token> {
         self.tokens[(self.pos + n).min(self.tokens.len() as u32 - 1) as usize]
     }
 
-    pub fn peek(&self) -> (Token, source::Span) {
+    pub fn peek(&self) -> Spanned<Token> {
         self.nth(0)
     }
 
-    pub fn next(&mut self) -> (Token, source::Span) {
+    pub fn next(&mut self) -> Spanned<Token> {
         let token = self.peek();
 
         self.pos += 1;
@@ -59,16 +59,17 @@ impl Cursor {
 
 #[cfg(test)]
 mod tests {
+    use crate::source;
+
     use super::*;
     use alloc::boxed::Box;
     use assert2::check;
 
     #[test]
     fn test_peek() {
-        let tokens: TokenStream = Box::new([(
-            Token::Eof,
-            source::Span::new(source::Pos::new(0), source::Pos::new(0)),
-        )]);
+        let tokens: TokenStream = Box::new([
+            Token::Eof.spanned(source::Span::new(source::Pos::new(0), source::Pos::new(0)))
+        ]);
         let cursor = Cursor::new(tokens.clone());
 
         check!(cursor.peek() == tokens[0]);
@@ -77,14 +78,8 @@ mod tests {
     #[test]
     fn test_next() {
         let tokens: TokenStream = Box::new([
-            (
-                Token::Invalid,
-                source::Span::new(source::Pos::new(0), source::Pos::new(1)),
-            ),
-            (
-                Token::Eof,
-                source::Span::new(source::Pos::new(1), source::Pos::new(1)),
-            ),
+            Token::Invalid.spanned(source::Span::new(source::Pos::new(0), source::Pos::new(1))),
+            Token::Eof.spanned(source::Span::new(source::Pos::new(1), source::Pos::new(1))),
         ]);
         let mut cursor = Cursor::new(tokens.clone());
 
@@ -95,14 +90,8 @@ mod tests {
     #[test]
     fn test_skip_if() {
         let tokens: TokenStream = Box::new([
-            (
-                Token::Invalid,
-                source::Span::new(source::Pos::new(0), source::Pos::new(1)),
-            ),
-            (
-                Token::Eof,
-                source::Span::new(source::Pos::new(1), source::Pos::new(1)),
-            ),
+            Token::Invalid.spanned(source::Span::new(source::Pos::new(0), source::Pos::new(1))),
+            Token::Eof.spanned(source::Span::new(source::Pos::new(1), source::Pos::new(1))),
         ]);
         let mut cursor = Cursor::new(tokens.clone());
 

@@ -6,10 +6,10 @@ use crate::{
         Cursor,
         pool::{self, Pool},
     },
-    source,
+    source::{self, Spanned},
 };
 
-pub type TokenStream = Box<[(Token, source::Span)]>;
+pub type TokenStream = Box<[Spanned<Token>]>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Token {
@@ -40,6 +40,11 @@ pub enum Token {
 }
 
 impl Token {
+    #[must_use]
+    pub const fn spanned(self, span: source::Span) -> Spanned<Self> {
+        Spanned(self, span)
+    }
+
     #[must_use]
     pub const fn lexeme(&self) -> &'static str {
         match self {
@@ -150,7 +155,7 @@ impl<'a> Dump<'a> {
 
 impl fmt::Display for Dump<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        for (token, span) in self.tokens {
+        for Spanned(token, span) in self.tokens {
             write!(f, "{}..{} ", span.start.offset, span.end.offset)?;
 
             match token {

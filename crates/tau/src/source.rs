@@ -1,4 +1,4 @@
-use core::num::NonZeroU32;
+use core::{num::NonZeroU32, ops::Deref};
 
 use alloc::vec::Vec;
 
@@ -27,6 +27,29 @@ impl Span {
     #[must_use]
     pub const fn new(start: Pos, end: Pos) -> Self {
         Self { start, end }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Spanned<T>(pub T, pub Span);
+
+impl<T> Deref for Spanned<T> {
+    type Target = T;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl<T> AsRef<T> for Spanned<T> {
+    fn as_ref(&self) -> &T {
+        &self.0
+    }
+}
+
+impl<T> Spanned<T> {
+    pub const fn span(&self) -> Span {
+        self.1
     }
 }
 

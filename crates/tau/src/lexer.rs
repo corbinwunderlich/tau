@@ -16,7 +16,7 @@ use crate::{
         pool::Pool,
         token::{Token, TokenStream},
     },
-    source,
+    source::{self, Spanned},
 };
 
 mod cursor;
@@ -67,7 +67,7 @@ impl<'src, 'd, 'diag> Lexer<'src, 'd, 'diag> {
 
     #[must_use]
     pub fn lex(mut self) -> (TokenStream, Pool<pool::Resolved>) {
-        let mut tokens: Vec<(Token, source::Span)> = Vec::new();
+        let mut tokens: Vec<Spanned<Token>> = Vec::new();
 
         loop {
             self.skip_whitespace_and_comments();
@@ -232,7 +232,7 @@ impl<'src, 'd, 'diag> Lexer<'src, 'd, 'diag> {
         Ok(Token::String(self.pool.insert(value)))
     }
 
-    fn next_token(&mut self) -> core::result::Result<(Token, source::Span), TooManyErrors> {
+    fn next_token(&mut self) -> core::result::Result<Spanned<Token>, TooManyErrors> {
         let current = self.cursor.current();
 
         let start = self.cursor.pos();
@@ -247,19 +247,17 @@ impl<'src, 'd, 'diag> Lexer<'src, 'd, 'diag> {
 
         let span = self.span_from(start);
 
-        Ok((
-            match token {
-                Ok(token) => token,
-                Err(diag) => {
-                    diag.attach_span(span);
+        Ok(match token {
+            Ok(token) => token,
+            Err(diag) => {
+                diag.attach_span(span);
 
-                    match self.diags.emit(diag) {
-                        Ok(()) => Token::Invalid,
-                        Err(TooManyErrors) => return Err(TooManyErrors),
-                    }
+                match self.diags.emit(diag) {
+                    Ok(()) => Token::Invalid,
+                    Err(TooManyErrors) => return Err(TooManyErrors),
                 }
-            },
-            span,
-        ))
+            }
+        }
+        .spanned(span))
     }
 }
