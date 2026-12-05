@@ -1,6 +1,9 @@
 use core::fmt;
 
-use bumpalo::{Bump, collections::Vec};
+use bumpalo::{
+    Bump,
+    collections::{Vec, vec},
+};
 
 use crate::source;
 
@@ -80,6 +83,15 @@ impl<'a> DiagnosticEngine<'a> {
     #[must_use]
     pub fn count(&self) -> u16 {
         self.items.len() as u16
+    }
+}
+
+impl<'a> IntoIterator for DiagnosticEngine<'a> {
+    type Item = &'a dyn Diagnostic;
+    type IntoIter = vec::IntoIter<'a, Self::Item>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.items.into_iter()
     }
 }
 
