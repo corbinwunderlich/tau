@@ -12,7 +12,7 @@ pub struct Pos {
 
 impl Pos {
     #[must_use]
-    pub fn new(offset: u32) -> Self {
+    pub const fn new(offset: u32) -> Self {
         Self { offset }
     }
 }
@@ -25,7 +25,7 @@ pub struct Span {
 
 impl Span {
     #[must_use]
-    pub fn new(start: Pos, end: Pos) -> Self {
+    pub const fn new(start: Pos, end: Pos) -> Self {
         Self { start, end }
     }
 }

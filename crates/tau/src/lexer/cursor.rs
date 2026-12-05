@@ -13,7 +13,7 @@ impl<'src> Cursor<'src> {
         }
     }
 
-    pub fn pos(&self) -> source::Pos {
+    pub const fn pos(&self) -> source::Pos {
         self.pos
     }
 

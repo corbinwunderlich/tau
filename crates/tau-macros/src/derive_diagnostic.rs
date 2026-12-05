@@ -1,0 +1,240 @@
+use proc_macro2::TokenStream;
+use quote::quote;
+use syn::{
+    Data, DataStruct, DeriveInput, Field, Fields, Ident, ImplGenerics, LitStr, TypeGenerics,
+    Variant, WhereClause,
+};
+
+pub fn expand(input: &DeriveInput) -> syn::Result<TokenStream> {
+    let args = Args::parse(input)?;
+
+    let Data::Struct(data) = &input.data else {
+        return Err(syn::Error::new_spanned(
+            input,
+            "Diagnostic can only be derived on structs",
+        ));
+    };
+
+    let named_fields = get_named_fields(data)?;
+
+    let primary_span = find_primary_span_field(data, &named_fields)?
+        .ident
+        .as_ref()
+        .ok_or_else(|| syn::Error::new_spanned(input, "named fields always contain identifiers"))?;
+
+    let target = Target {
+        ident: &input.ident,
+        generics: input.generics.split_for_impl(),
+        fields: named_fields
+            .into_iter()
+            .filter(|field| field.ident.as_ref() != Some(primary_span))
+            .collect(),
+        primary_span,
+    };
+
+    let constructor_impls = target.impl_constructors();
+    let display_impl = target.impl_display(&args.msg);
+    let diagnostic_impl = target.impl_diagnostic(&args.severity);
+    let unspanned_diagnostic_impl = target.impl_unspanned_diagnostic();
+
+    let expanded = quote! {
+        #constructor_impls
+        #display_impl
+        #diagnostic_impl
+        #unspanned_diagnostic_impl
+    };
+
+    Ok(expanded)
+}
+
+struct Args {
+    severity: Variant,
+    msg: LitStr,
+}
+
+impl Args {
+    fn parse(input: &DeriveInput) -> syn::Result<Self> {
+        let mut severity: Option<Variant> = None;
+        let mut msg: Option<LitStr> = None;
+
+        for attr in input
+            .attrs
+            .iter()
+            .filter(|attr| attr.path().is_ident("diag"))
+        {
+            attr.parse_nested_meta(|meta| {
+                if meta.path.is_ident("severity") {
+                    severity = Some(meta.value()?.parse()?);
+
+                    return Ok(());
+                }
+
+                if meta.path.is_ident("msg") {
+                    msg = Some(meta.value()?.parse()?);
+
+                    return Ok(());
+                }
+
+                Err(meta.error("unsupported property"))
+            })?;
+        }
+
+        let Some(severity) = severity else {
+            return Err(syn::Error::new_spanned(
+                input,
+                "severity field must be provided",
+            ));
+        };
+
+        let Some(msg) = msg else {
+            return Err(syn::Error::new_spanned(input, "msg field must be provided"));
+        };
+
+        Ok(Self { severity, msg })
+    }
+}
+
+fn get_named_fields(data: &DataStruct) -> syn::Result<Vec<&Field>> {
+    match &data.fields {
+        Fields::Named(fields) => Ok(fields.named.iter().collect()),
+        fields => Err(syn::Error::new_spanned(
+            fields,
+            "anonymous fields are not allowed",
+        )),
+    }
+}
+
+fn find_primary_span_field<'f>(data: &DataStruct, fields: &[&'f Field]) -> syn::Result<&'f Field> {
+    let marked_fields: Vec<_> = fields
+        .iter()
+        .copied()
+        .filter(|field| {
+            field
+                .attrs
+                .iter()
+                .any(|attr| attr.path().is_ident("primary_span"))
+        })
+        .collect();
+
+    match marked_fields.as_slice() {
+        [one] => Ok(one),
+        [_, ..] => Err(syn::Error::new_spanned(
+            &data.fields,
+            "expected only one primary span",
+        )),
+        [] => fields
+            .iter()
+            .find(|field| field.ident.as_ref().is_some_and(|ident| ident == "span"))
+            .ok_or_else(|| syn::Error::new_spanned(&data.fields, "expected one primary span"))
+            .copied(),
+    }
+}
+
+struct Target<'a> {
+    ident: &'a Ident,
+    generics: (ImplGenerics<'a>, TypeGenerics<'a>, Option<&'a WhereClause>),
+    fields: Vec<&'a Field>,
+    primary_span: &'a Ident,
+}
+
+impl Target<'_> {
+    fn impl_constructors(&self) -> TokenStream {
+        let Self {
+            ident,
+            generics,
+            primary_span,
+            ..
+        } = self;
+
+        let (impl_generics, ty_generics, where_clause) = generics;
+
+        let params: Vec<_> = self
+            .fields
+            .iter()
+            .map(|field| {
+                let (name, ty) = (&field.ident, &field.ty);
+
+                quote! { #name: #ty }
+            })
+            .collect();
+
+        let fields: Vec<_> = self.fields.iter().map(|field| &field.ident).collect();
+
+        quote! {
+            impl #impl_generics #ident #ty_generics #where_clause {
+                pub fn new(#(#params),*) -> Self {
+                    Self::new_spanned(#(#fields,)* ::tau::source::Span::default())
+                }
+
+                pub fn new_spanned(#(#params,)* #primary_span: ::tau::source::Span) -> Self {
+                    Self { #(#fields,)* #primary_span }
+                }
+            }
+        }
+    }
+
+    fn impl_display(&self, msg: &LitStr) -> TokenStream {
+        let Self {
+            ident,
+            generics,
+            fields,
+            ..
+        } = self;
+
+        let (impl_generics, ty_generics, where_clause) = generics;
+        let fields: Vec<_> = fields.iter().map(|field| &field.ident).collect();
+
+        quote! {
+            impl #impl_generics ::core::fmt::Display for #ident #ty_generics #where_clause {
+                fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                    #[allow(unused_variables)]
+                    let Self { #(#fields,)* .. } = self;
+
+                    ::core::write!(f, #msg)
+                }
+            }
+        }
+    }
+
+    fn impl_diagnostic(&self, severity: &Variant) -> TokenStream {
+        let Self {
+            ident,
+            generics,
+            primary_span,
+            ..
+        } = self;
+
+        let (impl_generics, ty_generics, where_clause) = generics;
+
+        quote! {
+            impl #impl_generics ::tau::diagnostics::Diagnostic for #ident #ty_generics #where_clause {
+                fn severity(&self) -> ::tau::diagnostics::Severity {
+                    ::tau::diagnostics::Severity::#severity
+                }
+
+                fn span(&self) -> ::tau::source::Span {
+                    self.#primary_span
+                }
+            }
+        }
+    }
+
+    fn impl_unspanned_diagnostic(&self) -> TokenStream {
+        let Self {
+            ident,
+            generics,
+            primary_span,
+            ..
+        } = self;
+
+        let (impl_generics, ty_generics, where_clause) = generics;
+
+        quote! {
+            impl #impl_generics ::tau::diagnostics::UnspannedDiagnostic for #ident #ty_generics #where_clause {
+                fn attach_span(&mut self, span: source::Span) -> () {
+                    self.#primary_span = span;
+                }
+            }
+        }
+    }
+}

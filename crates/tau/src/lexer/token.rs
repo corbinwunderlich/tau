@@ -143,7 +143,7 @@ pub struct Dump<'a> {
 
 impl<'a> Dump<'a> {
     #[must_use]
-    pub fn new(tokens: &'a TokenStream, pool: &'a Pool<pool::Resolved>) -> Self {
+    pub const fn new(tokens: &'a TokenStream, pool: &'a Pool<pool::Resolved>) -> Self {
         Self { tokens, pool }
     }
 }

@@ -27,7 +27,7 @@ pub struct Dump<'a, T> {
 }
 
 impl<'a, T> Dump<'a, T> {
-    pub fn new(node: &'a T, pool: &'a Pool<pool::Resolved>) -> Self {
+    pub const fn new(node: &'a T, pool: &'a Pool<pool::Resolved>) -> Self {
         Self { node, pool }
     }
 }

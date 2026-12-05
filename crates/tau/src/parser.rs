@@ -195,7 +195,7 @@ impl<'arena, 'd, 'diag> Parser<'arena, 'd, 'diag> {
                     return Err(diagnostic);
                 }
                 Err(diagnostic) => {
-                    if let Ok(()) = self.diags.emit(diagnostic) {
+                    if matches!(self.diags.emit(diagnostic), Ok(())) {
                         continue;
                     }
 

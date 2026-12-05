@@ -9,4 +9,5 @@ edition = "2024"
 [workspace.lints.clippy]
 cast_possible_truncation = { level = "allow" }
 missing_errors_doc = { level = "allow" }
+nursery = { level = "deny", priority = -1 }
 pedantic = { level = "deny", priority = -1 }

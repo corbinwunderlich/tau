@@ -7,7 +7,7 @@ pub struct Ident(pool::Index);
 
 impl Ident {
     #[must_use]
-    pub fn new(index: pool::Index) -> Self {
+    pub const fn new(index: pool::Index) -> Self {
         Self(index)
     }
 }
@@ -29,7 +29,7 @@ pub struct Type(pool::Index);
 
 impl Type {
     #[must_use]
-    pub fn new(index: pool::Index) -> Self {
+    pub const fn new(index: pool::Index) -> Self {
         Self(index)
     }
 }
@@ -78,17 +78,17 @@ pub enum Expr<'a> {
     Ident(Ident),
     String(pool::Index),
     Integer(u64),
-    Group(&'a Expr<'a>),
+    Group(&'a Self),
 
     Binary {
-        lhs: &'a Expr<'a>,
+        lhs: &'a Self,
         op: BinOp,
-        rhs: &'a Expr<'a>,
+        rhs: &'a Self,
     },
 
     Call {
-        callee: &'a Expr<'a>,
-        args: &'a [&'a Expr<'a>],
+        callee: &'a Self,
+        args: &'a [&'a Self],
     },
 }
 

@@ -86,7 +86,7 @@ impl<'src, 'd, 'diag> Lexer<'src, 'd, 'diag> {
         (tokens.into_boxed_slice(), self.pool.resolve())
     }
 
-    fn span_from(&self, start: source::Pos) -> source::Span {
+    const fn span_from(&self, start: source::Pos) -> source::Span {
         source::Span::new(start, self.cursor.pos())
     }
 
