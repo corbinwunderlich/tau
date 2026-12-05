@@ -224,9 +224,13 @@ impl<'src, 'd, 'diag> Lexer<'src, 'd, 'diag> {
                         .create(UnexpectedToken::new("\"", Token::Eof.to_string())));
                 }
                 Some('"') => break,
-                Some('\\') => value.push(self.read_escape_sequence()?),
-                Some(c) => value.push(c),
+                Some('\\') => self.read_escape_sequence(),
+                Some(c) => Ok(c),
             }
+            .inspect(|c| value.push(*c))
+            .inspect_err(|_| {
+                self.cursor.take_past('"');
+            })?;
         }
 
         Ok(Token::String(self.pool.insert(value)))

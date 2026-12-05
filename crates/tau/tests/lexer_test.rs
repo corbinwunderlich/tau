@@ -49,12 +49,10 @@ fn string_literal() {
     check!(
         dump(r#""\f""#)
             == indoc! {r#"
-                0..3 Invalid
-                3..4 Invalid
+                0..4 Invalid
                 4..4 Eof
                 ---
-                error @ 0..3: bad escape sequence
-                error @ 3..4: expected `"`, found end of file
+                error @ 0..4: bad escape sequence
             "#}
     );
 
@@ -80,12 +78,10 @@ fn string_literal() {
     check!(
         dump(r#""\xfg""#)
             == indoc! {r#"
-                0..5 Invalid
-                5..6 Invalid
+                0..6 Invalid
                 6..6 Eof
                 ---
-                error @ 0..5: invalid hex escape sequence
-                error @ 5..6: expected `"`, found end of file
+                error @ 0..6: invalid hex escape sequence
             "#}
     );
 

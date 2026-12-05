@@ -94,6 +94,19 @@ impl<'src> Cursor<'src> {
         self.slice(start)
     }
 
+    pub fn take_to(&mut self, character: char) -> &'src str {
+        self.take_while(|c| c != character)
+    }
+
+    pub fn take_past(&mut self, character: char) -> &'src str {
+        let start = self.pos;
+
+        self.take_to(character);
+        self.advance();
+
+        self.slice(start)
+    }
+
     pub fn take(&mut self, count: u32) -> &'src str {
         let start = self.pos;
 
