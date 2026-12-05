@@ -7,7 +7,7 @@ Stmt         ::= Block
                | VarDecl
                | Return
                | Assignment
-               | Factor ";"
+               | Expr ";"
 Block        ::= "{" Stmt* "}"
 FunctionDecl ::= "func" IDENT "(" (IDENT TYPE ("," IDENT TYPE)*)? ")" TYPE? Block
 VarDecl      ::= "var" IDENT TYPE ("=" Expr)? ";"
