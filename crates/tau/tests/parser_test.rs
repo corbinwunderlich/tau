@@ -31,7 +31,7 @@ fn recurse() {
             == indoc! {"
                 (ast)
                 ---
-                fatal @ 255..256: syntax depth exceeded maximum of 256
+                fatal @ 127..128: syntax depth exceeded maximum of 128
             "}
     );
 }

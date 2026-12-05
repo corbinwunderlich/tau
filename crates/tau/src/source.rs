@@ -28,6 +28,11 @@ impl Span {
     pub const fn new(start: Pos, end: Pos) -> Self {
         Self { start, end }
     }
+
+    #[must_use]
+    pub const fn between(start: Self, end: Self) -> Self {
+        Self::new(start.start, end.end)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -48,6 +53,10 @@ impl<T> AsRef<T> for Spanned<T> {
 }
 
 impl<T> Spanned<T> {
+    pub fn into_inner(self) -> T {
+        self.0
+    }
+
     pub const fn span(&self) -> Span {
         self.1
     }

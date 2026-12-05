@@ -1,12 +1,15 @@
 use core::fmt;
 
-use crate::lexer::pool::{self, Pool};
+use crate::{
+    lexer::pool::{self, Pool},
+    source::Spanned,
+};
 
 pub mod node;
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Ast<'a> {
-    pub nodes: &'a [&'a node::Stmt<'a>],
+    pub nodes: &'a [&'a Spanned<node::Stmt<'a>>],
 }
 
 impl fmt::Display for Dump<'_, Ast<'_>> {

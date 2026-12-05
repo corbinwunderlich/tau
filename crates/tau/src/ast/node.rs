@@ -1,6 +1,10 @@
 use core::{fmt, num::NonZeroU8};
 
-use crate::{ast::Dump, lexer::pool};
+use crate::{
+    ast::Dump,
+    lexer::pool,
+    source::{self, Spanned},
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Ident(pool::Index);
@@ -9,6 +13,11 @@ impl Ident {
     #[must_use]
     pub const fn new(index: pool::Index) -> Self {
         Self(index)
+    }
+
+    #[must_use]
+    pub const fn spanned(self, span: source::Span) -> Spanned<Self> {
+        Spanned(self, span)
     }
 }
 
@@ -31,6 +40,11 @@ impl Type {
     #[must_use]
     pub const fn new(index: pool::Index) -> Self {
         Self(index)
+    }
+
+    #[must_use]
+    pub const fn spanned(self, span: source::Span) -> Spanned<Self> {
+        Spanned(self, span)
     }
 }
 
@@ -81,19 +95,26 @@ pub enum Expr<'a> {
     Group(&'a Self),
 
     Binary {
-        lhs: &'a Self,
+        lhs: &'a Spanned<Self>,
         op: BinOp,
-        rhs: &'a Self,
+        rhs: &'a Spanned<Self>,
     },
 
     Call {
-        callee: &'a Self,
-        args: &'a [&'a Self],
+        callee: &'a Spanned<Self>,
+        args: &'a [&'a Spanned<Self>],
     },
 }
 
-impl<'a> From<&'a Expr<'a>> for Stmt<'a> {
-    fn from(expr: &'a Expr<'a>) -> Self {
+impl Expr<'_> {
+    #[must_use]
+    pub const fn spanned(self, span: source::Span) -> Spanned<Self> {
+        Spanned(self, span)
+    }
+}
+
+impl<'a> From<Expr<'a>> for Stmt<'a> {
+    fn from(expr: Expr<'a>) -> Self {
         Stmt::Expr(expr)
     }
 }
@@ -130,7 +151,7 @@ impl fmt::Display for Dump<'_, Expr<'_>> {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub struct Block<'a>(pub &'a [&'a Stmt<'a>]);
+pub struct Block<'a>(pub &'a [&'a Spanned<Stmt<'a>>]);
 
 impl<'a> From<Block<'a>> for Stmt<'a> {
     fn from(block: Block<'a>) -> Self {
@@ -152,30 +173,37 @@ impl fmt::Display for Dump<'_, Block<'_>> {
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Stmt<'a> {
-    Expr(&'a Expr<'a>),
+    Expr(Expr<'a>),
     Block(Block<'a>),
     VarDecl {
-        ident: Ident,
-        ty: Type,
-        definition: Option<&'a Expr<'a>>,
+        ident: Spanned<Ident>,
+        ty: Spanned<Type>,
+        definition: Option<Spanned<Expr<'a>>>,
     },
     FunctionDecl {
-        ident: Ident,
-        params: &'a [(Ident, Type)],
-        return_type: Option<Type>,
+        ident: Spanned<Ident>,
+        params: &'a [(Spanned<Ident>, Spanned<Type>)],
+        return_type: Option<Spanned<Type>>,
         body: Block<'a>,
     },
-    Return(Option<&'a Expr<'a>>),
+    Return(Option<Expr<'a>>),
     Assignment {
-        target: &'a Expr<'a>,
-        value: &'a Expr<'a>,
+        target: &'a Spanned<Expr<'a>>,
+        value: &'a Spanned<Expr<'a>>,
     },
+}
+
+impl Stmt<'_> {
+    #[must_use]
+    pub const fn spanned(self, span: source::Span) -> Spanned<Self> {
+        Spanned(self, span)
+    }
 }
 
 impl fmt::Display for Dump<'_, Stmt<'_>> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.node {
-            Stmt::Expr(expr) => Dump::new(*expr, self.pool).fmt(f),
+            Stmt::Expr(expr) => Dump::new(expr, self.pool).fmt(f),
             Stmt::Block(block) => Dump::new(block, self.pool).fmt(f),
             Stmt::VarDecl {
                 ident,
@@ -185,12 +213,12 @@ impl fmt::Display for Dump<'_, Stmt<'_>> {
                 write!(
                     f,
                     "(var {} {}",
-                    Dump::new(ident, self.pool),
-                    Dump::new(ty, self.pool)
+                    Dump::new(&**ident, self.pool),
+                    Dump::new(&**ty, self.pool)
                 )?;
 
                 if let Some(definition) = definition {
-                    write!(f, " = {}", Dump::new(*definition, self.pool))?;
+                    write!(f, " = {}", Dump::new(definition, self.pool))?;
                 }
 
                 f.write_str(")")
@@ -222,7 +250,7 @@ impl fmt::Display for Dump<'_, Stmt<'_>> {
                 write!(f, "(return")?;
 
                 if let Some(expr) = expr {
-                    write!(f, " {}", Dump::new(*expr, self.pool))?;
+                    write!(f, " {}", Dump::new(expr, self.pool))?;
                 }
 
                 f.write_str(")")
@@ -236,5 +264,14 @@ impl fmt::Display for Dump<'_, Stmt<'_>> {
                 )
             }
         }
+    }
+}
+
+impl<'a, T> fmt::Display for Dump<'a, Spanned<T>>
+where
+    Dump<'a, T>: fmt::Display,
+{
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        Dump::new(&**self.node, self.pool).fmt(f)
     }
 }
