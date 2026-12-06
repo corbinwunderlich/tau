@@ -52,7 +52,7 @@ fn string_literal() {
                 0..4 Invalid
                 4..4 Eof
                 ---
-                error @ 0..4: bad escape sequence
+                error[bad_escape_sequence] @ 0..4: bad escape sequence
             "#}
     );
 
@@ -71,7 +71,7 @@ fn string_literal() {
                 0..2 Invalid
                 2..2 Eof
                 ---
-                error @ 0..2: unterminated escape sequence
+                error[unterminated_escape_sequence] @ 0..2: unterminated escape sequence
             "#}
     );
 
@@ -81,7 +81,7 @@ fn string_literal() {
                 0..6 Invalid
                 6..6 Eof
                 ---
-                error @ 0..6: invalid hex escape sequence
+                error[invalid_hex_escape_sequence] @ 0..6: invalid hex escape sequence
             "#}
     );
 
@@ -91,7 +91,7 @@ fn string_literal() {
                 0..5 Invalid
                 5..5 Eof
                 ---
-                error @ 0..5: expected `"`, found end of file
+                error[unexpected_token] @ 0..5: expected `"`, found end of file
             "#}
     );
 }
@@ -149,7 +149,7 @@ fn integer_literal() {
                 0..2 Invalid
                 2..2 Eof
                 ---
-                error @ 0..2: bad hex integer literal
+                error[bad_integer_literal] @ 0..2: bad hex integer literal
             "#}
     );
 
@@ -159,7 +159,7 @@ fn integer_literal() {
                 0..5 Invalid
                 5..5 Eof
                 ---
-                error @ 0..5: bad decimal integer literal
+                error[bad_integer_literal] @ 0..5: bad decimal integer literal
             "#}
     );
 
@@ -169,7 +169,7 @@ fn integer_literal() {
                 0..19 Invalid
                 19..19 Eof
                 ---
-                error @ 0..19: integer literal is too large
+                error[integer_literal_too_large] @ 0..19: integer literal is too large
             "#}
     );
 }
@@ -224,7 +224,7 @@ fn symbol() {
                 0..1 Invalid
                 1..1 Eof
                 ---
-                error @ 0..1: invalid token
+                error[invalid_token] @ 0..1: invalid token
             "#}
     );
 }

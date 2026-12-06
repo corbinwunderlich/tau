@@ -22,8 +22,27 @@ impl fmt::Display for Severity {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Code {
+    name: &'static str,
+}
+
+impl Code {
+    #[must_use]
+    pub const fn new(name: &'static str) -> Self {
+        Self { name }
+    }
+}
+
+impl fmt::Display for Code {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name)
+    }
+}
+
 pub trait Diagnostic: fmt::Display {
     fn severity(&self) -> Severity;
+    fn code(&self) -> Code;
     fn span(&self) -> source::Span;
 }
 
@@ -101,7 +120,13 @@ impl fmt::Display for DiagnosticEngine<'_> {
             let span = diagnostic.span();
 
             diagnostic.severity().fmt(f)?;
-            write!(f, " @ {}..{}: ", span.start.offset, span.end.offset)?;
+            write!(
+                f,
+                "[{}] @ {}..{}: ",
+                diagnostic.code(),
+                span.start.offset,
+                span.end.offset
+            )?;
             diagnostic.fmt(f)?;
             f.write_str("\n")?;
         }
@@ -118,7 +143,7 @@ mod tests {
     use super::*;
 
     #[derive(Diagnostic)]
-    #[diag(severity = Error, msg = "test")]
+    #[diag(severity = Error, code = "test_diagnostic", msg = "test")]
     struct TestDiagnostic {
         span: source::Span,
     }

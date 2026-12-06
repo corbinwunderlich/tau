@@ -6,7 +6,7 @@ use tau_macros::Diagnostic;
 use crate::{lexer::token::Token, source};
 
 #[derive(Diagnostic)]
-#[diag(severity = Error, msg = "expected {expected}, found {found}")]
+#[diag(severity = Error, code = "unexpected_token", msg = "expected {expected}, found {found}")]
 pub struct UnexpectedToken<Expected: fmt::Display + 'static, Found: fmt::Display + 'static> {
     span: source::Span,
 
@@ -42,7 +42,7 @@ impl<const N: usize> fmt::Display for OneOf<N> {
 pub const MAX_DEPTH: u16 = 128;
 
 #[derive(Diagnostic)]
-#[diag(severity = Fatal, msg = "syntax depth exceeded maximum of {MAX_DEPTH}")]
+#[diag(severity = Fatal, code = "max_depth_exceeded", msg = "syntax depth exceeded maximum of {MAX_DEPTH}")]
 pub struct MaxDepthExceeded {
     span: source::Span,
 }

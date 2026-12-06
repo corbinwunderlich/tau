@@ -19,7 +19,7 @@ fn invalid() {
             == indoc! {"
                 (ast)
                 ---
-                error @ 1..1: expected `=` or `;`, found end of file
+                error[unexpected_token] @ 1..1: expected `=` or `;`, found end of file
             "}
     );
 }
@@ -31,7 +31,7 @@ fn recurse() {
             == indoc! {"
                 (ast)
                 ---
-                fatal @ 127..128: syntax depth exceeded maximum of 128
+                fatal[max_depth_exceeded] @ 127..128: syntax depth exceeded maximum of 128
             "}
     );
 }
@@ -51,7 +51,7 @@ fn block() {
             == indoc! {"
                 (ast)
                 ---
-                error @ 1..1: expected `}`, found end of file
+                error[unexpected_token] @ 1..1: expected `}`, found end of file
             "}
     );
 
@@ -68,8 +68,8 @@ fn block() {
             == indoc! {"
                 (ast)
                 ---
-                error @ 2..3: expected `=` or `;`, found `}`
-                error @ 3..3: expected `}`, found end of file
+                error[unexpected_token] @ 2..3: expected `=` or `;`, found `}`
+                error[unexpected_token] @ 3..3: expected `}`, found end of file
             "}
     );
 }
@@ -89,7 +89,7 @@ fn function_decl() {
             == indoc! {"
                 (ast)
                 ---
-                error @ 5..9: expected identifier, found type
+                error[unexpected_token] @ 5..9: expected identifier, found type
             "}
     );
 
@@ -106,7 +106,7 @@ fn function_decl() {
             == indoc! {"
                 (ast)
                 ---
-                error @ 11..17: expected type, found identifier
+                error[unexpected_token] @ 11..17: expected type, found identifier
             "}
     );
 }

@@ -34,7 +34,7 @@ pub fn expand(input: &DeriveInput) -> syn::Result<TokenStream> {
 
     let constructor_impls = target.impl_constructors();
     let display_impl = target.impl_display(&args.msg);
-    let diagnostic_impl = target.impl_diagnostic(&args.severity);
+    let diagnostic_impl = target.impl_diagnostic(&args.severity, &args.code);
     let unspanned_diagnostic_impl = target.impl_unspanned_diagnostic();
 
     let expanded = quote! {
@@ -49,12 +49,20 @@ pub fn expand(input: &DeriveInput) -> syn::Result<TokenStream> {
 
 struct Args {
     severity: Variant,
+    code: LitStr,
     msg: LitStr,
+}
+
+fn is_valid_code(s: &str) -> bool {
+    !s.is_empty()
+        && s.chars()
+            .all(|c| c.is_lowercase() || c.is_numeric() || c == '_')
 }
 
 impl Args {
     fn parse(input: &DeriveInput) -> syn::Result<Self> {
         let mut severity: Option<Variant> = None;
+        let mut code: Option<LitStr> = None;
         let mut msg: Option<LitStr> = None;
 
         for attr in input
@@ -65,6 +73,12 @@ impl Args {
             attr.parse_nested_meta(|meta| {
                 if meta.path.is_ident("severity") {
                     severity = Some(meta.value()?.parse()?);
+
+                    return Ok(());
+                }
+
+                if meta.path.is_ident("code") {
+                    code = Some(meta.value()?.parse()?);
 
                     return Ok(());
                 }
@@ -86,11 +100,29 @@ impl Args {
             ));
         };
 
+        let Some(code) = code else {
+            return Err(syn::Error::new_spanned(
+                input,
+                "code field must be provided",
+            ));
+        };
+
+        if !is_valid_code(&code.value()) {
+            return Err(syn::Error::new_spanned(
+                input,
+                "code field must only contain lowercase characters, digits, or underscores",
+            ));
+        }
+
         let Some(msg) = msg else {
             return Err(syn::Error::new_spanned(input, "msg field must be provided"));
         };
 
-        Ok(Self { severity, msg })
+        Ok(Self {
+            severity,
+            code,
+            msg,
+        })
     }
 }
 
@@ -196,7 +228,7 @@ impl Target<'_> {
         }
     }
 
-    fn impl_diagnostic(&self, severity: &Variant) -> TokenStream {
+    fn impl_diagnostic(&self, severity: &Variant, code: &LitStr) -> TokenStream {
         let Self {
             ident,
             generics,
@@ -210,6 +242,10 @@ impl Target<'_> {
             impl #impl_generics ::tau::diagnostics::Diagnostic for #ident #ty_generics #where_clause {
                 fn severity(&self) -> ::tau::diagnostics::Severity {
                     ::tau::diagnostics::Severity::#severity
+                }
+
+                fn code(&self) -> ::tau::diagnostics::Code {
+                    ::tau::diagnostics::Code::new(#code)
                 }
 
                 fn span(&self) -> ::tau::source::Span {
