@@ -163,9 +163,9 @@ fn assignment() {
 #[test]
 fn precedence() {
     check!(
-        dump("i = 3 + 1 + 5 * 2 / 7 + 2 - 4 - 7 - 6 / 2;")
+        dump("i = 3 + 4 * 5 % 6 - 8 / 2 / 2 > 10 - 4 - 3 == 7 >= 2 * 3 != 5;")
             == indoc! {"
-            (ast (assign (ident i) = (- (- (- (+ (+ (+ (integer 3) (integer 1)) (/ (* (integer 5) (integer 2)) (integer 7))) (integer 2)) (integer 4)) (integer 7)) (/ (integer 6) (integer 2)))))
+            (ast (assign (ident i) = (!= (>= (== (> (- (+ (integer 3) (% (* (integer 4) (integer 5)) (integer 6))) (/ (/ (integer 8) (integer 2)) (integer 2))) (- (- (integer 10) (integer 4)) (integer 3))) (integer 7)) (* (integer 2) (integer 3))) (integer 5))))
             ---
         "}
     );

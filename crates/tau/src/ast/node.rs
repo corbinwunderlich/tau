@@ -56,19 +56,37 @@ impl fmt::Display for Dump<'_, Type> {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BinOp {
+    Mul,
+    Div,
+    Mod,
+
     Add,
     Sub,
-    Mult,
-    Div,
+
+    Eq,
+    Ne,
+    Lt,
+    Gt,
+    Le,
+    Ge,
 }
 
 impl fmt::Display for Dump<'_, BinOp> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self.node {
+            BinOp::Mul => "*",
+            BinOp::Div => "/",
+            BinOp::Mod => "%",
+
             BinOp::Add => "+",
             BinOp::Sub => "-",
-            BinOp::Mult => "*",
-            BinOp::Div => "/",
+
+            BinOp::Eq => "==",
+            BinOp::Ne => "!=",
+            BinOp::Lt => "<",
+            BinOp::Gt => ">",
+            BinOp::Le => "<=",
+            BinOp::Ge => ">=",
         })
     }
 }
@@ -77,11 +95,14 @@ impl BinOp {
     #[must_use]
     pub const fn power(&self) -> (NonZeroU8, NonZeroU8) {
         match self {
-            Self::Add | Self::Sub => {
+            Self::Eq | Self::Ne | Self::Lt | Self::Gt | Self::Le | Self::Ge => {
                 const { (NonZeroU8::new(1).unwrap(), NonZeroU8::new(2).unwrap()) }
             }
-            Self::Mult | Self::Div => {
+            Self::Add | Self::Sub => {
                 const { (NonZeroU8::new(3).unwrap(), NonZeroU8::new(4).unwrap()) }
+            }
+            Self::Mul | Self::Div | Self::Mod => {
+                const { (NonZeroU8::new(5).unwrap(), NonZeroU8::new(6).unwrap()) }
             }
         }
     }

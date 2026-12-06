@@ -28,6 +28,13 @@ pub enum Token {
     Minus,
     Asterisk,
     ForwardSlash,
+    Percent,
+    DoubleEquals,
+    NotEquals,
+    LessThan,
+    GreaterThan,
+    LessThanEquals,
+    GreaterThanEquals,
 
     Identifier(pool::Index),
     Type(pool::Index),
@@ -63,6 +70,13 @@ impl Token {
             Self::Minus => "-",
             Self::Asterisk => "*",
             Self::ForwardSlash => "/",
+            Self::Percent => "%",
+            Self::DoubleEquals => "==",
+            Self::NotEquals => "!=",
+            Self::LessThan => "<",
+            Self::GreaterThan => ">",
+            Self::LessThanEquals => "<=",
+            Self::GreaterThanEquals => ">=",
 
             Self::Identifier(_)
             | Self::Type(_)
@@ -86,6 +100,10 @@ impl Token {
 
     pub fn symbol(cursor: &mut Cursor) -> Option<Self> {
         const SYMBOLS: &[Token] = &[
+            Token::DoubleEquals,
+            Token::NotEquals,
+            Token::LessThanEquals,
+            Token::GreaterThanEquals,
             Token::Semicolon,
             Token::Comma,
             Token::LeftParen,
@@ -97,6 +115,9 @@ impl Token {
             Token::Minus,
             Token::Asterisk,
             Token::ForwardSlash,
+            Token::Percent,
+            Token::LessThan,
+            Token::GreaterThan,
         ];
 
         const _: () = {

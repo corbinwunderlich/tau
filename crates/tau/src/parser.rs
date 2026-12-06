@@ -338,8 +338,16 @@ impl<'arena, 'd, 'diag> Parser<'arena, 'd, 'diag> {
             let op = match *self.cursor.peek() {
                 Token::Plus => BinOp::Add,
                 Token::Minus => BinOp::Sub,
-                Token::Asterisk => BinOp::Mult,
+                Token::Asterisk => BinOp::Mul,
                 Token::ForwardSlash => BinOp::Div,
+                Token::Percent => BinOp::Mod,
+
+                Token::DoubleEquals => BinOp::Eq,
+                Token::NotEquals => BinOp::Ne,
+                Token::LessThan => BinOp::Lt,
+                Token::GreaterThan => BinOp::Gt,
+                Token::LessThanEquals => BinOp::Le,
+                Token::GreaterThanEquals => BinOp::Ge,
                 _ => break,
             };
 
