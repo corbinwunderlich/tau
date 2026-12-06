@@ -70,7 +70,7 @@ impl<'src, 'd, 'diag> Lexer<'src, 'd, 'diag> {
         let mut tokens: Vec<Spanned<Token>> = Vec::new();
 
         loop {
-            self.skip_whitespace_and_comments();
+            self.skip_trivia();
 
             let Ok(token) = self.next_token() else {
                 break;
@@ -90,7 +90,7 @@ impl<'src, 'd, 'diag> Lexer<'src, 'd, 'diag> {
         source::Span::new(start, self.cursor.pos())
     }
 
-    fn skip_whitespace_and_comments(&mut self) {
+    fn skip_trivia(&mut self) {
         while let Some(character) = self.cursor.current() {
             if character.is_whitespace() {
                 self.cursor.advance();

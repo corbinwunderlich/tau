@@ -45,3 +45,10 @@ STRING_LITERAL    ::= '"' (Char - ('"' | "\") | Escape | Newline)* '"'
 
 Escape ::= "\" ("0" | "n" | "t" | "r" | "\" | '"')
          | "\x" [0-7] HexDigit
+
+/* Trivia */
+
+Whitespace ::= " "
+             | [#x9-#xD] | #x20 | #x85 | #xA0 | #x1680 | [#x2000-#x200A]
+             | #x2028 | #x2029 | #x202F | #x205F | #x3000
+Comment    ::= "#" (Char - Newline)* Newline?
