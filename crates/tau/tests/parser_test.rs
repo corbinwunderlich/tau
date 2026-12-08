@@ -81,23 +81,6 @@ fn block() {
                 ---
             "}
     );
-
-    check!(
-        dump("{;;;;return 0;;;;;;;;;;}")
-            == indoc! {"
-                (ast (block (empty) (empty) (empty) (empty) (return (integer 0))))
-                ---
-            "}
-    );
-
-    check!(
-        dump("{return $}")
-            == indoc! {"
-                (ast (block))
-                ---
-                error[invalid_token] @ 8..9: invalid token
-            "}
-    );
 }
 
 #[test]
@@ -175,24 +158,43 @@ fn var_decl() {
     );
 }
 
-// #[test]
-// fn return_stmt() {
-//     check!(
-//         dump("return;")
-//             == indoc! {"
-//                 (ast (return))
-//                 ---
-//             "}
-//     );
-//
-//     check!(
-//         dump("return 0;")
-//             == indoc! {"
-//                 (ast (return (integer 0)))
-//                 ---
-//             "}
-//     );
-// }
+#[test]
+fn return_stmt() {
+    check!(
+        dump("{ return }")
+            == indoc! {"
+                (ast (block (return)))
+                ---
+            "}
+    );
+
+    check!(
+        dump("{;;;;return 0;;;;;;;;}")
+            == indoc! {"
+                (ast (block (empty) (empty) (empty) (empty) (return (integer 0))))
+                ---
+            "}
+    );
+
+    check!(
+        dump("{ return + }")
+            == indoc! {"
+                (ast (block))
+                ---
+                error[unexpected_token] @ 9..10: expected expression, found `+`
+            "}
+    );
+
+    check!(
+        dump("{ return $ }")
+            == indoc! {"
+                (ast (block))
+                ---
+                error[invalid_token] @ 9..10: invalid token
+                error[unexpected_token] @ 9..10: expected expression, found an invalid token
+            "}
+    );
+}
 
 #[test]
 fn assignment() {

@@ -157,14 +157,25 @@ impl<'arena, 'd, 'diag> Parser<'arena, 'd, 'diag> {
         let stmts = stmts.into_bump_slice();
 
         let ret = if *self.cursor.peek() == Token::Return {
-            self.parse_return()
-                .map(Some)
-                .inspect(|_| self.cursor.skip_while(|token| token == Token::Semicolon))
-                .unwrap_or_else(|_| {
+            match self.parse_return() {
+                Ok(ret) => {
+                    self.cursor.skip_while(|token| token == Token::Semicolon);
+
+                    Some(ret)
+                }
+                Err(diagnostic) if diagnostic.severity() == Severity::Fatal => {
+                    return Err(diagnostic);
+                }
+                Err(diagnostic) => {
+                    if self.diags.emit(diagnostic).is_err() {
+                        return Err(diagnostic);
+                    }
+
                     self.cursor.synchronize();
 
                     None
-                })
+                }
+            }
         } else {
             None
         };
