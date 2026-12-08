@@ -15,10 +15,30 @@ fn dump<'src>(text: impl Into<&'src str>) -> String {
 #[test]
 fn invalid() {
     check!(
-        dump("1")
+        dump(&*"$".repeat(20))
             == indoc! {"
-                (ast (integer 1))
+                (ast)
                 ---
+                error[invalid_token] @ 0..1: invalid token
+                error[invalid_token] @ 1..2: invalid token
+                error[invalid_token] @ 2..3: invalid token
+                error[invalid_token] @ 3..4: invalid token
+                error[invalid_token] @ 4..5: invalid token
+                error[invalid_token] @ 5..6: invalid token
+                error[invalid_token] @ 6..7: invalid token
+                error[invalid_token] @ 7..8: invalid token
+                error[invalid_token] @ 8..9: invalid token
+                error[invalid_token] @ 9..10: invalid token
+                error[invalid_token] @ 10..11: invalid token
+                error[invalid_token] @ 11..12: invalid token
+                error[invalid_token] @ 12..13: invalid token
+                error[invalid_token] @ 13..14: invalid token
+                error[invalid_token] @ 14..15: invalid token
+                error[invalid_token] @ 15..16: invalid token
+                error[invalid_token] @ 16..17: invalid token
+                error[invalid_token] @ 17..18: invalid token
+                error[invalid_token] @ 18..19: invalid token
+                error[invalid_token] @ 19..20: invalid token
             "}
     );
 }

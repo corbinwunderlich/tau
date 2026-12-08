@@ -73,6 +73,8 @@ impl<'src, 'd, 'diag> Lexer<'src, 'd, 'diag> {
             self.skip_trivia();
 
             let Ok(token) = self.next_token() else {
+                tokens.push(Token::Eof.spanned(source::Span::default()));
+
                 break;
             };
 
