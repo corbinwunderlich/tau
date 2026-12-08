@@ -164,7 +164,7 @@ impl fmt::Display for Token {
             Self::Type(_) => "a type",
 
             Self::String(_) => "a string literal",
-            Self::Integer(_) => "a integer literal",
+            Self::Integer(_) => "an integer literal",
 
             Self::Eof => "the end of the file",
             _ => "an invalid token",

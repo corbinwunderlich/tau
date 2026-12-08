@@ -1,7 +1,4 @@
-use alloc::{
-    string::{String, ToString},
-    vec::Vec,
-};
+use alloc::{string::String, vec::Vec};
 use core::fmt;
 
 use crate::{
@@ -221,9 +218,7 @@ impl<'src, 'd, 'diag> Lexer<'src, 'd, 'diag> {
 
             match character {
                 None => {
-                    return Err(self
-                        .diags
-                        .create(UnexpectedToken::new("\"", Token::Eof.to_string())));
+                    return Err(self.diags.create(UnexpectedToken::new("\"", Token::Eof)));
                 }
                 Some('"') => break,
                 Some('\\') => self.read_escape_sequence(),

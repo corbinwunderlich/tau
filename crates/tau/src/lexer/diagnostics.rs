@@ -1,7 +1,9 @@
-use alloc::string::String;
 use tau_macros::Diagnostic;
 
-use crate::{lexer::Base, source};
+use crate::{
+    lexer::{Base, token::Token},
+    source,
+};
 
 #[derive(Diagnostic)]
 #[diag(severity = Error, code = "bad_escape_sequence", msg = "bad escape sequence")]
@@ -47,7 +49,7 @@ pub struct UnexpectedToken {
     span: source::Span,
 
     expected: &'static str,
-    found: String,
+    found: Token,
 }
 
 #[derive(Diagnostic)]
