@@ -55,6 +55,28 @@ impl Cursor {
         self.skip_to(token);
         self.next();
     }
+
+    pub fn synchronize(&mut self) {
+        let mut depth: u16 = 0;
+
+        loop {
+            match self.peek().into_inner() {
+                Token::Eof => return,
+                Token::Var | Token::Func | Token::If | Token::Return if depth == 0 => return,
+                Token::Semicolon if depth == 0 => {
+                    self.next();
+
+                    return;
+                }
+                Token::RightBrace if depth == 0 => return,
+                Token::RightBrace => depth -= 1,
+                Token::LeftBrace => depth += 1,
+                _ => {}
+            }
+
+            self.next();
+        }
+    }
 }
 
 #[cfg(test)]

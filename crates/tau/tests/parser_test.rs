@@ -17,9 +17,8 @@ fn invalid() {
     check!(
         dump("1")
             == indoc! {"
-                (ast)
+                (ast (integer 1))
                 ---
-                error[unexpected_token] @ 1..1: expected `=` or `;`, found end of file
             "}
     );
 }
@@ -51,12 +50,12 @@ fn block() {
             == indoc! {"
                 (ast)
                 ---
-                error[unexpected_token] @ 1..1: expected `}`, found end of file
+                error[unexpected_token] @ 1..1: expected `}`, found the end of the file
             "}
     );
 
     check!(
-        dump("{1; 2;}")
+        dump("{1 2}")
             == indoc! {"
                 (ast (block (integer 1) (integer 2)))
                 ---
@@ -64,12 +63,30 @@ fn block() {
     );
 
     check!(
-        dump("{1}")
+        dump("{;;;;return 0;;;;;;;;;;}")
             == indoc! {"
-                (ast)
+                (ast (block (empty) (empty) (empty) (empty) (return (integer 0))))
                 ---
-                error[unexpected_token] @ 2..3: expected `=` or `;`, found `}`
-                error[unexpected_token] @ 3..3: expected `}`, found end of file
+            "}
+    );
+
+    check!(
+        dump("{return $}")
+            == indoc! {"
+                (ast (block))
+                ---
+                error[invalid_token] @ 8..9: invalid token
+            "}
+    );
+}
+
+#[test]
+fn branching() {
+    check!(
+        dump("if 1 {} else if 2 {} else if 3 {} else {}")
+            == indoc! {"
+                (ast (if (branch if (integer 1) then (block)) (branch if (integer 2) then (block)) (branch if (integer 3) then (block)) else (block)))
+                ---
             "}
     );
 }
@@ -89,7 +106,7 @@ fn function_decl() {
             == indoc! {"
                 (ast)
                 ---
-                error[unexpected_token] @ 5..9: expected identifier, found type
+                error[unexpected_token] @ 5..9: expected an identifier, found a type
             "}
     );
 
@@ -106,7 +123,7 @@ fn function_decl() {
             == indoc! {"
                 (ast)
                 ---
-                error[unexpected_token] @ 11..17: expected type, found identifier
+                error[unexpected_token] @ 11..17: expected a type, found an identifier
             "}
     );
 }
@@ -114,7 +131,7 @@ fn function_decl() {
 #[test]
 fn var_decl() {
     check!(
-        dump("var i Number;")
+        dump("var i Number")
             == indoc! {"
                 (ast (var i Number))
                 ---
@@ -122,37 +139,45 @@ fn var_decl() {
     );
 
     check!(
-        dump("var i Number = 0;")
+        dump("var i Number = 0")
             == indoc! {"
                 (ast (var i Number = (integer 0)))
                 ---
             "}
     );
-}
-
-#[test]
-fn return_stmt() {
-    check!(
-        dump("return;")
-            == indoc! {"
-                (ast (return))
-                ---
-            "}
-    );
 
     check!(
-        dump("return 0;")
+        dump("var i Number = if 1 { 1 } else { 0 }")
             == indoc! {"
-                (ast (return (integer 0)))
+                (ast (var i Number = (if (branch if (integer 1) then (block (integer 1))) else (block (integer 0)))))
                 ---
             "}
     );
 }
+
+// #[test]
+// fn return_stmt() {
+//     check!(
+//         dump("return;")
+//             == indoc! {"
+//                 (ast (return))
+//                 ---
+//             "}
+//     );
+//
+//     check!(
+//         dump("return 0;")
+//             == indoc! {"
+//                 (ast (return (integer 0)))
+//                 ---
+//             "}
+//     );
+// }
 
 #[test]
 fn assignment() {
     check!(
-        dump("i = 0;")
+        dump("i = 0")
             == indoc! {"
                 (ast (assign (ident i) = (integer 0)))
                 ---
@@ -163,7 +188,7 @@ fn assignment() {
 #[test]
 fn precedence() {
     check!(
-        dump("i = 3 + 4 * 5 % 6 - 8 / 2 / 2 > 10 - 4 - 3 == 7 >= 2 * 3 != 5;")
+        dump("i = 3 + 4 * 5 % 6 - 8 / 2 / 2 > 10 - 4 - 3 == 7 >= 2 * 3 != 5")
             == indoc! {"
             (ast (assign (ident i) = (!= (>= (== (> (- (+ (integer 3) (% (* (integer 4) (integer 5)) (integer 6))) (/ (/ (integer 8) (integer 2)) (integer 2))) (- (- (integer 10) (integer 4)) (integer 3))) (integer 7)) (* (integer 2) (integer 3))) (integer 5))))
             ---
@@ -174,7 +199,7 @@ fn precedence() {
 #[test]
 fn call() {
     check!(
-        dump("void();")
+        dump("void()")
             == indoc! {"
                 (ast (call (ident void)))
                 ---
@@ -182,7 +207,7 @@ fn call() {
     );
 
     check!(
-        dump("add(1, 2);")
+        dump("add(1, 2)")
             == indoc! {"
                 (ast (call (ident add) (integer 1) (integer 2)))
                 ---
@@ -190,7 +215,7 @@ fn call() {
     );
 
     check!(
-        dump(r#"(curry)("test")(2);"#)
+        dump(r#"(curry)("test")(2)"#)
             == indoc! {"
                 (ast (call (call (group (ident curry)) (string test)) (integer 2)))
                 ---

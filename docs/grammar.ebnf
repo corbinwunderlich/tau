@@ -2,19 +2,28 @@
 
 Ast ::= Stmt*
 
-Stmt         ::= Block
+Block  ::= "{" Stmt* (Return ";"*)? "}"
+Return ::= "return" Value?
+
+If     ::= "if" Branch ("else" "if" Branch)* ("else" Block)?
+Branch ::= Expr Block
+
+Stmt         ::= ";"
+               | Block
+               | If
                | FunctionDecl
                | VarDecl
-               | Return
                | Assignment
-               | Expr ";"
-Block        ::= "{" Stmt* "}"
+               | Expr
 FunctionDecl ::= "func" IDENT "(" (IDENT TYPE ("," IDENT TYPE)*)? ")" TYPE? Block
-VarDecl      ::= "var" IDENT TYPE ("=" Expr)? ";"
-Return       ::= "return" Expr? ";"
-Assignment   ::= Factor "=" Expr ";"
+VarDecl      ::= "var" IDENT TYPE ("=" Value)?
+Assignment   ::= Expr "=" Value
 
-Expr    ::= Factor (("+" | "-" | "*" | "/" | "%" | "==" | "!=" | "<" | ">" | "<=" | ">=") Expr)*
+Value ::= Expr | If
+
+Expr  ::= Factor (BinOp Expr)*
+BinOp ::= "+" | "-" | "*" | "/" | "%" | "==" | "!=" | "<" | ">" | "<=" | ">="
+
 Factor  ::= Primary Call*
 Call    ::= "(" (Expr ("," Expr)*)? ")"
 Primary ::= IDENT

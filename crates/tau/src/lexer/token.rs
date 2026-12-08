@@ -16,6 +16,8 @@ pub enum Token {
     Func,
     Var,
     Return,
+    If,
+    Else,
 
     Semicolon,
     Comma,
@@ -58,6 +60,8 @@ impl Token {
             Self::Func => "func",
             Self::Var => "var",
             Self::Return => "return",
+            Self::If => "if",
+            Self::Else => "else",
 
             Self::Semicolon => ";",
             Self::Comma => ",",
@@ -89,7 +93,13 @@ impl Token {
 
     #[must_use]
     pub fn keyword(identifier: &str) -> Option<Self> {
-        const KEYWORDS: &[Token] = &[Token::Func, Token::Var, Token::Return];
+        const KEYWORDS: &[Token] = &[
+            Token::Func,
+            Token::Var,
+            Token::Return,
+            Token::If,
+            Token::Else,
+        ];
 
         KEYWORDS.iter().copied().find(|keyword| {
             debug_assert_ne!(keyword.lexeme(), "");
@@ -150,14 +160,14 @@ impl fmt::Display for Token {
         }
 
         f.write_str(match self {
-            Self::Identifier(_) => "identifier",
-            Self::Type(_) => "type",
+            Self::Identifier(_) => "an identifier",
+            Self::Type(_) => "a type",
 
-            Self::String(_) => "string literal",
-            Self::Integer(_) => "integer literal",
+            Self::String(_) => "a string literal",
+            Self::Integer(_) => "a integer literal",
 
-            Self::Eof => "end of file",
-            _ => "invalid token",
+            Self::Eof => "the end of the file",
+            _ => "an invalid token",
         })
     }
 }
