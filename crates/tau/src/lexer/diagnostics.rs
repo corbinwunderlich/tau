@@ -24,7 +24,7 @@ pub struct InvalidHexEscapeSequence {
 }
 
 #[derive(Diagnostic)]
-#[diag(severity = Error, code = "hex_escape_sequence_too_long", msg = "hex escape sequence cannot be larger than 0x7F")]
+#[diag(severity = Error, code = "hex_escape_sequence_too_large", msg = "hex escape sequence cannot be larger than 0x7F")]
 pub struct HexEscapeSequenceTooLarge {
     span: source::Span,
 }
