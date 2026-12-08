@@ -44,11 +44,10 @@ pub struct IntegerLiteralTooLarge {
 }
 
 #[derive(Diagnostic)]
-#[diag(severity = Error, code = "unexpected_token", msg = "expected `{expected}`, found {found}")]
-pub struct UnexpectedToken {
+#[diag(severity = Error, code = "unterminated_string", msg = r#"expected terminating `"`, found {found}"#)]
+pub struct UnterminatedString {
     span: source::Span,
 
-    expected: &'static str,
     found: Token,
 }
 

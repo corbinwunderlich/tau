@@ -7,8 +7,8 @@ use crate::{
         cursor::Cursor,
         diagnostics::{
             BadEscapeSequence, BadIntegerLiteral, HexEscapeSequenceTooLarge,
-            IntegerLiteralTooLarge, InvalidHexEscapeSequence, InvalidToken, UnexpectedToken,
-            UnterminatedEscapeSequence,
+            IntegerLiteralTooLarge, InvalidHexEscapeSequence, InvalidToken,
+            UnterminatedEscapeSequence, UnterminatedString,
         },
         pool::Pool,
         token::{Token, TokenStream},
@@ -218,7 +218,7 @@ impl<'src, 'd, 'diag> Lexer<'src, 'd, 'diag> {
 
             match character {
                 None => {
-                    return Err(self.diags.create(UnexpectedToken::new("\"", Token::Eof)));
+                    return Err(self.diags.create(UnterminatedString::new(Token::Eof)));
                 }
                 Some('"') => break,
                 Some('\\') => self.read_escape_sequence(),

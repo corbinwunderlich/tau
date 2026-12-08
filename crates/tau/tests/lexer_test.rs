@@ -91,7 +91,7 @@ fn string_literal() {
                 0..5 Invalid
                 5..5 Eof
                 ---
-                error[unexpected_token] @ 0..5: expected `"`, found the end of the file
+                error[unterminated_string] @ 0..5: expected terminating `"`, found the end of the file
             "#}
     );
 }
