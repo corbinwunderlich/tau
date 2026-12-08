@@ -14,7 +14,7 @@ use crate::{
         cursor::Cursor,
         diagnostics::{MAX_DEPTH, MaxDepthExceeded, UnexpectedToken},
     },
-    source::{self, Spanned},
+    source::Spanned,
 };
 
 mod cursor;
@@ -276,13 +276,7 @@ impl<'arena, 'd, 'diag> Parser<'arena, 'd, 'diag> {
                 }
             }
         }
-        .map(|stmt| {
-            let end = self.cursor.peek().span();
-
-            &*self
-                .arena
-                .alloc(stmt.spanned(source::Span::between(start, end)))
-        });
+        .map(|stmt| &*self.arena.alloc(stmt.spanned(self.cursor.span_from(start))));
 
         stmt
     }
@@ -425,7 +419,7 @@ impl<'arena, 'd, 'diag> Parser<'arena, 'd, 'diag> {
                 op,
                 rhs: self.arena.alloc(rhs),
             }
-            .spanned(source::Span::between(start, self.cursor.peek().span()));
+            .spanned(self.cursor.span_from(start));
         }
 
         Ok(lhs)
@@ -461,14 +455,14 @@ impl<'arena, 'd, 'diag> Parser<'arena, 'd, 'diag> {
                 callee: self.arena.alloc(expr),
                 args,
             }
-            .spanned(source::Span::between(start, self.cursor.peek().span()));
+            .spanned(self.cursor.span_from(start));
         }
 
         Ok(expr)
     }
 
     fn parse_primary(&mut self) -> Result<'diag, Spanned<node::Expr<'arena>>> {
-        let Spanned(token, span) = self.cursor.next();
+        let Spanned(token, start) = self.cursor.next();
 
         let primary = match token {
             Token::Identifier(index) => node::Ident::new(index).into(),
@@ -485,11 +479,11 @@ impl<'arena, 'd, 'diag> Parser<'arena, 'd, 'diag> {
                 return Err(self.diags.create(UnexpectedToken::new_spanned(
                     "expression",
                     token,
-                    span,
+                    start,
                 )));
             }
         }
-        .spanned(source::Span::between(span, self.cursor.peek().span()));
+        .spanned(self.cursor.span_from(start));
 
         Ok(primary)
     }

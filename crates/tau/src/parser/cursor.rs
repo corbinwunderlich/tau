@@ -1,18 +1,25 @@
 use crate::{
     lexer::token::{Token, TokenStream},
-    source::Spanned,
+    source::{self, Spanned},
 };
 
 pub struct Cursor {
     tokens: TokenStream,
+
     pos: u32,
+    prev_end: source::Pos,
 }
 
 impl Cursor {
     pub fn new(tokens: TokenStream) -> Self {
         debug_assert!(tokens.last().is_some_and(|token| **token == Token::Eof));
 
-        Self { tokens, pos: 0 }
+        Self {
+            tokens,
+
+            pos: 0,
+            prev_end: source::Pos::default(),
+        }
     }
 
     fn nth(&self, n: u32) -> Spanned<Token> {
@@ -26,6 +33,7 @@ impl Cursor {
     pub fn next(&mut self) -> Spanned<Token> {
         let token = self.peek();
 
+        self.prev_end = token.span().end;
         self.pos += 1;
 
         token
@@ -76,6 +84,10 @@ impl Cursor {
 
             self.next();
         }
+    }
+
+    pub const fn span_from(&self, start: source::Span) -> source::Span {
+        source::Span::new(start.start, self.prev_end)
     }
 }
 
