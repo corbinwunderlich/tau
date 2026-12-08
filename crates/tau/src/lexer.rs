@@ -166,32 +166,30 @@ impl<'src, 'd, 'diag> Lexer<'src, 'd, 'diag> {
     }
 
     fn read_number(&mut self) -> Result<'diag, Token> {
-        let base = if self.cursor.current().is_some_and(|c| c == '0') {
-            match self.cursor.peek().unwrap_or('\0') {
-                'x' | 'X' => {
-                    self.cursor.advance_by(2);
+        let base = match (self.cursor.current(), self.cursor.peek()) {
+            (Some('0'), Some('x' | 'X')) => {
+                self.cursor.advance_by(2);
 
-                    Base::Hex
-                }
-                'o' | 'O' => {
-                    self.cursor.advance_by(2);
-
-                    Base::Octal
-                }
-                'b' | 'B' => {
-                    self.cursor.advance_by(2);
-
-                    Base::Binary
-                }
-                _ => Base::Decimal,
+                Base::Hex
             }
-        } else {
-            Base::Decimal
+            (Some('0'), Some('o' | 'O')) => {
+                self.cursor.advance_by(2);
+
+                Base::Octal
+            }
+            (Some('0'), Some('b' | 'B')) => {
+                self.cursor.advance_by(2);
+
+                Base::Binary
+            }
+            (_, _) => Base::Decimal,
         };
 
         let digits = self.cursor.take_while(|c| c.is_digit(base as u32));
 
         if digits.is_empty() {
+            self.cursor.take_while(char::is_alphanumeric);
+
             return Err(self.diags.create(BadIntegerLiteral::new(base)));
         }
 

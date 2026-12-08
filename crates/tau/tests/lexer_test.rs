@@ -154,6 +154,16 @@ fn integer_literal() {
     );
 
     check!(
+        dump("0xZzz")
+            == indoc! {r#"
+                0..5 Invalid
+                5..5 Eof
+                ---
+                error[bad_integer_literal] @ 0..5: bad hex integer literal
+            "#}
+    );
+
+    check!(
         dump("11abc")
             == indoc! {r#"
                 0..5 Invalid
