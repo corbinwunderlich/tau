@@ -219,6 +219,25 @@ fn precedence() {
 }
 
 #[test]
+fn unary() {
+    check!(
+        dump("-1")
+            == indoc! {"
+                (ast (- (integer 1)))
+                ---
+            "}
+    );
+
+    check!(
+        dump("-----1")
+            == indoc! {"
+                (ast (- (- (- (- (- (integer 1)))))))
+                ---
+            "}
+    );
+}
+
+#[test]
 fn call() {
     check!(
         dump("void()")

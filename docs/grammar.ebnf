@@ -21,9 +21,10 @@ Assignment   ::= Expr "=" Value
 
 Value ::= Expr | If
 
-Expr  ::= Factor (BinOp Expr)*
+Expr  ::= Unary (BinOp Expr)*
 BinOp ::= "+" | "-" | "*" | "/" | "%" | "==" | "!=" | "<" | ">" | "<=" | ">="
 
+Unary   ::= "-" Unary | Factor
 Factor  ::= Primary Call*
 Call    ::= "(" (Expr ("," Expr)*)? ")"
 Primary ::= IDENT

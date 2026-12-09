@@ -216,6 +216,10 @@ pub enum Expr<'a> {
     Integer(u64),
     Group(&'a Self),
 
+    Unary {
+        op: UnOp,
+        expr: &'a Self,
+    },
     Binary {
         lhs: &'a Spanned<Self>,
         op: BinOp,
@@ -256,6 +260,14 @@ impl fmt::Display for Dump<'_, Expr<'_>> {
             Expr::Group(expr) => {
                 write!(f, "(group {})", Dump::new(*expr, self.pool))
             }
+            Expr::Unary { op, expr } => {
+                write!(
+                    f,
+                    "({} {})",
+                    Dump::new(op, self.pool),
+                    Dump::new(*expr, self.pool),
+                )
+            }
             Expr::Binary { lhs, op, rhs } => {
                 write!(
                     f,
@@ -275,6 +287,19 @@ impl fmt::Display for Dump<'_, Expr<'_>> {
                 f.write_str(")")
             }
         }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UnOp {
+    Neg,
+}
+
+impl fmt::Display for Dump<'_, UnOp> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self.node {
+            UnOp::Neg => "-",
+        })
     }
 }
 

@@ -6,7 +6,7 @@ use bumpalo::{Bump, collections::Vec};
 use crate::{
     ast::{
         Ast,
-        node::{self, BinOp},
+        node::{self, BinOp, UnOp},
     },
     diagnostics::{Diagnostic, DiagnosticEngine, Severity, TooManyErrors},
     lexer::{
@@ -384,11 +384,9 @@ impl<'arena, 'd, 'diag, L: Lex> Parser<'arena, 'd, 'diag, L> {
     }
 
     fn parse_binary_expr(&mut self, min_power: u8) -> Result<'diag, Spanned<node::Expr<'arena>>> {
-        check_depth!(self);
-
         let start = self.cursor.peek().span();
 
-        let mut lhs = self.parse_factor()?;
+        let mut lhs = self.parse_unary()?;
 
         loop {
             let op = match *self.cursor.peek() {
@@ -426,6 +424,25 @@ impl<'arena, 'd, 'diag, L: Lex> Parser<'arena, 'd, 'diag, L> {
         }
 
         Ok(lhs)
+    }
+
+    fn parse_unary(&mut self) -> Result<'diag, Spanned<node::Expr<'arena>>> {
+        check_depth!(self);
+
+        if *self.cursor.peek() != Token::Minus {
+            return self.parse_factor();
+        }
+
+        let start = self.cursor.peek().span();
+
+        self.cursor.next();
+
+        let op = UnOp::Neg;
+        let expr = self
+            .parse_unary()
+            .map(|expr| self.arena.alloc(expr.into_inner()))?;
+
+        Ok(node::Expr::Unary { op, expr }.spanned(self.cursor.span_from(start)))
     }
 
     fn parse_factor(&mut self) -> Result<'diag, Spanned<node::Expr<'arena>>> {
