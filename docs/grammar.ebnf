@@ -24,14 +24,16 @@ Value ::= Expr | If
 Expr  ::= Unary (BinOp Expr)*
 BinOp ::= "+" | "-" | "*" | "/" | "%" | "==" | "!=" | "<" | ">" | "<=" | ">="
 
-Unary   ::= "-" Unary | Factor
-Factor  ::= Primary Call*
-Call    ::= "(" (Expr ("," Expr)*)? ")"
-Primary ::= IDENT
-          | STRING_LITERAL
-          | INTEGER_LITERAL
-          | Group
-Group   ::= "(" Expr ")"
+Unary       ::= ("-" | "!") Unary | Factor
+Factor      ::= Primary Call*
+Call        ::= "(" (Expr ("," Expr)*)? ")"
+Primary     ::= IDENT
+              | STRING_LITERAL
+              | INTEGER_LITERAL
+              | BoolLiteral
+              | Group
+BoolLiteral ::= "true" | "false"
+Group       ::= "(" Expr ")"
 
 /* Lexical tokens */
 
@@ -42,6 +44,8 @@ Newline  ::= #xD #xA | #xA | #xD
 TYPE  ::= [A-Z][a-zA-Z0-9_]*
 IDENT ::= [a-z][a-zA-Z0-9_]*
 
+STRING_LITERAL ::= '"' (Char - ('"' | "\") | Escape | Newline)* '"'
+
 INTEGER_LITERAL    ::= DecimalLiteral
                      | HexadecimalLiteral
                      | OctalLiteral
@@ -50,8 +54,6 @@ DecimalLiteral     ::= [0-9]+
 HexadecimalLiteral ::= "0" [xX] HexDigit+
 OctalLiteral       ::= "0" [oO] [0-7]+
 BinaryLiteral      ::= "0" [bB] [01]+
-
-STRING_LITERAL    ::= '"' (Char - ('"' | "\") | Escape | Newline)* '"'
 
 Escape ::= "\" ("0" | "n" | "t" | "r" | "\" | '"')
          | "\x" [0-7] HexDigit

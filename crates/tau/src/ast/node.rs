@@ -214,6 +214,7 @@ pub enum Expr<'a> {
     Ident(Ident),
     String(pool::Index),
     Integer(u64),
+    Bool(bool),
     Group(&'a Self),
 
     Unary {
@@ -257,6 +258,7 @@ impl fmt::Display for Dump<'_, Expr<'_>> {
             Expr::Ident(ident) => write!(f, "(ident {})", Dump::new(ident, self.pool)),
             Expr::String(index) => write!(f, "(string {})", self.pool.resolve(*index)),
             Expr::Integer(value) => write!(f, "(integer {value})"),
+            Expr::Bool(value) => write!(f, "(bool {value})"),
             Expr::Group(expr) => {
                 write!(f, "(group {})", Dump::new(*expr, self.pool))
             }
@@ -293,12 +295,14 @@ impl fmt::Display for Dump<'_, Expr<'_>> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UnOp {
     Neg,
+    Not,
 }
 
 impl fmt::Display for Dump<'_, UnOp> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self.node {
             UnOp::Neg => "-",
+            UnOp::Not => "!",
         })
     }
 }

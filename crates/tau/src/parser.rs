@@ -429,15 +429,14 @@ impl<'arena, 'd, 'diag, L: Lex> Parser<'arena, 'd, 'diag, L> {
     fn parse_unary(&mut self) -> Result<'diag, Spanned<node::Expr<'arena>>> {
         check_depth!(self);
 
-        if *self.cursor.peek() != Token::Minus {
-            return self.parse_factor();
-        }
+        let op = match *self.cursor.peek() {
+            Token::Minus => UnOp::Neg,
+            Token::ExclamationMark => UnOp::Not,
+            _ => return self.parse_factor(),
+        };
 
-        let start = self.cursor.peek().span();
+        let start = self.cursor.next().span();
 
-        self.cursor.next();
-
-        let op = UnOp::Neg;
         let expr = self
             .parse_unary()
             .map(|expr| self.arena.alloc(expr.into_inner()))?;
@@ -488,6 +487,8 @@ impl<'arena, 'd, 'diag, L: Lex> Parser<'arena, 'd, 'diag, L> {
             Token::Identifier(index) => node::Ident::new(index).into(),
             Token::String(index) => node::Expr::String(index),
             Token::Integer(value) => node::Expr::Integer(value),
+            Token::True => node::Expr::Bool(true),
+            Token::False => node::Expr::Bool(false),
             Token::LeftParen => {
                 let expr = self.parse_expr()?;
 

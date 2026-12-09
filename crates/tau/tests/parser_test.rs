@@ -86,9 +86,17 @@ fn block() {
 #[test]
 fn branching() {
     check!(
-        dump("if 1 {} else if 2 {} else if 3 {} else {}")
+        dump("if true {}")
             == indoc! {"
-                (ast (if (branch if (integer 1) then (block)) (branch if (integer 2) then (block)) (branch if (integer 3) then (block)) else (block)))
+                (ast (if (branch if (bool true) then (block))))
+                ---
+            "}
+    );
+
+    check!(
+        dump("if 1 {} else if false {} else if 2 {} else {}")
+            == indoc! {"
+                (ast (if (branch if (integer 1) then (block)) (branch if (bool false) then (block)) (branch if (integer 2) then (block)) else (block)))
                 ---
             "}
     );
@@ -229,9 +237,17 @@ fn unary() {
     );
 
     check!(
-        dump("-----1")
+        dump("!false")
             == indoc! {"
-                (ast (- (- (- (- (- (integer 1)))))))
+                (ast (! (bool false)))
+                ---
+            "}
+    );
+
+    check!(
+        dump("-!-!-1")
+            == indoc! {"
+                (ast (- (! (- (! (- (integer 1)))))))
                 ---
             "}
     );
