@@ -38,8 +38,8 @@ Char     ::= #x9 | #xA | #xD | [#x20-#x10FFFF]
 HexDigit ::= [0-9a-fA-F]
 Newline  ::= #xD #xA | #xA | #xD
 
-TYPE  ::= [A-Z][a-zA-Z0-9]*
-IDENT ::= [a-z][a-zA-Z0-9]*
+TYPE  ::= [A-Z][a-zA-Z0-9_]*
+IDENT ::= [a-z][a-zA-Z0-9_]*
 
 INTEGER_LITERAL    ::= DecimalLiteral
                      | HexadecimalLiteral

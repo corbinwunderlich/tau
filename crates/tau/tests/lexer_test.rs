@@ -187,19 +187,19 @@ fn integer_literal() {
 #[test]
 fn word() {
     check!(
-        dump("testident")
+        dump("test_ident")
             == indoc! {r#"
-                0..9 Identifier("testident")
-                9..9 Eof
+                0..10 Identifier("test_ident")
+                10..10 Eof
                 ---
             "#}
     );
 
     check!(
-        dump("Int")
+        dump("Test_Type")
             == indoc! {r#"
-                0..3 Type("Int")
-                3..3 Eof
+                0..9 Type("Test_Type")
+                9..9 Eof
                 ---
             "#}
     );
