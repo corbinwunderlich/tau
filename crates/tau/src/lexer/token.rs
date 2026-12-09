@@ -188,13 +188,13 @@ impl fmt::Display for Dump<'_> {
 
             match token {
                 Token::String(index) => {
-                    writeln!(f, "String({:?})", self.pool.resolve(index))?;
+                    writeln!(f, "String({:?})", self.pool.resolve(*index))?;
                 }
                 Token::Identifier(index) => {
-                    writeln!(f, "Identifier({:?})", self.pool.resolve(index))?;
+                    writeln!(f, "Identifier({:?})", self.pool.resolve(*index))?;
                 }
                 Token::Type(index) => {
-                    writeln!(f, "Type({:?})", self.pool.resolve(index))?;
+                    writeln!(f, "Type({:?})", self.pool.resolve(*index))?;
                 }
                 other => writeln!(f, "{other:?}")?,
             }

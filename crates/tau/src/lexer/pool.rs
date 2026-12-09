@@ -40,7 +40,7 @@ impl Pool<Lexing> {
 
 impl Pool<Resolved> {
     #[must_use]
-    pub fn resolve(&self, index: &Index) -> &str {
-        self.0.0.resolve(index)
+    pub fn resolve(&self, index: Index) -> &str {
+        self.0.0.resolve(&index)
     }
 }
