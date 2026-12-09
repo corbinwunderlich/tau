@@ -118,6 +118,10 @@ impl<'src> Cursor<'src> {
     pub fn slice(&self, from: source::Pos) -> &'src str {
         &self.entry.text[from.offset as usize..self.pos.offset as usize]
     }
+
+    pub const fn span_from(&self, start: source::Pos) -> source::Span {
+        source::Span::new(start, self.pos)
+    }
 }
 
 #[cfg(test)]

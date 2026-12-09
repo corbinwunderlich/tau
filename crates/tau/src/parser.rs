@@ -9,7 +9,11 @@ use crate::{
         node::{self, BinOp},
     },
     diagnostics::{Diagnostic, DiagnosticEngine, Severity, TooManyErrors},
-    lexer::token::{Token, TokenStream},
+    lexer::{
+        Lex,
+        pool::{self, Pool},
+        token::Token,
+    },
     parser::{
         cursor::Cursor,
         diagnostics::{MAX_DEPTH, MaxDepthExceeded, UnexpectedToken},
@@ -22,12 +26,12 @@ mod diagnostics;
 
 type Depth = Rc<Cell<u16>>;
 
-pub struct Parser<'arena, 'd, 'diag> {
-    cursor: Cursor,
+pub struct Parser<'arena, 'd, 'diag, L: Lex> {
+    cursor: Cursor<L>,
     depth: Depth,
 
     arena: &'arena Bump,
-    diags: &'d mut DiagnosticEngine<'diag>,
+    diags: &'d DiagnosticEngine<'diag>,
 }
 
 struct DepthGuard(Depth);
@@ -54,14 +58,10 @@ macro_rules! check_depth {
 
 type Result<'diag, T> = core::result::Result<T, &'diag dyn Diagnostic>;
 
-impl<'arena, 'd, 'diag> Parser<'arena, 'd, 'diag> {
-    pub fn new(
-        tokens: TokenStream,
-        arena: &'arena Bump,
-        diagnostics: &'d mut DiagnosticEngine<'diag>,
-    ) -> Self {
+impl<'arena, 'd, 'diag, L: Lex> Parser<'arena, 'd, 'diag, L> {
+    pub fn new(lexer: L, arena: &'arena Bump, diagnostics: &'d DiagnosticEngine<'diag>) -> Self {
         Self {
-            cursor: Cursor::new(tokens),
+            cursor: Cursor::new(lexer),
             depth: Rc::new(Cell::new(0)),
 
             arena,
@@ -70,11 +70,11 @@ impl<'arena, 'd, 'diag> Parser<'arena, 'd, 'diag> {
     }
 
     #[must_use]
-    pub fn parse(mut self) -> Ast<'arena> {
+    pub fn parse(mut self) -> (Ast<'arena>, Pool<pool::Resolved>) {
         let mut nodes: Vec<&'arena Spanned<node::Stmt>> = Vec::new_in(self.arena);
 
         loop {
-            if self.cursor.peek().0 == Token::Eof {
+            if self.diags.is_fatal() || self.cursor.peek().0 == Token::Eof {
                 break;
             }
 
@@ -94,9 +94,12 @@ impl<'arena, 'd, 'diag> Parser<'arena, 'd, 'diag> {
             }
         }
 
-        Ast {
-            nodes: nodes.into_bump_slice(),
-        }
+        (
+            Ast {
+                nodes: nodes.into_bump_slice(),
+            },
+            self.cursor.pool(),
+        )
     }
 
     fn expect(&mut self, expected: Token) -> Result<'diag, ()> {

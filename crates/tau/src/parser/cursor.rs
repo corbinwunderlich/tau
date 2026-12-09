@@ -1,46 +1,47 @@
 use crate::{
-    lexer::token::{Token, TokenStream},
+    lexer::{
+        Lex,
+        pool::{self, Pool},
+        token::Token,
+    },
     source::{self, Spanned},
 };
 
-pub struct Cursor {
-    tokens: TokenStream,
+pub struct Cursor<L: Lex> {
+    lexer: L,
 
-    pos: u32,
+    peeked: Spanned<Token>,
     prev_end: source::Pos,
 }
 
-impl Cursor {
-    pub fn new(tokens: TokenStream) -> Self {
-        debug_assert!(tokens.last().is_some_and(|token| **token == Token::Eof));
+impl<L: Lex> Cursor<L> {
+    pub fn new(mut lexer: L) -> Self {
+        let peeked = lexer.next_token();
+        let prev_end = source::Pos::default();
 
         Self {
-            tokens,
+            lexer,
 
-            pos: 0,
-            prev_end: source::Pos::default(),
+            peeked,
+            prev_end,
         }
     }
 
-    fn nth(&self, n: u32) -> Spanned<Token> {
-        self.tokens[(self.pos + n).min(self.tokens.len() as u32 - 1) as usize]
-    }
-
-    pub fn peek(&self) -> Spanned<Token> {
-        self.nth(0)
+    pub const fn peek(&self) -> Spanned<Token> {
+        self.peeked
     }
 
     pub fn next(&mut self) -> Spanned<Token> {
         let token = self.peek();
 
         self.prev_end = token.span().end;
-        self.pos += 1;
+        self.peeked = self.lexer.next_token();
 
         token
     }
 
     pub fn skip_if(&mut self, predicate: impl Fn(Token) -> bool) -> bool {
-        let token = self.peek().0;
+        let token = *self.peek();
 
         if !predicate(token) || token == Token::Eof {
             return false;
@@ -89,33 +90,38 @@ impl Cursor {
     pub const fn span_from(&self, start: source::Span) -> source::Span {
         source::Span::new(start.start, self.prev_end)
     }
+
+    pub fn pool(self) -> Pool<pool::Resolved> {
+        self.lexer.pool()
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::source;
-
     use super::*;
-    use alloc::boxed::Box;
+    use crate::{lexer::test_utils::FakeLexer, source};
     use assert2::check;
+    use std::vec;
 
     #[test]
     fn test_peek() {
-        let tokens: TokenStream = Box::new([
-            Token::Eof.spanned(source::Span::new(source::Pos::new(0), source::Pos::new(0)))
-        ]);
-        let cursor = Cursor::new(tokens.clone());
+        let tokens =
+            vec![Token::Eof.spanned(source::Span::new(source::Pos::new(0), source::Pos::new(0)))];
+
+        let lexer = FakeLexer::new(tokens.clone().into_iter());
+        let cursor = Cursor::new(lexer);
 
         check!(cursor.peek() == tokens[0]);
     }
 
     #[test]
     fn test_next() {
-        let tokens: TokenStream = Box::new([
+        let tokens = vec![
             Token::Invalid.spanned(source::Span::new(source::Pos::new(0), source::Pos::new(1))),
             Token::Eof.spanned(source::Span::new(source::Pos::new(1), source::Pos::new(1))),
-        ]);
-        let mut cursor = Cursor::new(tokens.clone());
+        ];
+        let lexer = FakeLexer::new(tokens.clone().into_iter());
+        let mut cursor = Cursor::new(lexer);
 
         check!(cursor.next() == tokens[0]);
         check!(cursor.next() == tokens[1]);
@@ -123,11 +129,12 @@ mod tests {
 
     #[test]
     fn test_skip_if() {
-        let tokens: TokenStream = Box::new([
+        let tokens = vec![
             Token::Invalid.spanned(source::Span::new(source::Pos::new(0), source::Pos::new(1))),
             Token::Eof.spanned(source::Span::new(source::Pos::new(1), source::Pos::new(1))),
-        ]);
-        let mut cursor = Cursor::new(tokens.clone());
+        ];
+        let lexer = FakeLexer::new(tokens.clone().into_iter());
+        let mut cursor = Cursor::new(lexer);
 
         check!(cursor.skip_if(|token| token == Token::Invalid));
         check!(!cursor.skip_if(|token| token == Token::Eof));

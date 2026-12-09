@@ -1,4 +1,7 @@
-use core::fmt;
+use core::{
+    cell::{Cell, RefCell},
+    fmt,
+};
 
 use bumpalo::{
     Bump,
@@ -55,7 +58,9 @@ pub struct TooManyErrors;
 
 pub struct DiagnosticEngine<'a> {
     arena: &'a Bump,
-    items: Vec<'a, &'a dyn Diagnostic>,
+    items: RefCell<Vec<'a, &'a dyn Diagnostic>>,
+
+    fatal: Cell<bool>,
 }
 
 impl<'a> DiagnosticEngine<'a> {
@@ -63,7 +68,9 @@ impl<'a> DiagnosticEngine<'a> {
     pub fn new(arena: &'a Bump) -> Self {
         Self {
             arena,
-            items: Vec::new_in(arena),
+            items: RefCell::new(Vec::new_in(arena)),
+
+            fatal: Cell::new(false),
         }
     }
 
@@ -74,34 +81,48 @@ impl<'a> DiagnosticEngine<'a> {
         self.arena.alloc(diagnostic)
     }
 
-    pub fn emit(&mut self, diagnostic: &'a dyn Diagnostic) -> Result<(), TooManyErrors> {
+    fn push(&self, diagnostic: &'a dyn Diagnostic) {
+        if diagnostic.severity() == Severity::Fatal {
+            self.fatal.set(true);
+        }
+
+        self.items.borrow_mut().push(diagnostic);
+    }
+
+    pub fn emit(&self, diagnostic: &'a dyn Diagnostic) -> Result<(), TooManyErrors> {
         const MAX_ERRORS: u16 = 20;
 
         if self.count() + 1 >= MAX_ERRORS {
             if self.count() + 1 == MAX_ERRORS {
-                self.items.push(diagnostic);
+                self.push(diagnostic);
             }
 
-            self.items.shrink_to_fit();
+            self.fatal.set(true);
+
+            self.items.borrow_mut().shrink_to_fit();
 
             return Err(TooManyErrors);
         }
 
-        self.items.push(diagnostic);
+        self.push(diagnostic);
 
         Ok(())
     }
 
     pub fn create_and_emit(
-        &mut self,
+        &self,
         diagnostic: impl UnspannedDiagnostic + 'a,
     ) -> Result<(), TooManyErrors> {
         self.emit(self.create(diagnostic))
     }
 
+    pub const fn is_fatal(&self) -> bool {
+        self.fatal.get()
+    }
+
     #[must_use]
     pub fn count(&self) -> u16 {
-        self.items.len() as u16
+        self.items.borrow().len() as u16
     }
 }
 
@@ -110,13 +131,13 @@ impl<'a> IntoIterator for DiagnosticEngine<'a> {
     type IntoIter = vec::IntoIter<'a, Self::Item>;
 
     fn into_iter(self) -> Self::IntoIter {
-        self.items.into_iter()
+        self.items.into_inner().into_iter()
     }
 }
 
 impl fmt::Display for DiagnosticEngine<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        for diagnostic in &self.items {
+        for diagnostic in self.items.borrow().iter() {
             let span = diagnostic.span();
 
             diagnostic.severity().fmt(f)?;
@@ -152,22 +173,22 @@ mod tests {
     fn test_add() {
         let arena = Bump::new();
 
-        let mut diagnostics = DiagnosticEngine::new(&arena);
+        let diagnostics = DiagnosticEngine::new(&arena);
 
         for i in 0..19 {
             diagnostics.create_and_emit(TestDiagnostic::new()).unwrap();
 
-            check!(diagnostics.items.len() == i + 1);
+            check!(diagnostics.items.borrow().len() == i + 1);
         }
 
-        check!(diagnostics.items.len() == 19);
+        check!(diagnostics.items.borrow().len() == 19);
 
         check!(diagnostics.create_and_emit(TestDiagnostic::new()).is_err());
 
-        check!(diagnostics.items.len() == 20);
+        check!(diagnostics.items.borrow().len() == 20);
 
         check!(diagnostics.create_and_emit(TestDiagnostic::new()).is_err());
 
-        check!(diagnostics.items.len() == 20);
+        check!(diagnostics.items.borrow().len() == 20);
     }
 }

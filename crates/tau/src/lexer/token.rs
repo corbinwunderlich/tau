@@ -1,4 +1,3 @@
-use alloc::boxed::Box;
 use core::fmt;
 
 use crate::{
@@ -8,8 +7,6 @@ use crate::{
     },
     source::{self, Spanned},
 };
-
-pub type TokenStream = Box<[Spanned<Token>]>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Token {
@@ -173,13 +170,13 @@ impl fmt::Display for Token {
 }
 
 pub struct Dump<'a> {
-    tokens: &'a TokenStream,
+    tokens: &'a [Spanned<Token>],
     pool: &'a Pool<pool::Resolved>,
 }
 
 impl<'a> Dump<'a> {
     #[must_use]
-    pub const fn new(tokens: &'a TokenStream, pool: &'a Pool<pool::Resolved>) -> Self {
+    pub const fn new(tokens: &'a [Spanned<Token>], pool: &'a Pool<pool::Resolved>) -> Self {
         Self { tokens, pool }
     }
 }

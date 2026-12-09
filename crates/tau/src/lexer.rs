@@ -1,8 +1,8 @@
-use alloc::{string::String, vec::Vec};
+use alloc::string::String;
 use core::fmt;
 
 use crate::{
-    diagnostics::{DiagnosticEngine, TooManyErrors, UnspannedDiagnostic},
+    diagnostics::{DiagnosticEngine, UnspannedDiagnostic},
     lexer::{
         cursor::Cursor,
         diagnostics::{
@@ -11,7 +11,7 @@ use crate::{
             UnterminatedEscapeSequence, UnterminatedString,
         },
         pool::Pool,
-        token::{Token, TokenStream},
+        token::Token,
     },
     source::{self, Spanned},
 };
@@ -20,6 +20,11 @@ mod cursor;
 mod diagnostics;
 pub mod pool;
 pub mod token;
+
+pub trait Lex {
+    fn next_token(&mut self) -> Spanned<Token>;
+    fn pool(self) -> Pool<pool::Resolved>;
+}
 
 #[derive(Debug, Clone, Copy)]
 pub enum Base {
@@ -44,7 +49,7 @@ pub struct Lexer<'src, 'd, 'diag> {
     cursor: Cursor<'src>,
     pool: Pool<pool::Lexing>,
 
-    diags: &'d mut DiagnosticEngine<'diag>,
+    diags: &'d DiagnosticEngine<'diag>,
 }
 
 type Result<'diag, T> = core::result::Result<T, &'diag mut dyn UnspannedDiagnostic>;
@@ -52,7 +57,7 @@ type Result<'diag, T> = core::result::Result<T, &'diag mut dyn UnspannedDiagnost
 impl<'src, 'd, 'diag> Lexer<'src, 'd, 'diag> {
     pub fn new(
         source_entry: &'src source::Entry,
-        diagnostics: &'d mut DiagnosticEngine<'diag>,
+        diagnostics: &'d DiagnosticEngine<'diag>,
     ) -> Self {
         Self {
             cursor: Cursor::new(source_entry),
@@ -60,33 +65,6 @@ impl<'src, 'd, 'diag> Lexer<'src, 'd, 'diag> {
 
             diags: diagnostics,
         }
-    }
-
-    #[must_use]
-    pub fn lex(mut self) -> (TokenStream, Pool<pool::Resolved>) {
-        let mut tokens: Vec<Spanned<Token>> = Vec::new();
-
-        loop {
-            self.skip_trivia();
-
-            let Ok(token) = self.next_token() else {
-                tokens.push(Token::Eof.spanned(source::Span::default()));
-
-                break;
-            };
-
-            tokens.push(token);
-
-            if token.0 == Token::Eof {
-                break;
-            }
-        }
-
-        (tokens.into_boxed_slice(), self.pool.resolve())
-    }
-
-    const fn span_from(&self, start: source::Pos) -> source::Span {
-        source::Span::new(start, self.cursor.pos())
     }
 
     fn skip_trivia(&mut self) {
@@ -230,33 +208,74 @@ impl<'src, 'd, 'diag> Lexer<'src, 'd, 'diag> {
 
         Ok(Token::String(self.pool.insert(value)))
     }
+}
 
-    fn next_token(&mut self) -> core::result::Result<Spanned<Token>, TooManyErrors> {
-        let current = self.cursor.current();
+impl Lex for Lexer<'_, '_, '_> {
+    fn next_token(&mut self) -> Spanned<Token> {
+        if self.diags.is_fatal() {
+            return Token::Eof.spanned(self.cursor.span_from(self.cursor.pos()));
+        }
+
+        self.skip_trivia();
 
         let start = self.cursor.pos();
 
-        let token = match current {
-            None => Ok(Token::Eof),
-            Some(c) if c.is_alphabetic() => Ok(self.read_word()),
-            Some(c) if c.is_ascii_digit() => self.read_number(),
-            Some('"') => self.read_string(),
-            Some(_) => self.read_symbol(),
+        let Some(current) = self.cursor.current() else {
+            return Token::Eof.spanned(self.cursor.span_from(start));
         };
 
-        let span = self.span_from(start);
-
-        Ok(match token {
-            Ok(token) => token,
-            Err(diag) => {
-                diag.attach_span(span);
-
-                match self.diags.emit(diag) {
-                    Ok(()) => Token::Invalid,
-                    Err(TooManyErrors) => return Err(TooManyErrors),
-                }
-            }
+        match current {
+            c if c.is_alphabetic() => Ok(self.read_word()),
+            c if c.is_ascii_digit() => self.read_number(),
+            '"' => self.read_string(),
+            _ => self.read_symbol(),
         }
-        .spanned(span))
+        .map_or_else(
+            |diagnostic| {
+                let span = self.cursor.span_from(start);
+
+                diagnostic.attach_span(span);
+
+                match self.diags.emit(diagnostic) {
+                    Ok(()) => Token::Invalid.spanned(span),
+                    Err(_) => Token::Eof.spanned(span),
+                }
+            },
+            |token| token.spanned(self.cursor.span_from(start)),
+        )
+    }
+
+    fn pool(self) -> Pool<pool::Resolved> {
+        self.pool.resolve()
+    }
+}
+
+#[cfg(test)]
+pub mod test_utils {
+    use super::*;
+
+    pub struct FakeLexer {
+        tokens: std::vec::IntoIter<Spanned<Token>>,
+        pulls: usize,
+    }
+
+    impl FakeLexer {
+        pub fn new(tokens: std::vec::IntoIter<Spanned<Token>>) -> Self {
+            Self { tokens, pulls: 0 }
+        }
+    }
+
+    impl Lex for FakeLexer {
+        fn next_token(&mut self) -> Spanned<Token> {
+            self.pulls += 1;
+
+            self.tokens
+                .next()
+                .unwrap_or(Token::Eof.spanned(source::Span::default()))
+        }
+
+        fn pool(self) -> Pool<pool::Resolved> {
+            Pool::new().resolve()
+        }
     }
 }

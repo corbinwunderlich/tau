@@ -3,31 +3,61 @@ use tau::{
     ast::Ast,
     diagnostics::DiagnosticEngine,
     lexer::{
-        Lexer,
+        Lex, Lexer,
         pool::{self, Pool},
-        token::TokenStream,
+        token::Token,
     },
     parser::Parser,
-    source,
+    source::{self, Spanned},
 };
+
+fn new_entry_and_diagnostics<'src>(
+    text: impl Into<&'src str>,
+) -> (
+    &'src source::Entry<'src>,
+    &'static mut DiagnosticEngine<'static>,
+) {
+    let map = Box::leak(Box::new(source::Map::new()));
+    let id = map.add(source::Entry::new("", text));
+    let entry = map.get(id);
+
+    let diagnostics = Box::leak(Box::new(DiagnosticEngine::new(Box::leak(Box::new(
+        Bump::new(),
+    )))));
+
+    (entry, diagnostics)
+}
 
 pub fn lex<'src>(
     text: impl Into<&'src str>,
 ) -> (
     Pool<pool::Resolved>,
     &'static mut DiagnosticEngine<'static>,
-    TokenStream,
+    Vec<Spanned<Token>>,
 ) {
-    let mut map = source::Map::new();
-    let id = map.add(source::Entry::new("", text));
+    let (entry, diagnostics) = new_entry_and_diagnostics(text);
 
-    let entry = map.get(id);
-    let diagnostics = Box::leak(Box::new(DiagnosticEngine::new(Box::leak(Box::new(
-        Bump::new(),
-    )))));
+    let mut lexer = Lexer::new(entry, diagnostics);
+    let tokens = {
+        let mut tokens = Vec::new();
 
-    let lexer = Lexer::new(entry, diagnostics);
-    let (tokens, pool) = lexer.lex();
+        loop {
+            let token = lexer.next_token();
+
+            if *token == Token::Eof
+                && tokens
+                    .last()
+                    .is_some_and(|token: &Spanned<Token>| **token == Token::Eof)
+            {
+                break;
+            }
+
+            tokens.push(token);
+        }
+
+        tokens
+    };
+    let pool = lexer.pool();
 
     (pool, diagnostics, tokens)
 }
@@ -40,12 +70,14 @@ pub fn parse<'src>(
     Pool<pool::Resolved>,
     &'static mut DiagnosticEngine<'static>,
 ) {
-    let (pool, diagnostics, tokens) = lex(text);
+    let (entry, diagnostics) = new_entry_and_diagnostics(text);
+
+    let lexer = Lexer::new(entry, diagnostics);
 
     let arena = Box::leak(Box::new(Bump::new()));
 
-    let parser = Parser::new(tokens, arena, diagnostics);
-    let ast = parser.parse();
+    let parser = Parser::new(lexer, arena, diagnostics);
+    let (ast, pool) = parser.parse();
 
     (arena, ast, pool, diagnostics)
 }
