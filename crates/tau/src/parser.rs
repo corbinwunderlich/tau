@@ -402,8 +402,8 @@ impl<'arena, 'd, 'diag, L: Lex> Parser<'arena, 'd, 'diag, L> {
 
         loop {
             match (self.cursor.peek(), op) {
-                (Spanned(Token::And, _), LogicalOp::And) => {}
-                (Spanned(Token::Or, _), LogicalOp::Or) => {}
+                (Spanned(Token::And, _), LogicalOp::And)
+                | (Spanned(Token::Or, _), LogicalOp::Or) => {}
                 (Spanned(Token::And | Token::Or, span), _) => {
                     return Err(self.diags.create(CannotMixAndOr::new_spanned(span)));
                 }

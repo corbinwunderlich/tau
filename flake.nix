@@ -48,12 +48,7 @@
 
             rustfmt.enable = true;
 
-            clippy = {
-              enable = true;
-              settings = {
-                extraArgs = "--fix --allow-dirty";
-              };
-            };
+            clippy.enable = true;
 
             tests = {
               enable = true;
