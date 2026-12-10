@@ -238,6 +238,7 @@ where
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Expr<'a> {
+    Logical(LogicalOp, &'a [Spanned<Self>]),
     Comparison(Chain<'a, CmpOp>),
     Sum(Chain<'a, SumOp>),
     Product(Chain<'a, ProductOp>),
@@ -280,6 +281,15 @@ impl<'a> From<Spanned<Expr<'a>>> for Value<'a> {
 impl fmt::Display for Dump<'_, Expr<'_>> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.node {
+            Expr::Logical(op, operands) => {
+                write!(f, "({}", Dump::new(op, self.pool))?;
+
+                for operand in *operands {
+                    write!(f, " {}", Dump::new(operand, self.pool))?;
+                }
+
+                f.write_str(")")
+            }
             Expr::Comparison(chain) => Dump::new(chain, self.pool).fmt(f),
             Expr::Sum(chain) => Dump::new(chain, self.pool).fmt(f),
             Expr::Product(chain) => Dump::new(chain, self.pool).fmt(f),
@@ -328,6 +338,21 @@ impl fmt::Display for Dump<'_, Call<'_>> {
         }
 
         f.write_str(")")
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LogicalOp {
+    And,
+    Or,
+}
+
+impl fmt::Display for Dump<'_, LogicalOp> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self.node {
+            LogicalOp::And => "and",
+            LogicalOp::Or => "or",
+        })
     }
 }
 

@@ -216,6 +216,34 @@ fn assignment() {
 }
 
 #[test]
+fn logical() {
+    check!(
+        dump("true and true and false")
+            == indoc! {"
+                (ast (and (bool true) (bool true) (bool false)))
+                ---
+            "}
+    );
+
+    check!(
+        dump("true or false or true")
+            == indoc! {"
+                (ast (or (bool true) (bool false) (bool true)))
+                ---
+            "}
+    );
+
+    check!(
+        dump("true or false and true")
+            == indoc! {"
+                (ast)
+                ---
+                error[cannot_mix_and_or] @ 14..17: `and` and `or` cannot be mixed; use parenthesis
+            "}
+    );
+}
+
+#[test]
 fn precedence() {
     check!(
         dump("i = 3 + 4 * 5 % 6 - 8 / 2 / 2 > 10 - 4 - 3 == 7 >= 2 * 3 != 5")

@@ -21,7 +21,7 @@ Assignment   ::= Expr "=" Value
 
 Value ::= Expr | If
 
-Expr        ::= Comparison
+Expr        ::= Comparison (("and" Comparison)+ | ("or" Comparison)+)?
 Comparison  ::= Sum (("==" | "!=" | "<"  | ">" | "<=" | ">=") Sum)*
 Sum         ::= Product (("+" | "-") Product)*
 Product     ::= Unary (("*" | "/" | "%") Unary)*

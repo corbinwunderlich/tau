@@ -6,7 +6,7 @@ use bumpalo::{Bump, collections::Vec};
 use crate::{
     ast::{
         Ast,
-        node::{self, CmpOp, ProductOp, SumOp, UnOp},
+        node::{self, CmpOp, LogicalOp, ProductOp, SumOp, UnOp},
     },
     diagnostics::{Diagnostic, DiagnosticEngine, Severity, TooManyErrors},
     lexer::{
@@ -16,7 +16,7 @@ use crate::{
     },
     parser::{
         cursor::Cursor,
-        diagnostics::{MAX_DEPTH, MaxDepthExceeded, UnexpectedToken},
+        diagnostics::{CannotMixAndOr, MAX_DEPTH, MaxDepthExceeded, UnexpectedToken},
     },
     source::Spanned,
 };
@@ -380,7 +380,38 @@ impl<'arena, 'd, 'diag, L: Lex> Parser<'arena, 'd, 'diag, L> {
     }
 
     fn parse_expr(&mut self) -> Result<'diag, Spanned<node::Expr<'arena>>> {
-        self.parse_comparison()
+        let start = self.cursor.peek().span();
+
+        let first = self.parse_comparison()?;
+
+        let op = match *self.cursor.peek() {
+            Token::And => LogicalOp::And,
+            Token::Or => LogicalOp::Or,
+            _ => return Ok(first),
+        };
+
+        let mut operands = Vec::new_in(self.arena);
+
+        operands.push(first);
+
+        loop {
+            match (self.cursor.peek(), op) {
+                (Spanned(Token::And, _), LogicalOp::And) => {}
+                (Spanned(Token::Or, _), LogicalOp::Or) => {}
+                (Spanned(Token::And | Token::Or, span), _) => {
+                    return Err(self.diags.create(CannotMixAndOr::new_spanned(span)));
+                }
+                _ => break,
+            }
+
+            self.cursor.next();
+
+            operands.push(self.parse_comparison()?);
+        }
+
+        let operands = operands.into_bump_slice();
+
+        Ok(node::Expr::Logical(op, operands).spanned(self.cursor.span_from(start)))
     }
 
     fn parse_expr_level<Op: 'static>(

@@ -20,3 +20,9 @@ pub const MAX_DEPTH: u16 = 128;
 pub struct MaxDepthExceeded {
     span: source::Span,
 }
+
+#[derive(Diagnostic)]
+#[diag(severity = Error, code = "cannot_mix_and_or", msg = "`and` and `or` cannot be mixed; use parenthesis")]
+pub struct CannotMixAndOr {
+    span: source::Span,
+}

@@ -17,6 +17,8 @@ pub enum Token {
     Else,
     True,
     False,
+    And,
+    Or,
 
     Semicolon,
     Comma,
@@ -64,6 +66,8 @@ impl Token {
             Self::Else => "else",
             Self::True => "true",
             Self::False => "false",
+            Self::And => "and",
+            Self::Or => "or",
 
             Self::Semicolon => ";",
             Self::Comma => ",",
@@ -104,6 +108,8 @@ impl Token {
             Token::Else,
             Token::True,
             Token::False,
+            Token::And,
+            Token::Or,
         ];
 
         KEYWORDS.iter().copied().find(|keyword| {
