@@ -25,7 +25,9 @@ Expr        ::= Comparison (("and" Comparison)+ | ("or" Comparison)+)?
 Comparison  ::= Sum (("==" | "!=" | "<"  | ">" | "<=" | ">=") Sum)*
 Sum         ::= Product (("+" | "-") Product)*
 Product     ::= Unary (("*" | "/" | "%") Unary)*
-Unary       ::= ("-" | "!")? Factor
+Unary       ::= ("-" | "!") Factor
+              | Power
+Power       ::= Factor ("**" Factor)*
 Factor      ::= Primary Call*
 Call        ::= "(" (Expr ("," Expr)*)? ")"
 Primary     ::= IDENT

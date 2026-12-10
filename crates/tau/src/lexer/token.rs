@@ -33,6 +33,7 @@ pub enum Token {
     ForwardSlash,
     Percent,
     ExclamationMark,
+    DoubleAsterisk,
     DoubleEquals,
     NotEquals,
     LessThan,
@@ -82,6 +83,7 @@ impl Token {
             Self::ForwardSlash => "/",
             Self::Percent => "%",
             Self::ExclamationMark => "!",
+            Self::DoubleAsterisk => "**",
             Self::DoubleEquals => "==",
             Self::NotEquals => "!=",
             Self::LessThan => "<",
@@ -121,6 +123,7 @@ impl Token {
 
     pub fn symbol(cursor: &mut Cursor) -> Option<Self> {
         const SYMBOLS: &[Token] = &[
+            Token::DoubleAsterisk,
             Token::DoubleEquals,
             Token::NotEquals,
             Token::LessThanEquals,

@@ -6,7 +6,7 @@ use bumpalo::{Bump, collections::Vec};
 use crate::{
     ast::{
         Ast,
-        node::{self, CmpOp, LogicalOp, ProductOp, SumOp, UnOp},
+        node::{self, CmpOp, LogicalOp, ProductOp, SumOp, UnaryOp},
     },
     diagnostics::{Diagnostic, DiagnosticEngine, Severity, TooManyErrors},
     lexer::{
@@ -493,18 +493,42 @@ impl<'arena, 'd, 'diag, L: Lex> Parser<'arena, 'd, 'diag, L> {
         check_depth!(self);
 
         let op = match *self.cursor.peek() {
-            Token::Minus => UnOp::Neg,
-            Token::ExclamationMark => UnOp::Not,
-            _ => return self.parse_factor(),
+            Token::Minus => UnaryOp::Neg,
+            Token::ExclamationMark => UnaryOp::Not,
+            _ => return self.parse_power(),
         };
 
         let start = self.cursor.next().span();
 
         let expr = self
-            .parse_unary()
+            .parse_factor()
             .map(|expr| self.arena.alloc(expr.into_inner()))?;
 
         Ok(node::Expr::Unary { op, expr }.spanned(self.cursor.span_from(start)))
+    }
+
+    fn parse_power(&mut self) -> Result<'diag, Spanned<node::Expr<'arena>>> {
+        let start = self.cursor.peek().span();
+
+        let first = self.parse_factor()?;
+
+        let mut operands = Vec::new_in(self.arena);
+
+        if self.cursor.peek().into_inner() != Token::DoubleAsterisk {
+            return Ok(first);
+        }
+
+        operands.push(first);
+
+        while self.cursor.peek().into_inner() == Token::DoubleAsterisk {
+            self.cursor.next();
+
+            operands.push(self.parse_factor()?);
+        }
+
+        let operands = operands.into_bump_slice();
+
+        Ok(node::Expr::Power(operands).spanned(self.cursor.span_from(start)))
     }
 
     fn parse_factor(&mut self) -> Result<'diag, Spanned<node::Expr<'arena>>> {

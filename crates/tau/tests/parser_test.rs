@@ -282,9 +282,63 @@ fn unary() {
     );
 
     check!(
-        dump("-!-!-1")
+        dump("!-1")
             == indoc! {"
-                (ast (- (! (- (! (- (integer 1)))))))
+                (ast)
+                ---
+                error[unexpected_token] @ 1..2: expected expression, found `-`
+            "}
+    );
+}
+
+#[test]
+fn power() {
+    check!(
+        dump("2 ** 3")
+            == indoc! {"
+                (ast (** (integer 2) (integer 3)))
+                ---
+            "}
+    );
+
+    check!(
+        dump("2 ** 3 ** 4")
+            == indoc! {"
+                (ast (** (integer 2) (integer 3) (integer 4)))
+                ---
+            "}
+    );
+
+    check!(
+        dump("-2 ** 3")
+            == indoc! {"
+                (ast (- (integer 2)))
+                ---
+                error[unexpected_token] @ 3..5: expected expression, found `**`
+            "}
+    );
+
+    check!(
+        dump("(-2) ** 3")
+            == indoc! {"
+                (ast (** (- (integer 2)) (integer 3)))
+                ---
+            "}
+    );
+
+    check!(
+        dump("2 ** -3")
+            == indoc! {"
+                (ast)
+                ---
+                error[unexpected_token] @ 5..6: expected expression, found `-`
+            "}
+    );
+
+    check!(
+        dump("2 ** (-3)")
+            == indoc! {"
+                (ast (** (integer 2) (- (integer 3))))
                 ---
             "}
     );
