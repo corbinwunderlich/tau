@@ -1,4 +1,4 @@
-use core::{fmt, num::NonZeroU8};
+use core::fmt;
 
 use crate::{
     ast::Dump,
@@ -210,27 +210,52 @@ impl fmt::Display for Dump<'_, Value<'_>> {
 }
 
 #[derive(Debug, PartialEq, Eq)]
+pub struct Chain<'a, Op> {
+    pub first: &'a Spanned<Expr<'a>>,
+    pub rest: &'a [(Op, Spanned<Expr<'a>>)],
+}
+
+impl<'a, Op> fmt::Display for Dump<'a, Chain<'a, Op>>
+where
+    Dump<'a, Op>: fmt::Display,
+{
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        for (op, _) in self.node.rest.iter().rev() {
+            write!(f, "({} ", Dump::new(op, self.pool))?;
+        }
+
+        Dump::new(self.node.first, self.pool).fmt(f)?;
+
+        for (_, expr) in self.node.rest {
+            f.write_str(" ")?;
+            Dump::new(expr, self.pool).fmt(f)?;
+            f.write_str(")")?;
+        }
+
+        Ok(())
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
 pub enum Expr<'a> {
-    Ident(Ident),
-    String(pool::Index),
-    Integer(u64),
-    Bool(bool),
-    Group(&'a Self),
+    Comparison(Chain<'a, CmpOp>),
+    Sum(Chain<'a, SumOp>),
+    Product(Chain<'a, ProductOp>),
 
     Unary {
         op: UnOp,
         expr: &'a Self,
     },
-    Binary {
-        lhs: &'a Spanned<Self>,
-        op: BinOp,
-        rhs: &'a Spanned<Self>,
-    },
 
     Call {
         callee: &'a Spanned<Self>,
-        args: &'a [&'a Spanned<Self>],
+        calls: &'a [Call<'a>],
     },
+
+    Ident(Ident),
+    String(pool::Index),
+    Integer(u64),
+    Bool(bool),
 }
 
 impl Expr<'_> {
@@ -255,13 +280,9 @@ impl<'a> From<Spanned<Expr<'a>>> for Value<'a> {
 impl fmt::Display for Dump<'_, Expr<'_>> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.node {
-            Expr::Ident(ident) => write!(f, "(ident {})", Dump::new(ident, self.pool)),
-            Expr::String(index) => write!(f, "(string {})", self.pool.resolve(*index)),
-            Expr::Integer(value) => write!(f, "(integer {value})"),
-            Expr::Bool(value) => write!(f, "(bool {value})"),
-            Expr::Group(expr) => {
-                write!(f, "(group {})", Dump::new(*expr, self.pool))
-            }
+            Expr::Comparison(chain) => Dump::new(chain, self.pool).fmt(f),
+            Expr::Sum(chain) => Dump::new(chain, self.pool).fmt(f),
+            Expr::Product(chain) => Dump::new(chain, self.pool).fmt(f),
             Expr::Unary { op, expr } => {
                 write!(
                     f,
@@ -270,25 +291,98 @@ impl fmt::Display for Dump<'_, Expr<'_>> {
                     Dump::new(*expr, self.pool),
                 )
             }
-            Expr::Binary { lhs, op, rhs } => {
-                write!(
-                    f,
-                    "({} {} {})",
-                    Dump::new(op, self.pool),
-                    Dump::new(*lhs, self.pool),
-                    Dump::new(*rhs, self.pool)
-                )
-            }
-            Expr::Call { callee, args } => {
+            Expr::Call { callee, calls } => {
                 write!(f, "(call {}", Dump::new(*callee, self.pool))?;
 
-                for arg in *args {
-                    write!(f, " {}", Dump::new(*arg, self.pool))?;
+                for call in *calls {
+                    write!(f, " {}", Dump::new(call, self.pool))?;
                 }
 
                 f.write_str(")")
             }
+            Expr::Ident(ident) => write!(f, "(ident {})", Dump::new(ident, self.pool)),
+            Expr::String(index) => write!(f, "(string {})", self.pool.resolve(*index)),
+            Expr::Integer(value) => write!(f, "(integer {value})"),
+            Expr::Bool(value) => write!(f, "(bool {value})"),
         }
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct Call<'a> {
+    pub args: &'a [Spanned<Expr<'a>>],
+}
+
+impl fmt::Display for Dump<'_, Call<'_>> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("(")?;
+
+        let mut args = self.node.args.iter();
+
+        if let Some(arg) = args.next() {
+            Dump::new(arg, self.pool).fmt(f)?;
+        }
+
+        for arg in args {
+            write!(f, ", {}", Dump::new(arg, self.pool))?;
+        }
+
+        f.write_str(")")
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CmpOp {
+    Eq,
+    Ne,
+    Lt,
+    Gt,
+    Le,
+    Ge,
+}
+
+impl fmt::Display for Dump<'_, CmpOp> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self.node {
+            CmpOp::Eq => "==",
+            CmpOp::Ne => "!=",
+            CmpOp::Lt => "<",
+            CmpOp::Gt => ">",
+            CmpOp::Le => "<=",
+            CmpOp::Ge => ">=",
+        })
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SumOp {
+    Add,
+    Sub,
+}
+
+impl fmt::Display for Dump<'_, SumOp> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self.node {
+            SumOp::Add => "+",
+            SumOp::Sub => "-",
+        })
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProductOp {
+    Mul,
+    Div,
+    Mod,
+}
+
+impl fmt::Display for Dump<'_, ProductOp> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self.node {
+            ProductOp::Mul => "*",
+            ProductOp::Div => "/",
+            ProductOp::Mod => "%",
+        })
     }
 }
 
@@ -304,60 +398,6 @@ impl fmt::Display for Dump<'_, UnOp> {
             UnOp::Neg => "-",
             UnOp::Not => "!",
         })
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum BinOp {
-    Mul,
-    Div,
-    Mod,
-
-    Add,
-    Sub,
-
-    Eq,
-    Ne,
-    Lt,
-    Gt,
-    Le,
-    Ge,
-}
-
-impl fmt::Display for Dump<'_, BinOp> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self.node {
-            BinOp::Mul => "*",
-            BinOp::Div => "/",
-            BinOp::Mod => "%",
-
-            BinOp::Add => "+",
-            BinOp::Sub => "-",
-
-            BinOp::Eq => "==",
-            BinOp::Ne => "!=",
-            BinOp::Lt => "<",
-            BinOp::Gt => ">",
-            BinOp::Le => "<=",
-            BinOp::Ge => ">=",
-        })
-    }
-}
-
-impl BinOp {
-    #[must_use]
-    pub const fn power(&self) -> (NonZeroU8, NonZeroU8) {
-        match self {
-            Self::Eq | Self::Ne | Self::Lt | Self::Gt | Self::Le | Self::Ge => {
-                const { (NonZeroU8::new(1).unwrap(), NonZeroU8::new(2).unwrap()) }
-            }
-            Self::Add | Self::Sub => {
-                const { (NonZeroU8::new(3).unwrap(), NonZeroU8::new(4).unwrap()) }
-            }
-            Self::Mul | Self::Div | Self::Mod => {
-                const { (NonZeroU8::new(5).unwrap(), NonZeroU8::new(6).unwrap()) }
-            }
-        }
     }
 }
 

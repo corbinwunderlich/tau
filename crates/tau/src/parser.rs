@@ -6,7 +6,7 @@ use bumpalo::{Bump, collections::Vec};
 use crate::{
     ast::{
         Ast,
-        node::{self, BinOp, UnOp},
+        node::{self, CmpOp, ProductOp, SumOp, UnOp},
     },
     diagnostics::{Diagnostic, DiagnosticEngine, Severity, TooManyErrors},
     lexer::{
@@ -380,50 +380,76 @@ impl<'arena, 'd, 'diag, L: Lex> Parser<'arena, 'd, 'diag, L> {
     }
 
     fn parse_expr(&mut self) -> Result<'diag, Spanned<node::Expr<'arena>>> {
-        self.parse_binary_expr(0)
+        self.parse_comparison()
     }
 
-    fn parse_binary_expr(&mut self, min_power: u8) -> Result<'diag, Spanned<node::Expr<'arena>>> {
+    fn parse_expr_level<Op: 'static>(
+        &mut self,
+        next: impl Fn(&mut Self) -> Result<'diag, Spanned<node::Expr<'arena>>>,
+        op: impl Fn(Token) -> Option<Op>,
+        build: impl Fn(node::Chain<'arena, Op>) -> node::Expr<'arena>,
+    ) -> Result<'diag, Spanned<node::Expr<'arena>>> {
         let start = self.cursor.peek().span();
 
-        let mut lhs = self.parse_unary()?;
+        let first = next(self)?;
 
-        loop {
-            let op = match *self.cursor.peek() {
-                Token::Plus => BinOp::Add,
-                Token::Minus => BinOp::Sub,
-                Token::Asterisk => BinOp::Mul,
-                Token::ForwardSlash => BinOp::Div,
-                Token::Percent => BinOp::Mod,
+        let mut rest = Vec::new_in(self.arena);
 
-                Token::DoubleEquals => BinOp::Eq,
-                Token::NotEquals => BinOp::Ne,
-                Token::LessThan => BinOp::Lt,
-                Token::GreaterThan => BinOp::Gt,
-                Token::LessThanEquals => BinOp::Le,
-                Token::GreaterThanEquals => BinOp::Ge,
-                _ => break,
-            };
-
-            let (left_power, right_power) = op.power();
-
-            if left_power.get() < min_power {
-                break;
-            }
-
+        while let Some(op) = op(self.cursor.peek().into_inner()) {
             self.cursor.next();
 
-            let rhs = self.parse_binary_expr(right_power.get())?;
-
-            lhs = node::Expr::Binary {
-                lhs: self.arena.alloc(lhs),
-                op,
-                rhs: self.arena.alloc(rhs),
-            }
-            .spanned(self.cursor.span_from(start));
+            rest.push((op, next(self)?));
         }
 
-        Ok(lhs)
+        if rest.is_empty() {
+            return Ok(first);
+        }
+
+        let first = &*self.arena.alloc(first);
+        let rest = rest.into_bump_slice();
+
+        Ok(build(node::Chain { first, rest }).spanned(self.cursor.span_from(start)))
+    }
+
+    fn parse_comparison(&mut self) -> Result<'diag, Spanned<node::Expr<'arena>>> {
+        self.parse_expr_level(
+            Self::parse_sum,
+            |token| match token {
+                Token::DoubleEquals => Some(CmpOp::Eq),
+                Token::NotEquals => Some(CmpOp::Ne),
+                Token::LessThan => Some(CmpOp::Lt),
+                Token::GreaterThan => Some(CmpOp::Gt),
+                Token::LessThanEquals => Some(CmpOp::Le),
+                Token::GreaterThanEquals => Some(CmpOp::Ge),
+                _ => None,
+            },
+            node::Expr::Comparison,
+        )
+    }
+
+    fn parse_sum(&mut self) -> Result<'diag, Spanned<node::Expr<'arena>>> {
+        self.parse_expr_level(
+            Self::parse_product,
+            |token| match token {
+                Token::Plus => Some(SumOp::Add),
+                Token::Minus => Some(SumOp::Sub),
+                _ => None,
+            },
+            node::Expr::Sum,
+        )
+    }
+
+    fn parse_product(&mut self) -> Result<'diag, Spanned<node::Expr<'arena>>> {
+        self.parse_expr_level(
+            Self::parse_unary,
+            |token| match token {
+                Token::Asterisk => Some(ProductOp::Mul),
+                Token::ForwardSlash => Some(ProductOp::Div),
+                Token::Percent => Some(ProductOp::Mod),
+                _ => None,
+            },
+            node::Expr::Product,
+        )
     }
 
     fn parse_unary(&mut self) -> Result<'diag, Spanned<node::Expr<'arena>>> {
@@ -447,41 +473,54 @@ impl<'arena, 'd, 'diag, L: Lex> Parser<'arena, 'd, 'diag, L> {
     fn parse_factor(&mut self) -> Result<'diag, Spanned<node::Expr<'arena>>> {
         let start = self.cursor.peek().span();
 
-        let mut expr = self.parse_primary()?;
+        let callee = self.parse_primary()?;
 
-        while *self.cursor.peek() == Token::LeftParen {
-            self.cursor.next();
-
-            let mut args: Vec<&'arena Spanned<node::Expr>> = Vec::new_in(self.arena);
-
-            if *self.cursor.peek() != Token::RightParen {
-                let arg = self.parse_expr()?;
-                args.push(self.arena.alloc(arg));
-
-                while *self.cursor.peek() == Token::Comma {
-                    self.cursor.next();
-
-                    let arg = self.parse_expr()?;
-                    args.push(self.arena.alloc(arg));
-                }
-            }
-
-            let args = args.into_bump_slice();
-
-            self.expect(Token::RightParen)?;
-
-            expr = node::Expr::Call {
-                callee: self.arena.alloc(expr),
-                args,
-            }
-            .spanned(self.cursor.span_from(start));
+        if *self.cursor.peek() != Token::LeftParen {
+            return Ok(callee);
         }
 
-        Ok(expr)
+        let mut calls = Vec::new_in(self.arena);
+
+        while self.cursor.peek().0 == Token::LeftParen {
+            let call = self.parse_call()?;
+
+            calls.push(call);
+        }
+
+        if calls.is_empty() {
+            return Ok(callee);
+        }
+
+        let callee = self.arena.alloc(callee);
+        let calls = calls.into_bump_slice();
+
+        Ok(node::Expr::Call { callee, calls }.spanned(self.cursor.span_from(start)))
+    }
+
+    fn parse_call(&mut self) -> Result<'diag, node::Call<'arena>> {
+        self.expect(Token::LeftParen)?;
+
+        let mut args = Vec::new_in(self.arena);
+
+        if *self.cursor.peek() != Token::RightParen {
+            args.push(self.parse_expr()?);
+
+            while *self.cursor.peek() == Token::Comma {
+                self.cursor.next();
+
+                args.push(self.parse_expr()?);
+            }
+        }
+
+        self.expect(Token::RightParen)?;
+
+        let args = args.into_bump_slice();
+
+        Ok(node::Call { args })
     }
 
     fn parse_primary(&mut self) -> Result<'diag, Spanned<node::Expr<'arena>>> {
-        let Spanned(token, start) = self.cursor.next();
+        let Spanned(token, start) = self.cursor.peek();
 
         let primary = match token {
             Token::Identifier(index) => node::Ident::new(index).into(),
@@ -489,13 +528,7 @@ impl<'arena, 'd, 'diag, L: Lex> Parser<'arena, 'd, 'diag, L> {
             Token::Integer(value) => node::Expr::Integer(value),
             Token::True => node::Expr::Bool(true),
             Token::False => node::Expr::Bool(false),
-            Token::LeftParen => {
-                let expr = self.parse_expr()?;
-
-                self.expect(Token::RightParen)?;
-
-                node::Expr::Group(self.arena.alloc(expr))
-            }
+            Token::LeftParen => return self.parse_group(),
             token => {
                 return Err(self.diags.create(UnexpectedToken::new_spanned(
                     "expression",
@@ -504,8 +537,22 @@ impl<'arena, 'd, 'diag, L: Lex> Parser<'arena, 'd, 'diag, L> {
                 )));
             }
         }
-        .spanned(self.cursor.span_from(start));
+        .spanned({
+            self.cursor.next();
+
+            self.cursor.span_from(start)
+        });
 
         Ok(primary)
+    }
+
+    fn parse_group(&mut self) -> Result<'diag, Spanned<node::Expr<'arena>>> {
+        self.expect(Token::LeftParen)?;
+
+        let expr = self.parse_expr()?;
+
+        self.expect(Token::RightParen)?;
+
+        Ok(expr)
     }
 }

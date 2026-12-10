@@ -21,10 +21,11 @@ Assignment   ::= Expr "=" Value
 
 Value ::= Expr | If
 
-Expr  ::= Unary (BinOp Expr)*
-BinOp ::= "+" | "-" | "*" | "/" | "%" | "==" | "!=" | "<" | ">" | "<=" | ">="
-
-Unary       ::= ("-" | "!") Unary | Factor
+Expr        ::= Comparison
+Comparison  ::= Sum (("==" | "!=" | "<"  | ">" | "<=" | ">=") Sum)*
+Sum         ::= Product (("+" | "-") Product)*
+Product     ::= Unary (("*" | "/" | "%") Unary)*
+Unary       ::= ("-" | "!")? Factor
 Factor      ::= Primary Call*
 Call        ::= "(" (Expr ("," Expr)*)? ")"
 Primary     ::= IDENT

@@ -258,7 +258,7 @@ fn call() {
     check!(
         dump("void()")
             == indoc! {"
-                (ast (call (ident void)))
+                (ast (call (ident void) ()))
                 ---
             "}
     );
@@ -266,7 +266,7 @@ fn call() {
     check!(
         dump("add(1, 2)")
             == indoc! {"
-                (ast (call (ident add) (integer 1) (integer 2)))
+                (ast (call (ident add) ((integer 1), (integer 2))))
                 ---
             "}
     );
@@ -274,7 +274,7 @@ fn call() {
     check!(
         dump(r#"(curry)("test")(2)"#)
             == indoc! {"
-                (ast (call (call (group (ident curry)) (string test)) (integer 2)))
+                (ast (call (ident curry) ((string test)) ((integer 2))))
                 ---
             "}
     );
