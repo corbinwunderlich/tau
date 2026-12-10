@@ -1,4 +1,7 @@
-use core::{num::NonZeroU32, ops::Deref};
+use core::{
+    num::NonZeroU32,
+    ops::{Deref, Range},
+};
 
 use alloc::{boxed::Box, vec, vec::Vec};
 
@@ -18,6 +21,15 @@ impl Pos {
 pub struct Span {
     pub start: Pos,
     pub end: Pos,
+}
+
+impl From<Span> for Range<usize> {
+    fn from(span: Span) -> Self {
+        Self {
+            start: span.start.offset as usize,
+            end: span.end.offset as usize,
+        }
+    }
 }
 
 impl Span {
@@ -158,6 +170,16 @@ impl<'src> Map<'src> {
             - 1;
 
         &self.entries[index]
+    }
+
+    #[must_use]
+    pub fn localize(&self, span: Span) -> Span {
+        let entry = self.entry_for(span.start);
+
+        Span {
+            start: Pos::new(span.start.offset - entry.start_offset),
+            end: Pos::new(span.end.offset - entry.start_offset),
+        }
     }
 }
 
