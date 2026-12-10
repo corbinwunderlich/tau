@@ -18,7 +18,7 @@ fn new_entry_and_diagnostics<'src>(
     &'static mut DiagnosticEngine<'static>,
 ) {
     let map = Box::leak(Box::new(source::Map::new()));
-    let id = map.add(source::Entry::new("", text));
+    let id = map.add("", text);
     let entry = map.get(id);
 
     let diagnostics = Box::leak(Box::new(DiagnosticEngine::new(Box::leak(Box::new(

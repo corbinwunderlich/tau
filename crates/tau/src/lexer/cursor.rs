@@ -131,7 +131,7 @@ mod tests {
 
     #[test]
     fn test_current() {
-        let entry = source::Entry::new("", "test");
+        let entry = source::Entry::new_test("test");
         let cursor = Cursor::new(&entry);
 
         check!(let Some('t') = cursor.current());
@@ -139,7 +139,7 @@ mod tests {
 
     #[test]
     fn test_peek() {
-        let entry = source::Entry::new("", "test");
+        let entry = source::Entry::new_test("test");
         let cursor = Cursor::new(&entry);
 
         check!(let Some('e') = cursor.peek());
@@ -147,7 +147,7 @@ mod tests {
 
     #[test]
     fn test_advance() {
-        let entry = source::Entry::new("", "tést");
+        let entry = source::Entry::new_test("tést");
         let mut cursor = Cursor::new(&entry);
 
         check!(let Some('t') = cursor.current());
@@ -163,7 +163,7 @@ mod tests {
 
     #[test]
     fn test_match_char() {
-        let entry = source::Entry::new("", "tést");
+        let entry = source::Entry::new_test("tést");
         let mut cursor = Cursor::new(&entry);
 
         check!(let Some('t') = cursor.current());
@@ -175,7 +175,7 @@ mod tests {
 
     #[test]
     fn test_match_str() {
-        let entry = source::Entry::new("", "tést");
+        let entry = source::Entry::new_test("tést");
         let mut cursor = Cursor::new(&entry);
 
         check!(cursor.match_str("tést"));
@@ -192,7 +192,7 @@ mod tests {
 
     #[test]
     fn test_take_while() {
-        let entry = source::Entry::new("", "tést");
+        let entry = source::Entry::new_test("tést");
         let mut cursor = Cursor::new(&entry);
 
         check!(cursor.take_while(|_| true) == "tést");
@@ -200,7 +200,7 @@ mod tests {
 
     #[test]
     fn test_take() {
-        let entry = source::Entry::new("", "tést");
+        let entry = source::Entry::new_test("tést");
         let mut cursor = Cursor::new(&entry);
 
         check!(cursor.take(3) == "tés");
@@ -208,7 +208,7 @@ mod tests {
 
     #[test]
     fn test_slice() {
-        let entry = source::Entry::new("", "tést");
+        let entry = source::Entry::new_test("tést");
         let mut cursor = Cursor::new(&entry);
 
         let start = cursor.pos();

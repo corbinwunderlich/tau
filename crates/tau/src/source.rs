@@ -1,9 +1,6 @@
 use core::{num::NonZeroU32, ops::Deref};
 
-use alloc::vec::Vec;
-
-mod entry;
-pub use entry::Entry;
+use alloc::{boxed::Box, vec, vec::Vec};
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct Pos {
@@ -68,6 +65,61 @@ pub struct Location {
     pub col: NonZeroU32,
 }
 
+#[derive(Clone)]
+pub struct Entry<'src> {
+    pub name: Box<str>,
+    pub text: &'src str,
+
+    start_offset: u32,
+    line_offsets: Box<[u32]>,
+}
+
+impl<'src> Entry<'src> {
+    fn compute_line_starts(text: &str) -> Box<[u32]> {
+        let mut starts = vec![0];
+
+        starts.extend(text.match_indices('\n').map(|(i, _)| i as u32 + 1));
+
+        starts.into_boxed_slice()
+    }
+
+    fn new(name: impl Into<Box<str>>, text: impl Into<&'src str>, start_offset: u32) -> Self {
+        let text = text.into();
+
+        Self {
+            name: name.into(),
+            text,
+
+            start_offset,
+            line_offsets: Self::compute_line_starts(text),
+        }
+    }
+
+    #[cfg(test)]
+    pub fn new_test(text: impl Into<&'src str>) -> Self {
+        Self::new("", text, 0)
+    }
+
+    fn find_line_start_idx(&self, offset: u32) -> u32 {
+        self.line_offsets.partition_point(|start| *start <= offset) as u32 - 1
+    }
+
+    #[must_use]
+    pub fn resolve(&self, pos: Pos) -> Location {
+        let line = self.find_line_start_idx(pos.offset - self.start_offset);
+
+        Location {
+            line: NonZeroU32::new(line.saturating_add(1)).unwrap_or(NonZeroU32::MIN),
+            col: NonZeroU32::new(
+                pos.offset
+                    .saturating_sub(self.line_offsets[line as usize])
+                    .saturating_add(1),
+            )
+            .unwrap_or(NonZeroU32::MIN),
+        }
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Id(u32);
 
@@ -82,8 +134,13 @@ impl<'src> Map<'src> {
         Self::default()
     }
 
-    pub fn add(&mut self, entry: Entry<'src>) -> Id {
-        self.entries.push(entry);
+    pub fn add(&mut self, name: impl Into<Box<str>>, text: impl Into<&'src str>) -> Id {
+        let start_offset = self
+            .entries
+            .last()
+            .map_or(0, |entry| entry.start_offset + entry.text.len() as u32 + 1);
+
+        self.entries.push(Entry::new(name, text, start_offset));
 
         Id(self.entries.len() as u32 - 1)
     }
@@ -91,5 +148,46 @@ impl<'src> Map<'src> {
     #[must_use]
     pub fn get(&self, id: Id) -> &Entry<'src> {
         &self.entries[id.0 as usize]
+    }
+
+    #[must_use]
+    pub fn entry_for(&self, pos: Pos) -> &Entry<'src> {
+        let index = self
+            .entries
+            .partition_point(|entry| entry.start_offset <= pos.offset)
+            - 1;
+
+        &self.entries[index]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use assert2::check;
+    use indoc::indoc;
+
+    #[test]
+    fn test_entry_resolve() {
+        check!(
+            Entry::new_test(indoc! {"
+                line1
+                line2
+                line3
+            "},)
+            .resolve(Pos::new(6))
+                == Location {
+                    line: NonZeroU32::new(2).unwrap(),
+                    col: NonZeroU32::new(1).unwrap()
+                }
+        );
+
+        check!(
+            Entry::new_test("").resolve(Pos::new(0))
+                == Location {
+                    line: NonZeroU32::MIN,
+                    col: NonZeroU32::MIN
+                }
+        );
     }
 }
