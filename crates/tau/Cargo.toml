@@ -9,7 +9,8 @@ lasso = { version = "0.7.3", default-features = false, features = ["no-std"] }
 tau_macros = { path = "../tau-macros" }
 
 [dev-dependencies]
-assert2 = "0.4.1"
+assert2 = "0.4"
+expect-test = "1"
 indoc = "2"
 
 [features]
