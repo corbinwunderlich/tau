@@ -15,6 +15,15 @@ fn dump<'src>(text: impl Into<&'src str>) -> String {
 #[test]
 fn invalid() {
     check!(
+        dump("} var i Number")
+            == indoc! {"
+                (ast (var i Number))
+                ---
+                error[unexpected_token] @ 0..1: expected expression, found `}`
+            "}
+    );
+
+    check!(
         dump(&*"$".repeat(20))
             == indoc! {"
                 (ast)

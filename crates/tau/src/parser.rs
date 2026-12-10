@@ -73,6 +73,8 @@ impl<'arena, 'd, 'diag, L: Lex> Parser<'arena, 'd, 'diag, L> {
     pub fn parse(mut self) -> (Ast<'arena>, Pool<pool::Resolved>) {
         let mut nodes: Vec<&'arena Spanned<node::Stmt>> = Vec::new_in(self.arena);
 
+        let first_span = self.cursor.peek().span();
+
         loop {
             if self.diags.is_fatal() || self.cursor.peek().0 == Token::Eof {
                 break;
@@ -88,7 +90,11 @@ impl<'arena, 'd, 'diag, L: Lex> Parser<'arena, 'd, 'diag, L> {
                     break;
                 }
                 Err(diagnostic) => match self.diags.emit(diagnostic) {
-                    Ok(()) => {}
+                    Ok(()) => {
+                        if self.cursor.peek().span() == first_span {
+                            self.cursor.next();
+                        }
+                    }
                     Err(TooManyErrors) => break,
                 },
             }
