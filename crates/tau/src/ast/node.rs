@@ -109,6 +109,10 @@ pub enum Stmt<'a> {
     Empty,
     Block(Block<'a>),
     If(If<'a>),
+    While {
+        cond: Spanned<Expr<'a>>,
+        body: Block<'a>,
+    },
     FunctionDecl {
         ident: Spanned<Ident>,
         params: &'a [(Spanned<Ident>, Spanned<Type>)],
@@ -140,6 +144,12 @@ impl fmt::Display for Dump<'_, Stmt<'_>> {
             Stmt::Empty => f.write_str("(empty)"),
             Stmt::Block(block) => Dump::new(block, self.pool).fmt(f),
             Stmt::If(branch) => Dump::new(branch, self.pool).fmt(f),
+            Stmt::While { cond, body } => write!(
+                f,
+                "while {} {}",
+                Dump::new(cond, self.pool),
+                Dump::new(body, self.pool)
+            ),
             Stmt::Expr(expr) => Dump::new(expr, self.pool).fmt(f),
             Stmt::FunctionDecl {
                 ident,

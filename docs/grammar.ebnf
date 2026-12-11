@@ -11,10 +11,12 @@ Branch ::= Expr Block
 Stmt         ::= ";"
                | Block
                | If
+               | While
                | FunctionDecl
                | VarDecl
                | Assignment
                | Expr
+While        ::= "while" Expr Block
 FunctionDecl ::= "func" IDENT "(" (IDENT TYPE ("," IDENT TYPE)*)? ")" TYPE? Block
 VarDecl      ::= "var" IDENT TYPE ("=" Value)?
 Assignment   ::= Expr "=" Value

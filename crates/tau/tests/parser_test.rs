@@ -122,6 +122,29 @@ fn branching() {
 }
 
 #[test]
+fn while_loop() {
+    expect![[r#"
+        (ast while (bool true) (block))
+        ---
+    "#]]
+    .assert_eq(&dump("while true {}"));
+
+    expect![[r#"
+        (ast)
+        ---
+        error[unexpected_token] @ 10..10: expected `{`, found the end of the file
+    "#]]
+    .assert_eq(&dump("while true"));
+
+    expect![[r#"
+        (ast)
+        ---
+        error[unexpected_token] @ 5..5: expected expression, found the end of the file
+    "#]]
+    .assert_eq(&dump("while"));
+}
+
+#[test]
 fn function_decl() {
     expect![["
         (ast (func void (block)))

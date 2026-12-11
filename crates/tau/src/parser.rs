@@ -267,6 +267,7 @@ impl<'arena, 'd, 'diag, L: Lex> Parser<'arena, 'd, 'diag, L> {
             }
             Token::LeftBrace => self.parse_block().map(Into::into),
             Token::If => self.parse_if().map(Into::into),
+            Token::While => self.parse_while(),
             Token::Func => self
                 .parse_function_decl()
                 .inspect_err(|_| self.cursor.synchronize()),
@@ -294,6 +295,15 @@ impl<'arena, 'd, 'diag, L: Lex> Parser<'arena, 'd, 'diag, L> {
         .map(|stmt| &*self.arena.alloc(stmt.spanned(self.cursor.span_from(start))));
 
         stmt
+    }
+
+    fn parse_while(&mut self) -> Result<'diag, node::Stmt<'arena>> {
+        self.expect(Token::While)?;
+
+        let cond = self.parse_expr()?;
+        let body = self.parse_block()?;
+
+        Ok(node::Stmt::While { cond, body })
     }
 
     fn parse_function_decl(&mut self) -> Result<'diag, node::Stmt<'arena>> {
