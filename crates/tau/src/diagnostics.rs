@@ -95,11 +95,11 @@ impl<'a> DiagnosticEngine<'a> {
         if self.count() + 1 >= MAX_ERRORS {
             if self.count() + 1 == MAX_ERRORS {
                 self.push(diagnostic);
+
+                self.fatal.set(true);
+
+                self.items.borrow_mut().shrink_to_fit();
             }
-
-            self.fatal.set(true);
-
-            self.items.borrow_mut().shrink_to_fit();
 
             return Err(TooManyErrors);
         }
