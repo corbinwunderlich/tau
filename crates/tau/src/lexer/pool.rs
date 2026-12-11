@@ -1,46 +1,84 @@
-pub type Index = lasso::Spur;
+use core::num::NonZeroU32;
+
+use bumpalo::{Bump, collections::Vec};
+use hashbrown::HashMap;
+use rustc_hash::FxBuildHasher;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Index(NonZeroU32);
+
+impl Index {
+    fn new(index: u32) -> Self {
+        Self(NonZeroU32::new(index).unwrap_or(NonZeroU32::MIN))
+    }
+
+    const fn get(self) -> u32 {
+        self.0.get()
+    }
+}
 
 mod private {
-    pub trait State {}
+    pub trait Sealed {}
 }
 
-pub trait PoolState: private::State {}
+pub trait PoolState: private::Sealed {}
 
-pub struct Lexing(lasso::Rodeo);
-impl private::State for Lexing {}
-impl PoolState for Lexing {}
+pub struct Lexing<'a> {
+    map: HashMap<&'a str, Index, FxBuildHasher>,
+    vec: Vec<'a, &'a str>,
 
-pub struct Resolved(lasso::RodeoResolver);
-impl private::State for Resolved {}
-impl PoolState for Resolved {}
+    arena: &'a Bump,
+}
 
-pub struct Pool<State: PoolState = Lexing>(State);
+impl private::Sealed for Lexing<'_> {}
+impl PoolState for Lexing<'_> {}
 
-impl Default for Pool<Lexing> {
-    fn default() -> Self {
-        Self::new()
+pub struct Resolved<'a> {
+    vec: &'a [&'a str],
+}
+
+impl private::Sealed for Resolved<'_> {}
+impl PoolState for Resolved<'_> {}
+
+pub struct Pool<State: PoolState>(State);
+
+impl<'a> Pool<Lexing<'a>> {
+    #[must_use]
+    pub fn new(arena: &'a Bump) -> Self {
+        Self(Lexing {
+            map: HashMap::default(),
+            vec: Vec::new_in(arena),
+
+            arena,
+        })
+    }
+
+    pub fn insert(&mut self, identifier: &str) -> Index {
+        if let Some(index) = self.0.map.get(identifier) {
+            return *index;
+        }
+
+        let index = Index::new(self.0.vec.len().saturating_add(1) as u32);
+
+        let identifier = &*self.0.arena.alloc_str(identifier);
+
+        self.0.vec.push(identifier);
+        self.0.map.insert(identifier, index);
+
+        index
+    }
+
+    #[must_use]
+    pub fn resolve(self) -> Pool<Resolved<'a>> {
+        Pool(Resolved {
+            vec: self.0.vec.into_bump_slice(),
+        })
     }
 }
 
-impl Pool<Lexing> {
+impl<'a> Pool<Resolved<'a>> {
     #[must_use]
-    pub fn new() -> Self {
-        Self(Lexing(lasso::Rodeo::new()))
-    }
-
-    pub fn insert(&mut self, identifier: impl AsRef<str>) -> Index {
-        self.0.0.get_or_intern(identifier)
-    }
-
-    #[must_use]
-    pub fn resolve(self) -> Pool<Resolved> {
-        Pool(Resolved(self.0.0.into_resolver()))
-    }
-}
-
-impl Pool<Resolved> {
-    #[must_use]
-    pub fn resolve(&self, index: Index) -> &str {
-        self.0.0.resolve(&index)
+    pub fn resolve(&self, index: Index) -> &'a str {
+        self.0.vec[index.get() as usize - 1]
     }
 }

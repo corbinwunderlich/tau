@@ -46,7 +46,7 @@ fn main() {
             let diagnostics = DiagnosticEngine::new(&arena);
 
             for id in ids {
-                let lexer = Lexer::new(map.get(id), &diagnostics);
+                let lexer = Lexer::new(map.get(id), &arena, &diagnostics);
                 let parser = Parser::new(lexer, &arena, &diagnostics);
 
                 let _ = parser.parse();

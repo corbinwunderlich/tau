@@ -1,3 +1,5 @@
+use core::marker::PhantomData;
+
 use crate::{
     lexer::{
         Lex,
@@ -7,14 +9,16 @@ use crate::{
     source::{self, Spanned},
 };
 
-pub struct Cursor<L: Lex> {
+pub struct Cursor<'arena, L: Lex<'arena>> {
     lexer: L,
 
     peeked: Spanned<Token>,
     prev_end: source::Pos,
+
+    _arena: PhantomData<&'arena ()>,
 }
 
-impl<L: Lex> Cursor<L> {
+impl<'arena, L: Lex<'arena>> Cursor<'arena, L> {
     pub fn new(mut lexer: L) -> Self {
         let peeked = lexer.next_token();
         let prev_end = source::Pos::default();
@@ -24,6 +28,8 @@ impl<L: Lex> Cursor<L> {
 
             peeked,
             prev_end,
+
+            _arena: PhantomData,
         }
     }
 
@@ -94,7 +100,7 @@ impl<L: Lex> Cursor<L> {
         source::Span::new(start.start, self.prev_end)
     }
 
-    pub fn pool(self) -> Pool<pool::Resolved> {
+    pub fn pool(self) -> Pool<pool::Resolved<'arena>> {
         self.lexer.pool()
     }
 }

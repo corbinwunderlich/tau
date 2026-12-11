@@ -192,7 +192,7 @@ impl fmt::Display for Token {
 
 pub struct Dump<'a> {
     tokens: &'a [Spanned<Token>],
-    pool: &'a Pool<pool::Resolved>,
+    pool: &'a Pool<pool::Resolved<'a>>,
 }
 
 impl<'a> Dump<'a> {

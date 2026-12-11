@@ -21,8 +21,8 @@ use crate::{
 mod cursor;
 mod diagnostics;
 
-pub struct Parser<'arena, 'd, 'diag, L: Lex> {
-    cursor: Cursor<L>,
+pub struct Parser<'arena, 'd, 'diag, L: Lex<'arena>> {
+    cursor: Cursor<'arena, L>,
     depth: u16,
 
     arena: &'arena Bump,
@@ -31,7 +31,7 @@ pub struct Parser<'arena, 'd, 'diag, L: Lex> {
 
 type Result<'diag, T> = core::result::Result<T, &'diag dyn Diagnostic>;
 
-impl<'arena, 'd, 'diag, L: Lex> Parser<'arena, 'd, 'diag, L> {
+impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
     pub fn new(lexer: L, arena: &'arena Bump, diagnostics: &'d DiagnosticEngine<'diag>) -> Self {
         Self {
             cursor: Cursor::new(lexer),
@@ -43,7 +43,7 @@ impl<'arena, 'd, 'diag, L: Lex> Parser<'arena, 'd, 'diag, L> {
     }
 
     #[must_use]
-    pub fn parse(mut self) -> (Ast<'arena>, Pool<pool::Resolved>) {
+    pub fn parse(mut self) -> (Ast<'arena>, Pool<pool::Resolved<'arena>>) {
         let mut nodes: Vec<&'arena Spanned<node::Stmt>> = Vec::new_in(self.arena);
 
         let first_span = self.cursor.peek().span();

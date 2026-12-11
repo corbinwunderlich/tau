@@ -1,4 +1,5 @@
 use alloc::string::String;
+use bumpalo::Bump;
 use core::fmt;
 
 use crate::{
@@ -21,9 +22,9 @@ mod diagnostics;
 pub mod pool;
 pub mod token;
 
-pub trait Lex {
+pub trait Lex<'arena> {
     fn next_token(&mut self) -> Spanned<Token>;
-    fn pool(self) -> Pool<pool::Resolved>;
+    fn pool(self) -> Pool<pool::Resolved<'arena>>;
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -45,23 +46,24 @@ impl fmt::Display for Base {
     }
 }
 
-pub struct Lexer<'src, 'd, 'diag> {
+pub struct Lexer<'arena, 'src, 'd, 'diag> {
     cursor: Cursor<'src>,
-    pool: Pool<pool::Lexing>,
+    pool: Pool<pool::Lexing<'arena>>,
 
     diags: &'d DiagnosticEngine<'diag>,
 }
 
 type Result<'diag, T> = core::result::Result<T, &'diag mut dyn UnspannedDiagnostic>;
 
-impl<'src, 'd, 'diag> Lexer<'src, 'd, 'diag> {
+impl<'arena, 'src, 'd, 'diag> Lexer<'arena, 'src, 'd, 'diag> {
     pub fn new(
         source_entry: &'src source::Entry,
+        arena: &'arena Bump,
         diagnostics: &'d DiagnosticEngine<'diag>,
     ) -> Self {
         Self {
             cursor: Cursor::new(source_entry),
-            pool: Pool::new(),
+            pool: Pool::new(arena),
 
             diags: diagnostics,
         }
@@ -208,11 +210,11 @@ impl<'src, 'd, 'diag> Lexer<'src, 'd, 'diag> {
             })?;
         }
 
-        Ok(Token::String(self.pool.insert(value)))
+        Ok(Token::String(self.pool.insert(&value)))
     }
 }
 
-impl Lex for Lexer<'_, '_, '_> {
+impl<'arena> Lex<'arena> for Lexer<'arena, '_, '_, '_> {
     fn next_token(&mut self) -> Spanned<Token> {
         if self.diags.is_fatal() {
             return Token::Eof.spanned(self.cursor.span_from(self.cursor.pos()));
@@ -247,13 +249,15 @@ impl Lex for Lexer<'_, '_, '_> {
         )
     }
 
-    fn pool(self) -> Pool<pool::Resolved> {
+    fn pool(self) -> Pool<pool::Resolved<'arena>> {
         self.pool.resolve()
     }
 }
 
 #[cfg(test)]
 pub mod test_utils {
+    use std::boxed::Box;
+
     use super::*;
 
     pub struct FakeLexer {
@@ -267,7 +271,7 @@ pub mod test_utils {
         }
     }
 
-    impl Lex for FakeLexer {
+    impl Lex<'_> for FakeLexer {
         fn next_token(&mut self) -> Spanned<Token> {
             self.pulls += 1;
 
@@ -276,8 +280,8 @@ pub mod test_utils {
                 .unwrap_or(Token::Eof.spanned(source::Span::default()))
         }
 
-        fn pool(self) -> Pool<pool::Resolved> {
-            Pool::new().resolve()
+        fn pool(self) -> Pool<pool::Resolved<'static>> {
+            Pool::new(Box::leak(Box::new(Bump::new()))).resolve()
         }
     }
 }

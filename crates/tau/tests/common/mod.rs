@@ -14,6 +14,7 @@ use tau::{
 fn new_entry_and_diagnostics<'src>(
     text: impl Into<&'src str>,
 ) -> (
+    &'static Bump,
     &'src source::Entry<'src>,
     &'static mut DiagnosticEngine<'static>,
 ) {
@@ -25,19 +26,19 @@ fn new_entry_and_diagnostics<'src>(
         Bump::new(),
     )))));
 
-    (entry, diagnostics)
+    (Box::leak(Box::new(Bump::new())), entry, diagnostics)
 }
 
 pub fn lex<'src>(
     text: impl Into<&'src str>,
 ) -> (
-    Pool<pool::Resolved>,
+    Pool<pool::Resolved<'static>>,
     &'static mut DiagnosticEngine<'static>,
     Vec<Spanned<Token>>,
 ) {
-    let (entry, diagnostics) = new_entry_and_diagnostics(text);
+    let (arena, entry, diagnostics) = new_entry_and_diagnostics(text);
 
-    let mut lexer = Lexer::new(entry, diagnostics);
+    let mut lexer = Lexer::new(entry, arena, diagnostics);
     let tokens = {
         let mut tokens = Vec::new();
 
@@ -67,15 +68,12 @@ pub fn parse<'src>(
 ) -> (
     &'static Bump,
     Ast<'static>,
-    Pool<pool::Resolved>,
+    Pool<pool::Resolved<'static>>,
     &'static mut DiagnosticEngine<'static>,
 ) {
-    let (entry, diagnostics) = new_entry_and_diagnostics(text);
+    let (arena, entry, diagnostics) = new_entry_and_diagnostics(text);
 
-    let lexer = Lexer::new(entry, diagnostics);
-
-    let arena = Box::leak(Box::new(Bump::new()));
-
+    let lexer = Lexer::new(entry, arena, diagnostics);
     let parser = Parser::new(lexer, arena, diagnostics);
     let (ast, pool) = parser.parse();
 
