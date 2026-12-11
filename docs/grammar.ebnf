@@ -44,8 +44,12 @@ Char     ::= #x9 | #xA | #xD | [#x20-#x10FFFF]
 HexDigit ::= [0-9a-fA-F]
 Newline  ::= #xD #xA | #xA | #xD
 
-TYPE  ::= [A-Z][a-zA-Z0-9_]*
-IDENT ::= [a-z][a-zA-Z0-9_]*
+TYPE  ::= UpperStart IdentContinue*
+IDENT ::= IdentStart IdentContinue*
+
+UpperStart    ::= /* char::is_uppercase() (unicode uppercase) */
+IdentStart    ::= /* char::is_alphabetic() && !char::is_uppercase() */
+IdentContinue ::= /* char::is_alphabetic() || char::is_ascii_digit || c == '_' */
 
 STRING_LITERAL ::= '"' (Char - ('"' | "\") | Escape | Newline)* '"'
 

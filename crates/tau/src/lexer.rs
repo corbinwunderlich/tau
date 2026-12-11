@@ -116,7 +116,9 @@ impl<'src, 'd, 'diag> Lexer<'src, 'd, 'diag> {
     }
 
     fn read_word(&mut self) -> Token {
-        let word = self.cursor.take_while(|c| c.is_alphanumeric() || c == '_');
+        let word = self
+            .cursor
+            .take_while(|c| c.is_alphabetic() || c.is_ascii_digit() || c == '_');
 
         if word.chars().next().is_some_and(char::is_uppercase) {
             let index = self.pool.insert(word);
