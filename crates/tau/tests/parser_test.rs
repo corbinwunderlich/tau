@@ -1,6 +1,7 @@
 mod common;
 
 use expect_test::expect;
+use indoc::indoc;
 use tau::ast::Dump;
 
 use crate::common::parse;
@@ -215,6 +216,17 @@ fn return_stmt() {
     "]]
     .assert_eq(&dump("{;;;;return 0;;;;;;;;}"));
 
+    expect![[r#"
+        (ast (block (return (call (ident call) ()))))
+        ---
+    "#]]
+    .assert_eq(&dump(indoc! {"
+        {
+            return
+                call()
+        }
+    "}));
+
     expect![["
         (ast (block))
         ---
@@ -366,4 +378,22 @@ fn call() {
         ---
     "#]]
     .assert_eq(&dump(r#"(curry)("test")(2)"#));
+
+    expect![[r#"
+        (ast (call (ident a) ((ident b))))
+        ---
+    "#]]
+    .assert_eq(&dump(indoc! {"
+        a
+        (b)
+    "}));
+
+    expect![[r#"
+        (ast (assign (ident x) = (call (integer 1) ((integer 2)))))
+        ---
+    "#]]
+    .assert_eq(&dump(indoc! {"
+        x = 1
+        (2)
+    "}));
 }
