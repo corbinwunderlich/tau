@@ -240,6 +240,21 @@ fn logical() {
 }
 
 #[test]
+fn not() {
+    expect![[r#"
+        (ast (not (bool false)))
+        ---
+    "#]]
+    .assert_eq(&dump("not false"));
+
+    expect![[r#"
+        (ast (and (not (bool true)) (bool false)))
+        ---
+    "#]]
+    .assert_eq(&dump("not true and false"));
+}
+
+#[test]
 fn precedence() {
     expect![[
         "
@@ -253,25 +268,19 @@ fn precedence() {
 }
 
 #[test]
-fn unary() {
+fn neg() {
     expect![["
-        (ast (- (integer 1)))
+        (ast (neg (integer 1)))
         ---
     "]]
     .assert_eq(&dump("-1"));
-
-    expect![["
-        (ast (! (bool false)))
-        ---
-    "]]
-    .assert_eq(&dump("!false"));
 
     expect![["
         (ast)
         ---
         error[unexpected_token] @ 1..2: expected expression, found `-`
     "]]
-    .assert_eq(&dump("!-1"));
+    .assert_eq(&dump("--1"));
 }
 
 #[test]
@@ -289,14 +298,14 @@ fn power() {
     .assert_eq(&dump("2 **3** 4"));
 
     expect![["
-        (ast (- (integer 2)))
+        (ast (neg (integer 2)))
         ---
         error[unexpected_token] @ 3..5: expected expression, found `**`
     "]]
     .assert_eq(&dump("-2 ** 3"));
 
     expect![["
-        (ast (** (- (integer 2)) (integer 3)))
+        (ast (** (neg (integer 2)) (integer 3)))
         ---
     "]]
     .assert_eq(&dump("(-2) ** 3"));
@@ -309,7 +318,7 @@ fn power() {
     .assert_eq(&dump("2 ** -3"));
 
     expect![["
-        (ast (** (integer 2) (- (integer 3))))
+        (ast (** (integer 2) (neg (integer 3))))
         ---
     "]]
     .assert_eq(&dump("2 ** (-3)"));

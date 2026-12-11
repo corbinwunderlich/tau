@@ -21,11 +21,12 @@ Assignment   ::= Expr "=" Value
 
 Value ::= Expr | If
 
-Expr        ::= Comparison (("and" Comparison)+ | ("or" Comparison)+)?
+Expr        ::= Not (("and" Not)+ | ("or" Not)+)?
+Not         ::= "not"? Comparison
 Comparison  ::= Sum (("==" | "!=" | "<"  | ">" | "<=" | ">=") Sum)*
 Sum         ::= Product (("+" | "-") Product)*
-Product     ::= Unary (("*" | "/" | "%") Unary)*
-Unary       ::= ("-" | "!") Factor
+Product     ::= Negation (("*" | "/" | "%") Negation)*
+Neg         ::= "-" Factor
               | Power
 Power       ::= Factor ("**" Factor)*
 Factor      ::= Primary Call*

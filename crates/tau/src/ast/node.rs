@@ -239,13 +239,11 @@ where
 #[derive(Debug, PartialEq, Eq)]
 pub enum Expr<'a> {
     Logical(LogicalOp, &'a [Spanned<Self>]),
+    Not(&'a Self),
     Comparison(Chain<'a, CmpOp>),
     Sum(Chain<'a, SumOp>),
     Product(Chain<'a, ProductOp>),
-    Unary {
-        op: UnaryOp,
-        expr: &'a Self,
-    },
+    Neg(&'a Self),
     Power(&'a [Spanned<Self>]),
 
     Call {
@@ -290,16 +288,14 @@ impl fmt::Display for Dump<'_, Expr<'_>> {
 
                 f.write_str(")")
             }
+            Expr::Not(expr) => {
+                write!(f, "(not {})", Dump::new(*expr, self.pool))
+            }
             Expr::Comparison(chain) => Dump::new(chain, self.pool).fmt(f),
             Expr::Sum(chain) => Dump::new(chain, self.pool).fmt(f),
             Expr::Product(chain) => Dump::new(chain, self.pool).fmt(f),
-            Expr::Unary { op, expr } => {
-                write!(
-                    f,
-                    "({} {})",
-                    Dump::new(op, self.pool),
-                    Dump::new(*expr, self.pool),
-                )
+            Expr::Neg(expr) => {
+                write!(f, "(neg {})", Dump::new(*expr, self.pool))
             }
             Expr::Power(operands) => {
                 f.write_str("(**")?;
@@ -416,21 +412,6 @@ impl fmt::Display for Dump<'_, ProductOp> {
             ProductOp::Mul => "*",
             ProductOp::Div => "/",
             ProductOp::Mod => "%",
-        })
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum UnaryOp {
-    Neg,
-    Not,
-}
-
-impl fmt::Display for Dump<'_, UnaryOp> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self.node {
-            UnaryOp::Neg => "-",
-            UnaryOp::Not => "!",
         })
     }
 }

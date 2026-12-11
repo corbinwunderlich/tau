@@ -19,6 +19,7 @@ pub enum Token {
     False,
     And,
     Or,
+    Not,
 
     Semicolon,
     Comma,
@@ -32,7 +33,6 @@ pub enum Token {
     Asterisk,
     ForwardSlash,
     Percent,
-    ExclamationMark,
     DoubleAsterisk,
     DoubleEquals,
     NotEquals,
@@ -69,6 +69,7 @@ impl Token {
             Self::False => "false",
             Self::And => "and",
             Self::Or => "or",
+            Self::Not => "not",
 
             Self::Semicolon => ";",
             Self::Comma => ",",
@@ -82,7 +83,6 @@ impl Token {
             Self::Asterisk => "*",
             Self::ForwardSlash => "/",
             Self::Percent => "%",
-            Self::ExclamationMark => "!",
             Self::DoubleAsterisk => "**",
             Self::DoubleEquals => "==",
             Self::NotEquals => "!=",
@@ -112,6 +112,7 @@ impl Token {
             Token::False,
             Token::And,
             Token::Or,
+            Token::Not,
         ];
 
         KEYWORDS.iter().copied().find(|keyword| {
@@ -140,7 +141,6 @@ impl Token {
             Token::Asterisk,
             Token::ForwardSlash,
             Token::Percent,
-            Token::ExclamationMark,
             Token::LessThan,
             Token::GreaterThan,
         ];

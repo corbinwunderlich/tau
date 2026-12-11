@@ -3,7 +3,7 @@ use bumpalo::{Bump, collections::Vec};
 use crate::{
     ast::{
         Ast,
-        node::{self, CmpOp, LogicalOp, ProductOp, SumOp, UnaryOp},
+        node::{self, CmpOp, LogicalOp, ProductOp, SumOp},
     },
     diagnostics::{Diagnostic, DiagnosticEngine, Severity, TooManyErrors},
     lexer::{
@@ -392,9 +392,13 @@ impl<'arena, 'd, 'diag, L: Lex> Parser<'arena, 'd, 'diag, L> {
     }
 
     fn parse_expr(&mut self) -> Result<'diag, Spanned<node::Expr<'arena>>> {
+        self.bounded(Self::parse_expr_unbounded)
+    }
+
+    fn parse_expr_unbounded(&mut self) -> Result<'diag, Spanned<node::Expr<'arena>>> {
         let start = self.cursor.peek().span();
 
-        let first = self.parse_comparison()?;
+        let first = self.parse_not()?;
 
         let op = match *self.cursor.peek() {
             Token::And => LogicalOp::And,
@@ -418,7 +422,7 @@ impl<'arena, 'd, 'diag, L: Lex> Parser<'arena, 'd, 'diag, L> {
 
             self.cursor.next();
 
-            operands.push(self.parse_comparison()?);
+            operands.push(self.parse_not()?);
         }
 
         let operands = operands.into_bump_slice();
@@ -454,6 +458,20 @@ impl<'arena, 'd, 'diag, L: Lex> Parser<'arena, 'd, 'diag, L> {
         Ok(build(node::Chain { first, rest }).spanned(self.cursor.span_from(start)))
     }
 
+    fn parse_not(&mut self) -> Result<'diag, Spanned<node::Expr<'arena>>> {
+        if *self.cursor.peek() != Token::Not {
+            return self.parse_comparison();
+        }
+
+        let start = self.cursor.next().span();
+
+        let expr = self
+            .parse_comparison()
+            .map(|expr| self.arena.alloc(expr.into_inner()))?;
+
+        Ok(node::Expr::Not(expr).spanned(self.cursor.span_from(start)))
+    }
+
     fn parse_comparison(&mut self) -> Result<'diag, Spanned<node::Expr<'arena>>> {
         self.parse_expr_level(
             Self::parse_sum,
@@ -484,7 +502,7 @@ impl<'arena, 'd, 'diag, L: Lex> Parser<'arena, 'd, 'diag, L> {
 
     fn parse_product(&mut self) -> Result<'diag, Spanned<node::Expr<'arena>>> {
         self.parse_expr_level(
-            Self::parse_unary,
+            Self::parse_neg,
             |token| match token {
                 Token::Asterisk => Some(ProductOp::Mul),
                 Token::ForwardSlash => Some(ProductOp::Div),
@@ -495,16 +513,10 @@ impl<'arena, 'd, 'diag, L: Lex> Parser<'arena, 'd, 'diag, L> {
         )
     }
 
-    fn parse_unary(&mut self) -> Result<'diag, Spanned<node::Expr<'arena>>> {
-        self.bounded(Self::parse_unary_unbounded)
-    }
-
-    fn parse_unary_unbounded(&mut self) -> Result<'diag, Spanned<node::Expr<'arena>>> {
-        let op = match *self.cursor.peek() {
-            Token::Minus => UnaryOp::Neg,
-            Token::ExclamationMark => UnaryOp::Not,
-            _ => return self.parse_power(),
-        };
+    fn parse_neg(&mut self) -> Result<'diag, Spanned<node::Expr<'arena>>> {
+        if *self.cursor.peek() != Token::Minus {
+            return self.parse_power();
+        }
 
         let start = self.cursor.next().span();
 
@@ -512,7 +524,7 @@ impl<'arena, 'd, 'diag, L: Lex> Parser<'arena, 'd, 'diag, L> {
             .parse_factor()
             .map(|expr| self.arena.alloc(expr.into_inner()))?;
 
-        Ok(node::Expr::Unary { op, expr }.spanned(self.cursor.span_from(start)))
+        Ok(node::Expr::Neg(expr).spanned(self.cursor.span_from(start)))
     }
 
     fn parse_power(&mut self) -> Result<'diag, Spanned<node::Expr<'arena>>> {
