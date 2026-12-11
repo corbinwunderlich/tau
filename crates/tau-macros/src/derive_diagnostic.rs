@@ -267,7 +267,7 @@ impl Target<'_> {
 
         quote! {
             impl #impl_generics ::tau::diagnostics::UnspannedDiagnostic for #ident #ty_generics #where_clause {
-                fn attach_span(&mut self, span: source::Span) -> () {
+                fn attach_span(&mut self, span: source::Span) {
                     self.#primary_span = span;
                 }
             }

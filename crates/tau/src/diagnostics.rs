@@ -50,7 +50,7 @@ pub trait Diagnostic: fmt::Display {
 }
 
 pub trait UnspannedDiagnostic: Diagnostic {
-    fn attach_span(&mut self, span: source::Span) -> ();
+    fn attach_span(&mut self, span: source::Span);
 }
 
 #[derive(Debug)]
