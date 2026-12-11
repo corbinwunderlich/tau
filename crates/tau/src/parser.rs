@@ -29,7 +29,7 @@ pub struct Parser<'arena, 'd, 'diag, L: Lex<'arena>> {
     diags: &'d DiagnosticEngine<'diag>,
 }
 
-type Result<'diag, T> = core::result::Result<T, &'diag dyn Diagnostic>;
+type Result<'diag, T> = core::result::Result<T, Option<&'diag dyn Diagnostic>>;
 
 impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
     pub fn new(lexer: L, arena: &'arena Bump, diagnostics: &'d DiagnosticEngine<'diag>) -> Self {
@@ -57,12 +57,12 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
                 Ok(stmt) => {
                     nodes.push(stmt);
                 }
-                Err(diagnostic) if diagnostic.severity() == Severity::Fatal => {
+                Err(Some(diagnostic)) if diagnostic.severity() == Severity::Fatal => {
                     let _ = self.diags.emit(diagnostic);
 
                     break;
                 }
-                Err(diagnostic) => match self.diags.emit(diagnostic) {
+                Err(Some(diagnostic)) => match self.diags.emit(diagnostic) {
                     Ok(()) => {
                         if self.cursor.peek().span() == first_span {
                             self.cursor.next();
@@ -70,6 +70,7 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
                     }
                     Err(TooManyErrors) => break,
                 },
+                Err(None) => {}
             }
         }
 
@@ -88,9 +89,10 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
 
                 Ok(())
             }
-            Spanned(token, span) => Err(self
-                .diags
-                .create(UnexpectedToken::new_spanned(expected, token, span))),
+            Spanned(token, span) => Err(Some(
+                self.diags
+                    .create(UnexpectedToken::new_spanned(expected, token, span)),
+            )),
         }
     }
 
@@ -101,11 +103,11 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
 
                 Ok(node::Ident::new(index).spanned(span))
             }
-            Spanned(token, span) => {
-                Err(self
-                    .diags
-                    .create(UnexpectedToken::new_spanned("an identifier", token, span)))
-            }
+            Spanned(token, span) => Err(Some(self.diags.create(UnexpectedToken::new_spanned(
+                "an identifier",
+                token,
+                span,
+            )))),
         }
     }
 
@@ -116,9 +118,10 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
 
                 Ok(node::Type::new(index).spanned(span))
             }
-            Spanned(token, span) => Err(self
-                .diags
-                .create(UnexpectedToken::new_spanned("a type", token, span))),
+            Spanned(token, span) => Err(Some(
+                self.diags
+                    .create(UnexpectedToken::new_spanned("a type", token, span)),
+            )),
         }
     }
 
@@ -127,9 +130,10 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
         parse: impl FnOnce(&mut Self) -> Result<'diag, T>,
     ) -> Result<'diag, T> {
         if self.depth >= MAX_DEPTH {
-            return Err(self
-                .diags
-                .create(MaxDepthExceeded::new_spanned(self.cursor.peek().1)));
+            return Err(Some(
+                self.diags
+                    .create(MaxDepthExceeded::new_spanned(self.cursor.peek().span())),
+            ));
         }
 
         self.depth += 1;
@@ -152,10 +156,10 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
         ) {
             match self.parse_stmt() {
                 Ok(stmt) => stmts.push(stmt),
-                Err(diagnostic) if diagnostic.severity() == Severity::Fatal => {
-                    return Err(diagnostic);
+                Err(Some(diagnostic)) if diagnostic.severity() == Severity::Fatal => {
+                    return Err(Some(diagnostic));
                 }
-                Err(diagnostic) => {
+                Err(Some(diagnostic)) => {
                     if self.diags.emit(diagnostic).is_ok() {
                         continue;
                     }
@@ -164,6 +168,7 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
 
                     break;
                 }
+                Err(None) => {}
             }
         }
 
@@ -176,18 +181,19 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
 
                     Some(ret)
                 }
-                Err(diagnostic) if diagnostic.severity() == Severity::Fatal => {
-                    return Err(diagnostic);
+                Err(Some(diagnostic)) if diagnostic.severity() == Severity::Fatal => {
+                    return Err(Some(diagnostic));
                 }
-                Err(diagnostic) => {
+                Err(Some(diagnostic)) => {
                     if self.diags.emit(diagnostic).is_err() {
-                        return Err(diagnostic);
+                        return Err(Some(diagnostic));
                     }
 
                     self.cursor.synchronize();
 
                     None
                 }
+                Err(None) => None,
             }
         } else {
             None
@@ -425,7 +431,7 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
                 (Spanned(Token::And, _), LogicalOp::And)
                 | (Spanned(Token::Or, _), LogicalOp::Or) => {}
                 (Spanned(Token::And | Token::Or, span), _) => {
-                    return Err(self.diags.create(CannotMixAndOr::new_spanned(span)));
+                    return Err(Some(self.diags.create(CannotMixAndOr::new_spanned(span))));
                 }
                 _ => break,
             }
@@ -616,12 +622,19 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
             Token::True => node::Expr::Bool(true),
             Token::False => node::Expr::Bool(false),
             Token::LeftParen => return self.parse_group(),
+            Token::Invalid => {
+                self.cursor.next();
+
+                return Err(None);
+            }
             token => {
-                return Err(self.diags.create(UnexpectedToken::new_spanned(
+                self.cursor.next();
+
+                return Err(Some(self.diags.create(UnexpectedToken::new_spanned(
                     "expression",
                     token,
                     start,
-                )));
+                ))));
             }
         }
         .spanned({

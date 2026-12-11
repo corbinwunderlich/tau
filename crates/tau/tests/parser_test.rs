@@ -20,30 +20,12 @@ fn invalid() {
     "]]
     .assert_eq(&dump("} var i Number"));
 
-    expect![["
-        (ast)
+    expect![[r#"
+        (ast (var i Number))
         ---
         error[unexpected_token] @ 0..1: expected expression, found `}`
         error[unexpected_token] @ 1..2: expected expression, found `}`
-        error[unexpected_token] @ 1..2: expected expression, found `}`
-        error[unexpected_token] @ 1..2: expected expression, found `}`
-        error[unexpected_token] @ 1..2: expected expression, found `}`
-        error[unexpected_token] @ 1..2: expected expression, found `}`
-        error[unexpected_token] @ 1..2: expected expression, found `}`
-        error[unexpected_token] @ 1..2: expected expression, found `}`
-        error[unexpected_token] @ 1..2: expected expression, found `}`
-        error[unexpected_token] @ 1..2: expected expression, found `}`
-        error[unexpected_token] @ 1..2: expected expression, found `}`
-        error[unexpected_token] @ 1..2: expected expression, found `}`
-        error[unexpected_token] @ 1..2: expected expression, found `}`
-        error[unexpected_token] @ 1..2: expected expression, found `}`
-        error[unexpected_token] @ 1..2: expected expression, found `}`
-        error[unexpected_token] @ 1..2: expected expression, found `}`
-        error[unexpected_token] @ 1..2: expected expression, found `}`
-        error[unexpected_token] @ 1..2: expected expression, found `}`
-        error[unexpected_token] @ 1..2: expected expression, found `}`
-        error[unexpected_token] @ 1..2: expected expression, found `}`
-    "]]
+    "#]]
     .assert_eq(&dump("}} var i Number"));
 
     expect![["
@@ -234,12 +216,11 @@ fn return_stmt() {
     "]]
     .assert_eq(&dump("{ return + }"));
 
-    expect![["
+    expect![[r#"
         (ast (block))
         ---
         error[invalid_token] @ 9..10: invalid token
-        error[unexpected_token] @ 9..10: expected expression, found an invalid token
-    "]]
+    "#]]
     .assert_eq(&dump("{ return $ }"));
 }
 
