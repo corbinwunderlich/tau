@@ -159,6 +159,13 @@ fn word() {
     .assert_eq(&dump("test_ident"));
 
     expect![[r#"
+        0..3 Identifier("中")
+        3..3 Eof
+        ---
+    "#]]
+    .assert_eq(&dump("中"));
+
+    expect![[r#"
         0..9 Type("Test_Type")
         9..9 Eof
         ---
