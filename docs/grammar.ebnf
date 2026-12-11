@@ -28,7 +28,7 @@ Not         ::= "not"? Comparison
 Comparison  ::= Sum (("==" | "!=" | "<"  | ">" | "<=" | ">=") Sum)*
 Sum         ::= Product (("+" | "-") Product)*
 Product     ::= Negation (("*" | "/" | "%") Negation)*
-Neg         ::= "-" Factor
+Negation    ::= "-" Factor
               | Power
 Power       ::= Factor ("**" Factor)*
 Factor      ::= Primary Call*

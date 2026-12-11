@@ -253,7 +253,7 @@ pub enum Expr<'a> {
     Comparison(Chain<'a, CmpOp>),
     Sum(Chain<'a, SumOp>),
     Product(Chain<'a, ProductOp>),
-    Neg(&'a Self),
+    Negation(&'a Self),
     Power(&'a [Spanned<Self>]),
 
     Call {
@@ -304,7 +304,7 @@ impl fmt::Display for Dump<'_, Expr<'_>> {
             Expr::Comparison(chain) => Dump::new(chain, self.pool).fmt(f),
             Expr::Sum(chain) => Dump::new(chain, self.pool).fmt(f),
             Expr::Product(chain) => Dump::new(chain, self.pool).fmt(f),
-            Expr::Neg(expr) => {
+            Expr::Negation(expr) => {
                 write!(f, "(neg {})", Dump::new(*expr, self.pool))
             }
             Expr::Power(operands) => {

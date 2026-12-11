@@ -512,7 +512,7 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
 
     fn parse_product(&mut self) -> Result<'diag, Spanned<node::Expr<'arena>>> {
         self.parse_expr_level(
-            Self::parse_neg,
+            Self::parse_negation,
             |token| match token {
                 Token::Asterisk => Some(ProductOp::Mul),
                 Token::ForwardSlash => Some(ProductOp::Div),
@@ -523,7 +523,7 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
         )
     }
 
-    fn parse_neg(&mut self) -> Result<'diag, Spanned<node::Expr<'arena>>> {
+    fn parse_negation(&mut self) -> Result<'diag, Spanned<node::Expr<'arena>>> {
         if *self.cursor.peek() != Token::Minus {
             return self.parse_power();
         }
@@ -534,7 +534,7 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
             .parse_factor()
             .map(|expr| self.arena.alloc(expr.into_inner()))?;
 
-        Ok(node::Expr::Neg(expr).spanned(self.cursor.span_from(start)))
+        Ok(node::Expr::Negation(expr).spanned(self.cursor.span_from(start)))
     }
 
     fn parse_power(&mut self) -> Result<'diag, Spanned<node::Expr<'arena>>> {
