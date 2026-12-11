@@ -320,7 +320,7 @@ impl fmt::Display for Dump<'_, Expr<'_>> {
                 f.write_str(")")
             }
             Expr::Ident(ident) => write!(f, "(ident {})", Dump::new(ident, self.pool)),
-            Expr::String(index) => write!(f, "(string {})", self.pool.resolve(*index)),
+            Expr::String(index) => write!(f, r#"(string "{}")"#, self.pool.resolve(*index)),
             Expr::Integer(value) => write!(f, "(integer {value})"),
             Expr::Bool(value) => write!(f, "(bool {value})"),
         }

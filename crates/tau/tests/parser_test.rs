@@ -330,7 +330,7 @@ fn call() {
     .assert_eq(&dump("add(1, 2)"));
 
     expect![[r#"
-        (ast (call (ident curry) ((string test)) ((integer 2))))
+        (ast (call (ident curry) ((string "test")) ((integer 2))))
         ---
     "#]]
     .assert_eq(&dump(r#"(curry)("test")(2)"#));
