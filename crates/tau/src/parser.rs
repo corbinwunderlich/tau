@@ -560,10 +560,6 @@ impl<'arena, 'd, 'diag, L: Lex> Parser<'arena, 'd, 'diag, L> {
             calls.push(call);
         }
 
-        if calls.is_empty() {
-            return Ok(callee);
-        }
-
         let callee = self.arena.alloc(callee);
         let calls = calls.into_bump_slice();
 
