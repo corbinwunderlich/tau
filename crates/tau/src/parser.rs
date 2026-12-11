@@ -1,6 +1,3 @@
-use alloc::rc::Rc;
-use core::cell::Cell;
-
 use bumpalo::{Bump, collections::Vec};
 
 use crate::{
@@ -24,36 +21,12 @@ use crate::{
 mod cursor;
 mod diagnostics;
 
-type Depth = Rc<Cell<u16>>;
-
 pub struct Parser<'arena, 'd, 'diag, L: Lex> {
     cursor: Cursor<L>,
-    depth: Depth,
+    depth: u16,
 
     arena: &'arena Bump,
     diags: &'d DiagnosticEngine<'diag>,
-}
-
-struct DepthGuard(Depth);
-
-impl Drop for DepthGuard {
-    fn drop(&mut self) {
-        self.0.set(self.0.get() - 1);
-    }
-}
-
-macro_rules! check_depth {
-    ($self:ident) => {
-        if $self.depth.get() >= MAX_DEPTH {
-            return Err($self
-                .diags
-                .create(MaxDepthExceeded::new_spanned($self.cursor.peek().1)));
-        }
-
-        $self.depth.set($self.depth.get() + 1);
-
-        let _depth_guard = DepthGuard(Rc::clone(&$self.depth));
-    };
 }
 
 type Result<'diag, T> = core::result::Result<T, &'diag dyn Diagnostic>;
@@ -62,7 +35,7 @@ impl<'arena, 'd, 'diag, L: Lex> Parser<'arena, 'd, 'diag, L> {
     pub fn new(lexer: L, arena: &'arena Bump, diagnostics: &'d DiagnosticEngine<'diag>) -> Self {
         Self {
             cursor: Cursor::new(lexer),
-            depth: Rc::new(Cell::new(0)),
+            depth: 0,
 
             arena,
             diags: diagnostics,
@@ -147,6 +120,25 @@ impl<'arena, 'd, 'diag, L: Lex> Parser<'arena, 'd, 'diag, L> {
                 .diags
                 .create(UnexpectedToken::new_spanned("a type", token, span))),
         }
+    }
+
+    fn bounded<T>(
+        &mut self,
+        parse: impl FnOnce(&mut Self) -> Result<'diag, T>,
+    ) -> Result<'diag, T> {
+        if self.depth >= MAX_DEPTH {
+            return Err(self
+                .diags
+                .create(MaxDepthExceeded::new_spanned(self.cursor.peek().1)));
+        }
+
+        self.depth += 1;
+
+        let parsed = parse(self);
+
+        self.depth -= 1;
+
+        parsed
     }
 
     fn parse_block(&mut self) -> Result<'diag, node::Block<'arena>> {
@@ -261,8 +253,10 @@ impl<'arena, 'd, 'diag, L: Lex> Parser<'arena, 'd, 'diag, L> {
     }
 
     fn parse_stmt(&mut self) -> Result<'diag, &'arena Spanned<node::Stmt<'arena>>> {
-        check_depth!(self);
+        self.bounded(Self::parse_stmt_unbounded)
+    }
 
+    fn parse_stmt_unbounded(&mut self) -> Result<'diag, &'arena Spanned<node::Stmt<'arena>>> {
         let Spanned(token, start) = self.cursor.peek();
 
         let stmt: Result<'diag, &'arena Spanned<node::Stmt<'arena>>> = match token {
@@ -502,8 +496,10 @@ impl<'arena, 'd, 'diag, L: Lex> Parser<'arena, 'd, 'diag, L> {
     }
 
     fn parse_unary(&mut self) -> Result<'diag, Spanned<node::Expr<'arena>>> {
-        check_depth!(self);
+        self.bounded(Self::parse_unary_unbounded)
+    }
 
+    fn parse_unary_unbounded(&mut self) -> Result<'diag, Spanned<node::Expr<'arena>>> {
         let op = match *self.cursor.peek() {
             Token::Minus => UnaryOp::Neg,
             Token::ExclamationMark => UnaryOp::Not,
