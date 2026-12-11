@@ -109,8 +109,12 @@ impl<'arena, 'd, 'diag, L: Lex> Parser<'arena, 'd, 'diag, L> {
     }
 
     fn expect(&mut self, expected: Token) -> Result<'diag, ()> {
-        match self.cursor.next() {
-            Spanned(token, _) if token == expected => Ok(()),
+        match self.cursor.peek() {
+            Spanned(token, _) if token == expected => {
+                self.cursor.next();
+
+                Ok(())
+            }
             Spanned(token, span) => Err(self
                 .diags
                 .create(UnexpectedToken::new_spanned(expected, token, span))),
@@ -118,8 +122,12 @@ impl<'arena, 'd, 'diag, L: Lex> Parser<'arena, 'd, 'diag, L> {
     }
 
     fn expect_ident(&mut self) -> Result<'diag, Spanned<node::Ident>> {
-        match self.cursor.next() {
-            Spanned(Token::Identifier(index), span) => Ok(node::Ident::new(index).spanned(span)),
+        match self.cursor.peek() {
+            Spanned(Token::Identifier(index), span) => {
+                self.cursor.next();
+
+                Ok(node::Ident::new(index).spanned(span))
+            }
             Spanned(token, span) => {
                 Err(self
                     .diags
@@ -129,8 +137,12 @@ impl<'arena, 'd, 'diag, L: Lex> Parser<'arena, 'd, 'diag, L> {
     }
 
     fn expect_type(&mut self) -> Result<'diag, Spanned<node::Type>> {
-        match self.cursor.next() {
-            Spanned(Token::Type(index), span) => Ok(node::Type::new(index).spanned(span)),
+        match self.cursor.peek() {
+            Spanned(Token::Type(index), span) => {
+                self.cursor.next();
+
+                Ok(node::Type::new(index).spanned(span))
+            }
             Spanned(token, span) => Err(self
                 .diags
                 .create(UnexpectedToken::new_spanned("a type", token, span))),

@@ -25,6 +25,34 @@ fn invalid() {
         "
         (ast)
         ---
+        error[unexpected_token] @ 0..1: expected expression, found `}`
+        error[unexpected_token] @ 1..2: expected expression, found `}`
+        error[unexpected_token] @ 1..2: expected expression, found `}`
+        error[unexpected_token] @ 1..2: expected expression, found `}`
+        error[unexpected_token] @ 1..2: expected expression, found `}`
+        error[unexpected_token] @ 1..2: expected expression, found `}`
+        error[unexpected_token] @ 1..2: expected expression, found `}`
+        error[unexpected_token] @ 1..2: expected expression, found `}`
+        error[unexpected_token] @ 1..2: expected expression, found `}`
+        error[unexpected_token] @ 1..2: expected expression, found `}`
+        error[unexpected_token] @ 1..2: expected expression, found `}`
+        error[unexpected_token] @ 1..2: expected expression, found `}`
+        error[unexpected_token] @ 1..2: expected expression, found `}`
+        error[unexpected_token] @ 1..2: expected expression, found `}`
+        error[unexpected_token] @ 1..2: expected expression, found `}`
+        error[unexpected_token] @ 1..2: expected expression, found `}`
+        error[unexpected_token] @ 1..2: expected expression, found `}`
+        error[unexpected_token] @ 1..2: expected expression, found `}`
+        error[unexpected_token] @ 1..2: expected expression, found `}`
+        error[unexpected_token] @ 1..2: expected expression, found `}`
+        "
+    ]
+    .assert_eq(&dump("}} var i Number"));
+
+    expect![
+        "
+        (ast)
+        ---
         error[invalid_token] @ 0..1: invalid token
         error[invalid_token] @ 1..2: invalid token
         error[invalid_token] @ 2..3: invalid token
@@ -144,6 +172,15 @@ fn function_decl() {
         "
     ]
     .assert_eq(&dump("func add(a number, b Number) Number {}"));
+
+    expect![
+        "
+        (ast (func f (block)) (var y Int) (var z Int))
+        ---
+        error[unexpected_token] @ 17..18: expected a type, found `}`
+        "
+    ]
+    .assert_eq(&dump("func f() { var x } var y Int var z Int"));
 }
 
 #[test]
