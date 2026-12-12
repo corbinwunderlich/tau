@@ -13,7 +13,10 @@ use crate::{
     },
     parser::{
         cursor::Cursor,
-        diagnostics::{CannotMixAndOr, MAX_DEPTH, MaxDepthExceeded, UnexpectedToken},
+        diagnostics::{
+            CannotMixAndOr, CannotNegateInsideExponentiation, MAX_DEPTH, MaxDepthExceeded,
+            UnexpectedToken,
+        },
     },
     source::Spanned,
 };
@@ -551,6 +554,16 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
             .parse_factor()
             .map(|expr| self.arena.alloc(expr.into_inner()))?;
 
+        if *self.cursor.peek() == Token::DoubleAsterisk {
+            return Err(Some(self.diags.create(
+                CannotNegateInsideExponentiation::new_spanned(
+                    start,
+                    self.cursor.peek().span(),
+                    self.cursor.span_from(start),
+                ),
+            )));
+        }
+
         Ok(node::Expr::Negation(expr).spanned(self.cursor.span_from(start)))
     }
 
@@ -568,7 +581,17 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
         operands.push(first);
 
         while self.cursor.peek().into_inner() == Token::DoubleAsterisk {
-            self.cursor.next();
+            let operator_span = self.cursor.next().span();
+
+            if let Spanned(Token::Minus, negation_span) = self.cursor.peek() {
+                return Err(Some(self.diags.create(
+                    CannotNegateInsideExponentiation::new_spanned(
+                        negation_span,
+                        operator_span,
+                        self.cursor.span_from(start),
+                    ),
+                )));
+            }
 
             operands.push(self.parse_factor()?);
         }

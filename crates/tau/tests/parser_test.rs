@@ -398,7 +398,7 @@ fn logical() {
           │      `or` written here
           │
           ├ note: in most languages, this is permitted; however, it is unclear whether you want `and` or `or` to bind tighter
-          ╰ help: wrap one in parenthesis, such as (a or b) and c
+          ╰ help: wrap one in parentheses, such as (a or b) and c
     "#]]
     .assert_eq(&dump("true or false and true"));
 
@@ -415,7 +415,7 @@ fn logical() {
           │      `and` written here
           │
           ├ note: in most languages, this is permitted; however, it is unclear whether you want `and` or `or` to bind tighter
-          ╰ help: wrap one in parenthesis, such as (a or b) and c
+          ╰ help: wrap one in parentheses, such as (a or b) and c
     "#]]
     .assert_eq(&dump("true and false or true"));
 }
@@ -481,13 +481,18 @@ fn power() {
     .assert_eq(&dump("2 **3** 4"));
 
     expect![[r#"
-        (ast (neg (integer 2)))
+        (ast)
         ---
-        error[unexpected_token]: expected expression, found `**`
-          ╭▸ :1:4
+        error[cannot_negate_inside_exponentiation]: negation inside exponentiation is not allowed without parenthesis
+          ╭▸ :1:1
           │
         1 │ -2 ** 3
-          ╰╴   ━━
+          │ ┬━ ── exponentiation operator used here
+          │ │
+          │ negation used here
+          │
+          ├ note: in most languages, this is permitted; however, it is unclear whether you want exponentiation or negation to bind tighter
+          ╰ help: wrap it in parentheses, such as -(a ** b), (-a) ** b, or a ** (-b)
     "#]]
     .assert_eq(&dump("-2 ** 3"));
 
@@ -500,11 +505,16 @@ fn power() {
     expect![[r#"
         (ast)
         ---
-        error[unexpected_token]: expected expression, found `-`
-          ╭▸ :1:6
+        error[cannot_negate_inside_exponentiation]: negation inside exponentiation is not allowed without parenthesis
+          ╭▸ :1:1
           │
         1 │ 2 ** -3
-          ╰╴     ━
+          │ ━━┬─ ─ negation used here
+          │   │
+          │   exponentiation operator used here
+          │
+          ├ note: in most languages, this is permitted; however, it is unclear whether you want exponentiation or negation to bind tighter
+          ╰ help: wrap it in parentheses, such as -(a ** b), (-a) ** b, or a ** (-b)
     "#]]
     .assert_eq(&dump("2 ** -3"));
 

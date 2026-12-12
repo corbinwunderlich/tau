@@ -27,7 +27,7 @@ pub struct MaxDepthExceeded {
     code = "cannot_mix_and_or",
     msg = "`and` and `or` cannot be mixed",
     note = "in most languages, this is permitted; however, it is unclear whether you want `and` or `or` to bind tighter",
-    help = "wrap one in parenthesis, such as (a or b) and c"
+    help = "wrap one in parentheses, such as (a or b) and c"
 )]
 pub struct CannotMixAndOr {
     span: source::Span,
@@ -36,4 +36,21 @@ pub struct CannotMixAndOr {
     and_span: source::Span,
     #[label("`or` written here")]
     or_span: source::Span,
+}
+
+#[derive(Diagnostic)]
+#[diag(
+    severity = Error,
+    code = "cannot_negate_inside_exponentiation",
+    msg = "negation inside exponentiation is not allowed without parenthesis",
+    note = "in most languages, this is permitted; however, it is unclear whether you want exponentiation or negation to bind tighter",
+    help = "wrap it in parentheses, such as -(a ** b), (-a) ** b, or a ** (-b)"
+)]
+pub struct CannotNegateInsideExponentiation {
+    span: source::Span,
+
+    #[label("negation used here")]
+    negation_span: source::Span,
+    #[label("exponentiation operator used here")]
+    exponentiation_span: source::Span,
 }
