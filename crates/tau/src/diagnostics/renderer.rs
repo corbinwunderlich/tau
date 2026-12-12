@@ -1,0 +1,47 @@
+use alloc::{boxed::Box, string::ToString};
+
+use crate::{
+    diagnostics::{Diagnostic, Severity},
+    source,
+};
+
+pub trait Renderer {
+    fn render(&self, map: &source::Map, diagnostic: &dyn Diagnostic) -> Box<str>;
+}
+
+#[cfg(feature = "annotate-snippets")]
+mod annotate_snippets_renderer {
+    use super::{Box, Diagnostic, Renderer, Severity, ToString, source};
+    use annotate_snippets::{AnnotationKind, Level, Snippet};
+
+    pub struct AnnotateSnippetsRenderer(annotate_snippets::Renderer);
+
+    impl AnnotateSnippetsRenderer {
+        #[must_use]
+        pub const fn new(renderer: annotate_snippets::Renderer) -> Self {
+            Self(renderer)
+        }
+    }
+
+    impl Renderer for AnnotateSnippetsRenderer {
+        fn render(&self, map: &source::Map, diagnostic: &dyn Diagnostic) -> Box<str> {
+            let report = match diagnostic.severity() {
+                Severity::Error | Severity::Fatal => Level::ERROR
+                    .primary_title(diagnostic.msg())
+                    .id(diagnostic.code().to_string())
+                    .element({
+                        let entry = map.entry_for(diagnostic.span().start);
+
+                        Snippet::source(entry.text).path(&*entry.name).annotation(
+                            AnnotationKind::Primary.span(map.localize(diagnostic.span()).into()),
+                        )
+                    }),
+            };
+
+            self.0.render(&[report]).into_boxed_str()
+        }
+    }
+}
+
+#[cfg(feature = "annotate-snippets")]
+pub use annotate_snippets_renderer::*;

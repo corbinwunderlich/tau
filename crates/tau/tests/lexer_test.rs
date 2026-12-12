@@ -1,14 +1,26 @@
 mod common;
 
+use annotate_snippets::{Renderer, renderer::DecorStyle};
 use expect_test::expect;
 use indoc::indoc;
-use tau::lexer::token::Dump;
+use tau::{diagnostics::renderer::AnnotateSnippetsRenderer, lexer::token::Dump};
 
 use crate::common::lex;
 
 fn dump<'src>(text: impl Into<&'src str>) -> String {
-    let (pool, diagnostics, tokens) = lex(text);
-    format!("{}---\n{}", Dump::new(&tokens, &pool), diagnostics)
+    let (map, pool, diagnostics, tokens) = lex(text);
+    format!(
+        "{}---\n{}",
+        Dump::new(&tokens, &pool),
+        diagnostics
+            .render(
+                map,
+                &AnnotateSnippetsRenderer::new(Renderer::plain().decor_style(DecorStyle::Unicode))
+            )
+            .into_iter()
+            .map(|render| format!("{render}\n"))
+            .collect::<Box<str>>()
+    )
 }
 
 #[test]
@@ -39,12 +51,16 @@ fn string_literal() {
     "#]]
     .assert_eq(&dump(r#""\0" "\n" "\t" "\r" "\\" "\"""#));
 
-    expect![["
+    expect![[r#"
         0..4 Invalid
         4..4 Eof
         ---
-        error[bad_escape_sequence] @ 0..4: bad escape sequence
-    "]]
+        error[bad_escape_sequence]: bad escape sequence
+          ╭▸ :1:1
+          │
+        1 │ "\f"
+          ╰╴━━━━
+    "#]]
     .assert_eq(&dump(r#""\f""#));
 
     expect![[r#"
@@ -54,27 +70,39 @@ fn string_literal() {
         "#]]
     .assert_eq(&dump(r#""\x2a""#));
 
-    expect![["
+    expect![[r#"
         0..2 Invalid
         2..2 Eof
         ---
-        error[unterminated_escape_sequence] @ 0..2: unterminated escape sequence
-    "]]
+        error[unterminated_escape_sequence]: unterminated escape sequence
+          ╭▸ :1:1
+          │
+        1 │ "\
+          ╰╴━━
+    "#]]
     .assert_eq(&dump(r#""\"#));
 
-    expect![["
+    expect![[r#"
         0..6 Invalid
         6..6 Eof
         ---
-        error[invalid_hex_escape_sequence] @ 0..6: invalid hex escape sequence
-    "]]
+        error[invalid_hex_escape_sequence]: invalid hex escape sequence
+          ╭▸ :1:1
+          │
+        1 │ "\xfg"
+          ╰╴━━━━━━
+    "#]]
     .assert_eq(&dump(r#""\xfg""#));
 
     expect![[r#"
         0..5 Invalid
         5..5 Eof
         ---
-        error[unterminated_string] @ 0..5: expected terminating `"`, found the end of the file
+        error[unterminated_string]: expected terminating `"`, found the end of the file
+          ╭▸ :1:1
+          │
+        1 │ "test
+          ╰╴━━━━━
     "#]]
     .assert_eq(&dump(r#""test"#));
 }
@@ -116,36 +144,52 @@ fn integer_literal() {
     "]]
     .assert_eq(&dump("0x2b79"));
 
-    expect![["
+    expect![[r#"
         0..2 Invalid
         2..2 Eof
         ---
-        error[bad_integer_literal] @ 0..2: bad hex integer literal
-    "]]
+        error[bad_integer_literal]: bad hex integer literal
+          ╭▸ :1:1
+          │
+        1 │ 0x
+          ╰╴━━
+    "#]]
     .assert_eq(&dump("0x"));
 
-    expect![["
+    expect![[r#"
         0..5 Invalid
         5..5 Eof
         ---
-        error[bad_integer_literal] @ 0..5: bad hex integer literal
-    "]]
+        error[bad_integer_literal]: bad hex integer literal
+          ╭▸ :1:1
+          │
+        1 │ 0xZzz
+          ╰╴━━━━━
+    "#]]
     .assert_eq(&dump("0xZzz"));
 
-    expect![["
+    expect![[r#"
         0..5 Invalid
         5..5 Eof
         ---
-        error[bad_integer_literal] @ 0..5: bad decimal integer literal
-    "]]
+        error[bad_integer_literal]: bad decimal integer literal
+          ╭▸ :1:1
+          │
+        1 │ 11abc
+          ╰╴━━━━━
+    "#]]
     .assert_eq(&dump("11abc"));
 
-    expect![["
+    expect![[r#"
         0..19 Invalid
         19..19 Eof
         ---
-        error[integer_literal_too_large] @ 0..19: integer literal is too large
-    "]]
+        error[integer_literal_too_large]: integer literal is too large
+          ╭▸ :1:1
+          │
+        1 │ 0x10000000000000000
+          ╰╴━━━━━━━━━━━━━━━━━━━
+    "#]]
     .assert_eq(&dump("0x10000000000000000"));
 }
 
@@ -192,12 +236,16 @@ fn symbol() {
     "]]
     .assert_eq(&dump("+-*/"));
 
-    expect![["
+    expect![[r#"
         0..1 Invalid
         1..1 Eof
         ---
-        error[invalid_token] @ 0..1: invalid token
-    "]]
+        error[invalid_token]: invalid token
+          ╭▸ :1:1
+          │
+        1 │ ~
+          ╰╴━
+    "#]]
     .assert_eq(&dump("~"));
 }
 

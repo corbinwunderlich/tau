@@ -8,6 +8,7 @@ annotate-snippets = "0.12.18"
 anstream = "1"
 bumpalo = "3"
 clap = { version = "4.6.10", features = ["derive"] }
+exitcode = "1.1.2"
 tau = { path = "../tau" }
 
 [lints]

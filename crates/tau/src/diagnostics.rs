@@ -1,4 +1,4 @@
-use alloc::borrow::Cow;
+use alloc::{borrow::Cow, boxed::Box};
 use core::{
     cell::{Cell, RefCell},
     fmt,
@@ -9,7 +9,9 @@ use bumpalo::{
     collections::{Vec, vec},
 };
 
-use crate::source;
+use crate::{diagnostics::renderer::Renderer, source};
+
+pub mod renderer;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Severity {
@@ -63,6 +65,7 @@ pub struct DiagnosticEngine<'a> {
     items: RefCell<Vec<'a, &'a dyn Diagnostic>>,
 
     fatal: Cell<bool>,
+    err: Cell<bool>,
 }
 
 impl<'a> DiagnosticEngine<'a> {
@@ -73,6 +76,7 @@ impl<'a> DiagnosticEngine<'a> {
             items: RefCell::new(Vec::new_in(arena)),
 
             fatal: Cell::new(false),
+            err: Cell::new(false),
         }
     }
 
@@ -83,9 +87,20 @@ impl<'a> DiagnosticEngine<'a> {
         self.arena.alloc(diagnostic)
     }
 
+    fn set_fatal(&self) {
+        self.fatal.set(true);
+
+        self.set_err();
+    }
+
+    fn set_err(&self) {
+        self.err.set(true);
+    }
+
     fn push(&self, diagnostic: &'a dyn Diagnostic) {
-        if diagnostic.severity() == Severity::Fatal {
-            self.fatal.set(true);
+        match diagnostic.severity() {
+            Severity::Fatal => self.set_fatal(),
+            Severity::Error => self.set_err(),
         }
 
         self.items.borrow_mut().push(diagnostic);
@@ -98,7 +113,7 @@ impl<'a> DiagnosticEngine<'a> {
             if self.count() + 1 == MAX_ERRORS {
                 self.push(diagnostic);
 
-                self.fatal.set(true);
+                self.set_fatal();
 
                 self.items.borrow_mut().shrink_to_fit();
             }
@@ -122,9 +137,23 @@ impl<'a> DiagnosticEngine<'a> {
         self.fatal.get()
     }
 
+    pub const fn is_err(&self) -> bool {
+        self.err.get()
+    }
+
     #[must_use]
     pub fn count(&self) -> u16 {
         self.items.borrow().len() as u16
+    }
+
+    pub fn render(&self, map: &source::Map, renderer: &impl Renderer) -> Box<[Box<str>]> {
+        let mut rendered_diagnostics = alloc::vec::Vec::new();
+
+        for diagnostic in self.items.borrow().iter().copied() {
+            rendered_diagnostics.push(renderer.render(map, diagnostic));
+        }
+
+        rendered_diagnostics.into_boxed_slice()
     }
 }
 
@@ -134,27 +163,6 @@ impl<'a> IntoIterator for DiagnosticEngine<'a> {
 
     fn into_iter(self) -> Self::IntoIter {
         self.items.into_inner().into_iter()
-    }
-}
-
-impl fmt::Display for DiagnosticEngine<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        for diagnostic in self.items.borrow().iter() {
-            let span = diagnostic.span();
-
-            diagnostic.severity().fmt(f)?;
-            write!(
-                f,
-                "[{}] @ {}..{}: ",
-                diagnostic.code(),
-                span.start.offset,
-                span.end.offset
-            )?;
-            f.write_str(&diagnostic.msg())?;
-            f.write_str("\n")?;
-        }
-
-        Ok(())
     }
 }
 

@@ -4,6 +4,7 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+annotate-snippets = { version = "0.12", optional = true }
 bumpalo = { version = "3.20.4", features = ["collections"] }
 hashbrown = { version = "0.17.2", default-features = false }
 rustc-hash = { version = "2.1.4", default-features = false }
@@ -15,8 +16,9 @@ expect-test = "1"
 indoc = "2"
 
 [features]
-default = ["std"]
-std = ["bumpalo/std"]
+default = ["annotate-snippets", "std"]
+annotate-snippets = ["dep:annotate-snippets"]
+std = ["annotate-snippets?/std", "bumpalo/std"]
 
 [lints]
 workspace = true

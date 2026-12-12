@@ -1,9 +1,9 @@
-use std::fs;
+use std::{fs, process};
 
-use annotate_snippets::{AnnotationKind, Level, Renderer, Snippet, renderer::DecorStyle};
+use annotate_snippets::{Renderer, renderer::DecorStyle};
 use bumpalo::Bump;
 use tau::{
-    diagnostics::{DiagnosticEngine, Severity},
+    diagnostics::{DiagnosticEngine, renderer::AnnotateSnippetsRenderer},
     lexer::Lexer,
     parser::Parser,
     source,
@@ -52,27 +52,20 @@ fn main() {
                 let _ = parser.parse();
             }
 
-            let report: Box<[_]> = diagnostics
-                .into_iter()
-                .map(|diagnostic| {
-                    match diagnostic.severity() {
-                        Severity::Error | Severity::Fatal => Level::ERROR,
-                    }
-                    .primary_title(diagnostic.msg())
-                    .id(diagnostic.code().to_string())
-                    .element({
-                        let entry = map.entry_for(diagnostic.span().start);
+            let code = if diagnostics.is_err() {
+                exitcode::DATAERR
+            } else {
+                exitcode::OK
+            };
 
-                        Snippet::source(entry.text).path(&*entry.name).annotation(
-                            AnnotationKind::Primary.span(map.localize(diagnostic.span()).into()),
-                        )
-                    })
-                })
-                .collect();
+            let render = diagnostics.render(
+                &map,
+                &AnnotateSnippetsRenderer::new(Renderer::styled().decor_style(DecorStyle::Unicode)),
+            );
 
-            let renderer = Renderer::styled().decor_style(DecorStyle::Unicode);
+            anstream::println!("{}", render.join("\n"));
 
-            anstream::println!("{}", renderer.render(&report));
+            process::exit(code);
         }
     }
 }
