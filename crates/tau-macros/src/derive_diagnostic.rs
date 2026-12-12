@@ -36,8 +36,13 @@ pub fn expand(input: &DeriveInput) -> syn::Result<TokenStream> {
     };
 
     let constructor_impls = target.impl_constructors();
-    let diagnostic_impl =
-        target.impl_diagnostic(&args.severity, &args.code, &args.msg, args.note.as_ref());
+    let diagnostic_impl = target.impl_diagnostic(
+        &args.severity,
+        &args.code,
+        &args.msg,
+        args.note.as_ref(),
+        args.help.as_ref(),
+    );
     let unspanned_diagnostic_impl = target.impl_unspanned_diagnostic();
 
     let expanded = quote! {
@@ -54,6 +59,7 @@ struct Args {
     code: LitStr,
     msg: LitStr,
     note: Option<LitStr>,
+    help: Option<LitStr>,
 }
 
 fn is_valid_code(s: &str) -> bool {
@@ -68,6 +74,7 @@ impl Args {
         let mut code: Option<LitStr> = None;
         let mut msg: Option<LitStr> = None;
         let mut note: Option<LitStr> = None;
+        let mut help: Option<LitStr> = None;
 
         for attr in input
             .attrs
@@ -95,6 +102,12 @@ impl Args {
 
                 if meta.path.is_ident("note") {
                     note = Some(meta.value()?.parse()?);
+
+                    return Ok(());
+                }
+
+                if meta.path.is_ident("help") {
+                    help = Some(meta.value()?.parse()?);
 
                     return Ok(());
                 }
@@ -133,6 +146,7 @@ impl Args {
             code,
             msg,
             note,
+            help,
         })
     }
 }
@@ -241,6 +255,7 @@ impl Target<'_> {
         code: &LitStr,
         msg: &LitStr,
         note: Option<&LitStr>,
+        help: Option<&LitStr>,
     ) -> TokenStream {
         let Self {
             ident,
@@ -276,6 +291,13 @@ impl Target<'_> {
             },
         );
 
+        let help = help.map_or_else(
+            || quote! { ::core::option::Option::None },
+            |help| {
+                quote! { ::core::option::Option::Some(#help) }
+            },
+        );
+
         quote! {
             impl #impl_generics ::tau::diagnostics::Diagnostic for #ident #ty_generics #where_clause {
                 fn severity(&self) -> ::tau::diagnostics::Severity {
@@ -306,6 +328,10 @@ impl Target<'_> {
 
                 fn note(&self) -> ::core::option::Option<&'static ::core::primitive::str> {
                     #note
+                }
+
+                fn help(&self) -> ::core::option::Option<&'static ::core::primitive::str> {
+                    #help
                 }
             }
         }

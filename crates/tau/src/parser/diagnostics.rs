@@ -25,8 +25,9 @@ pub struct MaxDepthExceeded {
 #[diag(
     severity = Error,
     code = "cannot_mix_and_or",
-    msg = "`and` and `or` cannot be mixed; use parenthesis",
-    note = "in most languages, this is permitted; however, it is unclear whether you want `and` or `or` to bind tighter"
+    msg = "`and` and `or` cannot be mixed",
+    note = "in most languages, this is permitted; however, it is unclear whether you want `and` or `or` to bind tighter",
+    help = "wrap one in parenthesis, such as (a or b) and c"
 )]
 pub struct CannotMixAndOr {
     span: source::Span,

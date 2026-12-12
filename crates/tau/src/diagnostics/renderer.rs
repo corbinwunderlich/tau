@@ -49,6 +49,12 @@ mod annotate_snippets_renderer {
                             .note()
                             .into_iter()
                             .map(|note| Level::NOTE.message(note)),
+                    )
+                    .elements(
+                        diagnostic
+                            .help()
+                            .into_iter()
+                            .map(|note| Level::HELP.message(note)),
                     ),
             };
 

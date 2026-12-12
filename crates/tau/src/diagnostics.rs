@@ -62,6 +62,9 @@ pub trait Diagnostic {
     fn note(&self) -> Option<&'static str> {
         None
     }
+    fn help(&self) -> Option<&'static str> {
+        None
+    }
 }
 
 pub trait UnspannedDiagnostic: Diagnostic {

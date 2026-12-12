@@ -388,7 +388,7 @@ fn logical() {
     expect![[r#"
         (ast)
         ---
-        error[cannot_mix_and_or]: `and` and `or` cannot be mixed; use parenthesis
+        error[cannot_mix_and_or]: `and` and `or` cannot be mixed
           ╭▸ :1:15
           │
         1 │ true or false and true
@@ -397,14 +397,15 @@ fn logical() {
           │      │        `and` written here
           │      `or` written here
           │
-          ╰ note: in most languages, this is permitted; however, it is unclear whether you want `and` or `or` to bind tighter
+          ├ note: in most languages, this is permitted; however, it is unclear whether you want `and` or `or` to bind tighter
+          ╰ help: wrap one in parenthesis, such as (a or b) and c
     "#]]
     .assert_eq(&dump("true or false and true"));
 
     expect![[r#"
         (ast)
         ---
-        error[cannot_mix_and_or]: `and` and `or` cannot be mixed; use parenthesis
+        error[cannot_mix_and_or]: `and` and `or` cannot be mixed
           ╭▸ :1:16
           │
         1 │ true and false or true
@@ -413,7 +414,8 @@ fn logical() {
           │      │         `or` written here
           │      `and` written here
           │
-          ╰ note: in most languages, this is permitted; however, it is unclear whether you want `and` or `or` to bind tighter
+          ├ note: in most languages, this is permitted; however, it is unclear whether you want `and` or `or` to bind tighter
+          ╰ help: wrap one in parenthesis, such as (a or b) and c
     "#]]
     .assert_eq(&dump("true and false or true"));
 }
