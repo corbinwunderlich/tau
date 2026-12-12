@@ -217,7 +217,7 @@ fn branching() {
 #[test]
 fn while_loop() {
     expect![[r#"
-        (ast while (bool true) (block))
+        (ast (while (bool true) (block)))
         ---
     "#]]
     .assert_eq(&dump("while true {}"));

@@ -148,7 +148,7 @@ impl fmt::Display for Dump<'_, Stmt<'_>> {
             Stmt::If(branch) => Dump::new(branch, self.pool).fmt(f),
             Stmt::While { cond, body } => write!(
                 f,
-                "while {} {}",
+                "(while {} {})",
                 Dump::new(*cond, self.pool),
                 Dump::new(body, self.pool)
             ),
