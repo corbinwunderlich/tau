@@ -247,6 +247,21 @@ fn symbol() {
           ╰╴━
     "#]]
     .assert_eq(&dump("~"));
+
+    expect![[r#"
+        0..1 Invalid
+        1..1 Eof
+        ---
+        error[bang_instead_of_not]: invalid token `!`
+          ╭▸ :1:1
+          │
+        1 │ !
+          │ ━
+          │
+          ├ note: C-style languages use `!` as the negation operator; tau uses the `not` keyword
+          ╰ help: use the `not` keyword instead of `!`
+    "#]]
+    .assert_eq(&dump("!"));
 }
 
 #[test]

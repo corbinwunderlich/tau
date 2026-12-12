@@ -7,7 +7,7 @@ use crate::{
     lexer::{
         cursor::Cursor,
         diagnostics::{
-            BadEscapeSequence, BadIntegerLiteral, HexEscapeSequenceTooLarge,
+            BadEscapeSequence, BadIntegerLiteral, BangUsedInsteadOfNot, HexEscapeSequenceTooLarge,
             IntegerLiteralTooLarge, InvalidHexEscapeSequence, InvalidToken,
             UnterminatedEscapeSequence, UnterminatedString,
         },
@@ -139,7 +139,11 @@ impl<'arena, 'src, 'd, 'diag> Lexer<'arena, 'src, 'd, 'diag> {
 
     fn read_symbol(&mut self) -> Result<'diag, Token> {
         let Some(token) = Token::symbol(&mut self.cursor) else {
-            self.cursor.advance();
+            let token = self.cursor.bump();
+
+            if token == Some('!') {
+                return Err(self.diags.create(BangUsedInsteadOfNot::new()));
+            }
 
             return Err(self.diags.create(InvalidToken::new()));
         };

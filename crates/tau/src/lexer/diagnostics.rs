@@ -56,3 +56,15 @@ pub struct UnterminatedString {
 pub struct InvalidToken {
     span: source::Span,
 }
+
+#[derive(Diagnostic)]
+#[diag(
+    severity = Error,
+    code = "bang_instead_of_not",
+    msg = "invalid token `!`",
+    note = "C-style languages use `!` as the negation operator; tau uses the `not` keyword",
+    help = "use the `not` keyword instead of `!`"
+)]
+pub struct BangUsedInsteadOfNot {
+    span: source::Span,
+}
