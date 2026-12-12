@@ -395,7 +395,9 @@ fn logical() {
           │      ┬─       ━━━
           │      │        │
           │      │        `and` written here
-          ╰╴     `or` written here
+          │      `or` written here
+          │
+          ╰ note: in most languages, this is permitted; however, it is unclear whether you want `and` or `or` to bind tighter
     "#]]
     .assert_eq(&dump("true or false and true"));
 
@@ -409,7 +411,9 @@ fn logical() {
           │      ┬──       ━━
           │      │         │
           │      │         `or` written here
-          ╰╴     `and` written here
+          │      `and` written here
+          │
+          ╰ note: in most languages, this is permitted; however, it is unclear whether you want `and` or `or` to bind tighter
     "#]]
     .assert_eq(&dump("true and false or true"));
 }

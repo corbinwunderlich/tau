@@ -36,7 +36,8 @@ pub fn expand(input: &DeriveInput) -> syn::Result<TokenStream> {
     };
 
     let constructor_impls = target.impl_constructors();
-    let diagnostic_impl = target.impl_diagnostic(&args.severity, &args.code, &args.msg);
+    let diagnostic_impl =
+        target.impl_diagnostic(&args.severity, &args.code, &args.msg, args.note.as_ref());
     let unspanned_diagnostic_impl = target.impl_unspanned_diagnostic();
 
     let expanded = quote! {
@@ -52,6 +53,7 @@ struct Args {
     severity: Variant,
     code: LitStr,
     msg: LitStr,
+    note: Option<LitStr>,
 }
 
 fn is_valid_code(s: &str) -> bool {
@@ -65,6 +67,7 @@ impl Args {
         let mut severity: Option<Variant> = None;
         let mut code: Option<LitStr> = None;
         let mut msg: Option<LitStr> = None;
+        let mut note: Option<LitStr> = None;
 
         for attr in input
             .attrs
@@ -86,6 +89,12 @@ impl Args {
 
                 if meta.path.is_ident("msg") {
                     msg = Some(meta.value()?.parse()?);
+
+                    return Ok(());
+                }
+
+                if meta.path.is_ident("note") {
+                    note = Some(meta.value()?.parse()?);
 
                     return Ok(());
                 }
@@ -123,6 +132,7 @@ impl Args {
             severity,
             code,
             msg,
+            note,
         })
     }
 }
@@ -225,7 +235,13 @@ impl Target<'_> {
         }
     }
 
-    fn impl_diagnostic(&self, severity: &Variant, code: &LitStr, msg: &LitStr) -> TokenStream {
+    fn impl_diagnostic(
+        &self,
+        severity: &Variant,
+        code: &LitStr,
+        msg: &LitStr,
+        note: Option<&LitStr>,
+    ) -> TokenStream {
         let Self {
             ident,
             generics,
@@ -253,6 +269,13 @@ impl Target<'_> {
             })
             .collect();
 
+        let note = note.map_or_else(
+            || quote! { ::core::option::Option::None },
+            |note| {
+                quote! { ::core::option::Option::Some(#note) }
+            },
+        );
+
         quote! {
             impl #impl_generics ::tau::diagnostics::Diagnostic for #ident #ty_generics #where_clause {
                 fn severity(&self) -> ::tau::diagnostics::Severity {
@@ -279,6 +302,10 @@ impl Target<'_> {
 
                 fn labels(&self) -> ::alloc::vec::Vec<::tau::diagnostics::Label> {
                     ::alloc::vec![#(#labels),*]
+                }
+
+                fn note(&self) -> ::core::option::Option<&'static ::core::primitive::str> {
+                    #note
                 }
             }
         }

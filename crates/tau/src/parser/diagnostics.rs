@@ -22,7 +22,12 @@ pub struct MaxDepthExceeded {
 }
 
 #[derive(Diagnostic)]
-#[diag(severity = Error, code = "cannot_mix_and_or", msg = "`and` and `or` cannot be mixed; use parenthesis")]
+#[diag(
+    severity = Error,
+    code = "cannot_mix_and_or",
+    msg = "`and` and `or` cannot be mixed; use parenthesis",
+    note = "in most languages, this is permitted; however, it is unclear whether you want `and` or `or` to bind tighter"
+)]
 pub struct CannotMixAndOr {
     span: source::Span,
 

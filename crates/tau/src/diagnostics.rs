@@ -59,6 +59,9 @@ pub trait Diagnostic {
     fn labels(&self) -> Vec<Label> {
         alloc::vec::Vec::new()
     }
+    fn note(&self) -> Option<&'static str> {
+        None
+    }
 }
 
 pub trait UnspannedDiagnostic: Diagnostic {

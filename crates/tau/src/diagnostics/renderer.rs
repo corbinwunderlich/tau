@@ -43,7 +43,13 @@ mod annotate_snippets_renderer {
                                     .span(map.localize(label.span).into())
                                     .label(label.message)
                             }))
-                    }),
+                    })
+                    .elements(
+                        diagnostic
+                            .note()
+                            .into_iter()
+                            .map(|note| Level::NOTE.message(note)),
+                    ),
             };
 
             self.0.render(&[report]).into_boxed_str()
