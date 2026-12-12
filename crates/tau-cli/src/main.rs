@@ -1,6 +1,7 @@
-use std::{fs, process};
+use std::{fs, process::ExitCode};
 
 use annotate_snippets::{Renderer, renderer::DecorStyle};
+use anyhow::{Context as _, Result};
 use bumpalo::Bump;
 use tau::{
     diagnostics::{DiagnosticEngine, renderer::AnnotateSnippetsRenderer},
@@ -11,7 +12,7 @@ use tau::{
 
 mod cli;
 
-fn main() {
+fn main() -> Result<ExitCode> {
     let args = cli::parse_args();
 
     match args.command {
@@ -21,25 +22,15 @@ fn main() {
             let ids: Box<[_]> = paths
                 .iter()
                 .map(|path| {
-                    let text = Box::leak(
-                        fs::read_to_string(path)
-                            .expect("file not found")
-                            .into_boxed_str(),
-                    );
+                    let text = Box::leak(fs::read_to_string(path)?.into_boxed_str());
 
-                    map.add(path.to_str().expect("invalid file name"), &*text)
+                    Ok(map.add(
+                        path.to_str()
+                            .context("non utf-8 file names are not allowed")?,
+                        &*text,
+                    ))
                 })
-                .collect();
-
-            for path in &paths {
-                let text = Box::leak(
-                    fs::read_to_string(path)
-                        .expect("file not found")
-                        .into_boxed_str(),
-                );
-
-                map.add(path.to_str().expect("invalid file name"), &*text);
-            }
+                .collect::<Result<_>>()?;
 
             let arena = Bump::new();
 
@@ -52,20 +43,20 @@ fn main() {
                 let _ = parser.parse();
             }
 
-            let code = if diagnostics.is_err() {
-                exitcode::DATAERR
-            } else {
-                exitcode::OK
-            };
-
-            let render = diagnostics.render(
+            let rendered_diagnostics = diagnostics.render(
                 &map,
                 &AnnotateSnippetsRenderer::new(Renderer::styled().decor_style(DecorStyle::Unicode)),
             );
 
-            anstream::println!("{}", render.join("\n"));
+            if rendered_diagnostics.is_empty() {
+                return Ok(ExitCode::SUCCESS);
+            }
 
-            process::exit(code);
+            for render in rendered_diagnostics {
+                anstream::println!("{}", render);
+            }
+
+            Ok(ExitCode::FAILURE)
         }
     }
 }
