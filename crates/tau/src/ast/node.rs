@@ -110,7 +110,7 @@ pub enum Stmt<'a> {
     Block(Block<'a>),
     If(If<'a>),
     While {
-        cond: Spanned<Expr<'a>>,
+        cond: &'a Spanned<Expr<'a>>,
         body: Block<'a>,
     },
     FunctionDecl {
@@ -131,6 +131,8 @@ pub enum Stmt<'a> {
     Expr(Expr<'a>),
 }
 
+const _: () = assert!(size_of::<Stmt>() <= 56);
+
 impl Stmt<'_> {
     #[must_use]
     pub const fn spanned(self, span: source::Span) -> Spanned<Self> {
@@ -147,7 +149,7 @@ impl fmt::Display for Dump<'_, Stmt<'_>> {
             Stmt::While { cond, body } => write!(
                 f,
                 "while {} {}",
-                Dump::new(cond, self.pool),
+                Dump::new(*cond, self.pool),
                 Dump::new(body, self.pool)
             ),
             Stmt::Expr(expr) => Dump::new(expr, self.pool).fmt(f),
@@ -266,6 +268,8 @@ pub enum Expr<'a> {
     Integer(u64),
     Bool(bool),
 }
+
+const _: () = assert!(size_of::<Expr>() <= 32);
 
 impl Expr<'_> {
     #[must_use]
