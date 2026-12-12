@@ -392,9 +392,26 @@ fn logical() {
           ╭▸ :1:15
           │
         1 │ true or false and true
-          ╰╴              ━━━
+          │      ┬─       ━━━
+          │      │        │
+          │      │        `and` written here
+          ╰╴     `or` written here
     "#]]
     .assert_eq(&dump("true or false and true"));
+
+    expect![[r#"
+        (ast)
+        ---
+        error[cannot_mix_and_or]: `and` and `or` cannot be mixed; use parenthesis
+          ╭▸ :1:16
+          │
+        1 │ true and false or true
+          │      ┬──       ━━
+          │      │         │
+          │      │         `or` written here
+          ╰╴     `and` written here
+    "#]]
+    .assert_eq(&dump("true and false or true"));
 }
 
 #[test]

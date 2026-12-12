@@ -416,9 +416,9 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
 
         let first = self.parse_not()?;
 
-        let op = match *self.cursor.peek() {
-            Token::And => LogicalOp::And,
-            Token::Or => LogicalOp::Or,
+        let op = match self.cursor.peek() {
+            Spanned(Token::And, span) => Spanned(LogicalOp::And, span),
+            Spanned(Token::Or, span) => Spanned(LogicalOp::Or, span),
             _ => return Ok(first),
         };
 
@@ -428,10 +428,19 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
 
         loop {
             match (self.cursor.peek(), op) {
-                (Spanned(Token::And, _), LogicalOp::And)
-                | (Spanned(Token::Or, _), LogicalOp::Or) => {}
-                (Spanned(Token::And | Token::Or, span), _) => {
-                    return Err(Some(self.diags.create(CannotMixAndOr::new_spanned(span))));
+                (Spanned(Token::And, _), Spanned(LogicalOp::And, _))
+                | (Spanned(Token::Or, _), Spanned(LogicalOp::Or, _)) => {}
+                (Spanned(Token::And, and_span), Spanned(_, or_span)) => {
+                    return Err(Some(
+                        self.diags
+                            .create(CannotMixAndOr::new_spanned(and_span, or_span, and_span)),
+                    ));
+                }
+                (Spanned(Token::Or, or_span), Spanned(_, and_span)) => {
+                    return Err(Some(
+                        self.diags
+                            .create(CannotMixAndOr::new_spanned(and_span, or_span, or_span)),
+                    ));
                 }
                 _ => break,
             }
@@ -440,6 +449,8 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
 
             operands.push(self.parse_not()?);
         }
+
+        let op = op.into_inner();
 
         let operands = operands.into_bump_slice();
 

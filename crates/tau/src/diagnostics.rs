@@ -1,4 +1,4 @@
-use alloc::{borrow::Cow, boxed::Box};
+use alloc::{borrow::Cow, boxed::Box, vec::Vec};
 use core::{
     cell::{Cell, RefCell},
     fmt,
@@ -6,7 +6,7 @@ use core::{
 
 use bumpalo::{
     Bump,
-    collections::{Vec, vec},
+    collections::{Vec as BumpVec, vec},
 };
 
 use crate::{diagnostics::renderer::Renderer, source};
@@ -46,11 +46,19 @@ impl fmt::Display for Code {
     }
 }
 
+pub struct Label {
+    pub span: source::Span,
+    pub message: &'static str,
+}
+
 pub trait Diagnostic {
     fn severity(&self) -> Severity;
     fn code(&self) -> Code;
     fn span(&self) -> source::Span;
     fn msg(&self) -> Cow<'static, str>;
+    fn labels(&self) -> Vec<Label> {
+        alloc::vec::Vec::new()
+    }
 }
 
 pub trait UnspannedDiagnostic: Diagnostic {
@@ -62,7 +70,7 @@ pub struct TooManyErrors;
 
 pub struct DiagnosticEngine<'a> {
     arena: &'a Bump,
-    items: RefCell<Vec<'a, &'a dyn Diagnostic>>,
+    items: RefCell<BumpVec<'a, &'a dyn Diagnostic>>,
 
     fatal: Cell<bool>,
     err: Cell<bool>,
@@ -73,7 +81,7 @@ impl<'a> DiagnosticEngine<'a> {
     pub fn new(arena: &'a Bump) -> Self {
         Self {
             arena,
-            items: RefCell::new(Vec::new_in(arena)),
+            items: RefCell::new(BumpVec::new_in(arena)),
 
             fatal: Cell::new(false),
             err: Cell::new(false),
@@ -147,7 +155,7 @@ impl<'a> DiagnosticEngine<'a> {
     }
 
     pub fn render(&self, map: &source::Map, renderer: &impl Renderer) -> Box<[Box<str>]> {
-        let mut rendered_diagnostics = alloc::vec::Vec::new();
+        let mut rendered_diagnostics = Vec::new();
 
         for diagnostic in self.items.borrow().iter().copied() {
             rendered_diagnostics.push(renderer.render(map, diagnostic));

@@ -32,9 +32,17 @@ mod annotate_snippets_renderer {
                     .element({
                         let entry = map.entry_for(diagnostic.span().start);
 
-                        Snippet::source(entry.text).path(&*entry.name).annotation(
-                            AnnotationKind::Primary.span(map.localize(diagnostic.span()).into()),
-                        )
+                        Snippet::source(entry.text)
+                            .path(&*entry.name)
+                            .annotation(
+                                AnnotationKind::Primary
+                                    .span(map.localize(diagnostic.span()).into()),
+                            )
+                            .annotations(diagnostic.labels().into_iter().map(|label| {
+                                AnnotationKind::Context
+                                    .span(map.localize(label.span).into())
+                                    .label(label.message)
+                            }))
                     }),
             };
 

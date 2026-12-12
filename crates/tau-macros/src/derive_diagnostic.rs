@@ -22,6 +22,8 @@ pub fn expand(input: &DeriveInput) -> syn::Result<TokenStream> {
         .as_ref()
         .ok_or_else(|| syn::Error::new_spanned(input, "named fields always contain identifiers"))?;
 
+    let labels = collect_labels(&named_fields)?;
+
     let target = Target {
         ident: &input.ident,
         generics: input.generics.split_for_impl(),
@@ -30,6 +32,7 @@ pub fn expand(input: &DeriveInput) -> syn::Result<TokenStream> {
             .filter(|field| field.ident.as_ref() != Some(primary_span))
             .collect(),
         primary_span,
+        labels,
     };
 
     let constructor_impls = target.impl_constructors();
@@ -160,11 +163,30 @@ fn find_primary_span_field<'f>(data: &DataStruct, fields: &[&'f Field]) -> syn::
     }
 }
 
+fn collect_labels<'f>(fields: &[&'f Field]) -> syn::Result<Vec<(&'f Field, LitStr)>> {
+    fields
+        .iter()
+        .copied()
+        .filter_map(|field| {
+            field
+                .attrs
+                .iter()
+                .find(|attr| attr.path().is_ident("label"))
+                .map(|attr| {
+                    let label: LitStr = attr.parse_args()?;
+
+                    Ok((field, label))
+                })
+        })
+        .collect()
+}
+
 struct Target<'a> {
     ident: &'a Ident,
     generics: (ImplGenerics<'a>, TypeGenerics<'a>, Option<&'a WhereClause>),
     fields: Vec<&'a Field>,
     primary_span: &'a Ident,
+    labels: Vec<(&'a Field, LitStr)>,
 }
 
 impl Target<'_> {
@@ -209,12 +231,27 @@ impl Target<'_> {
             generics,
             fields,
             primary_span,
+            labels,
             ..
         } = self;
 
         let (impl_generics, ty_generics, where_clause) = generics;
 
         let fields: Vec<_> = fields.iter().map(|field| field.ident.as_ref()).collect();
+
+        let labels: Vec<_> = labels
+            .iter()
+            .map(|(field, message)| {
+                let field = field.ident.as_ref();
+
+                quote! {
+                    ::tau::diagnostics::Label {
+                        span: self.#field,
+                        message: #message
+                    }
+                }
+            })
+            .collect();
 
         quote! {
             impl #impl_generics ::tau::diagnostics::Diagnostic for #ident #ty_generics #where_clause {
@@ -238,6 +275,10 @@ impl Target<'_> {
                         ::core::option::Option::Some(msg) => ::alloc::borrow::Cow::Borrowed(msg),
                         ::core::option::Option::None => ::alloc::borrow::Cow::Owned(::alloc::format!(#msg)),
                     }
+                }
+
+                fn labels(&self) -> ::alloc::vec::Vec<::tau::diagnostics::Label> {
+                    ::alloc::vec![#(#labels),*]
                 }
             }
         }
