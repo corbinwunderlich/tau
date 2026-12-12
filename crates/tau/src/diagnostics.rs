@@ -1,3 +1,4 @@
+use alloc::borrow::Cow;
 use core::{
     cell::{Cell, RefCell},
     fmt,
@@ -43,10 +44,11 @@ impl fmt::Display for Code {
     }
 }
 
-pub trait Diagnostic: fmt::Display {
+pub trait Diagnostic {
     fn severity(&self) -> Severity;
     fn code(&self) -> Code;
     fn span(&self) -> source::Span;
+    fn msg(&self) -> Cow<'static, str>;
 }
 
 pub trait UnspannedDiagnostic: Diagnostic {
@@ -148,7 +150,7 @@ impl fmt::Display for DiagnosticEngine<'_> {
                 span.start.offset,
                 span.end.offset
             )?;
-            diagnostic.fmt(f)?;
+            f.write_str(&diagnostic.msg())?;
             f.write_str("\n")?;
         }
 

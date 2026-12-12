@@ -33,13 +33,11 @@ pub fn expand(input: &DeriveInput) -> syn::Result<TokenStream> {
     };
 
     let constructor_impls = target.impl_constructors();
-    let display_impl = target.impl_display(&args.msg);
-    let diagnostic_impl = target.impl_diagnostic(&args.severity, &args.code);
+    let diagnostic_impl = target.impl_diagnostic(&args.severity, &args.code, &args.msg);
     let unspanned_diagnostic_impl = target.impl_unspanned_diagnostic();
 
     let expanded = quote! {
         #constructor_impls
-        #display_impl
         #diagnostic_impl
         #unspanned_diagnostic_impl
     };
@@ -174,14 +172,14 @@ impl Target<'_> {
         let Self {
             ident,
             generics,
+            fields,
             primary_span,
             ..
         } = self;
 
         let (impl_generics, ty_generics, where_clause) = generics;
 
-        let params: Vec<_> = self
-            .fields
+        let params: Vec<_> = fields
             .iter()
             .map(|field| {
                 let (name, ty) = (&field.ident, &field.ty);
@@ -190,7 +188,7 @@ impl Target<'_> {
             })
             .collect();
 
-        let fields: Vec<_> = self.fields.iter().map(|field| &field.ident).collect();
+        let fields: Vec<_> = fields.iter().map(|field| field.ident.as_ref()).collect();
 
         quote! {
             impl #impl_generics #ident #ty_generics #where_clause {
@@ -205,38 +203,18 @@ impl Target<'_> {
         }
     }
 
-    fn impl_display(&self, msg: &LitStr) -> TokenStream {
+    fn impl_diagnostic(&self, severity: &Variant, code: &LitStr, msg: &LitStr) -> TokenStream {
         let Self {
             ident,
             generics,
             fields,
-            ..
-        } = self;
-
-        let (impl_generics, ty_generics, where_clause) = generics;
-        let fields: Vec<_> = fields.iter().map(|field| &field.ident).collect();
-
-        quote! {
-            impl #impl_generics ::core::fmt::Display for #ident #ty_generics #where_clause {
-                fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
-                    #[allow(unused_variables)]
-                    let Self { #(#fields,)* .. } = self;
-
-                    ::core::write!(f, #msg)
-                }
-            }
-        }
-    }
-
-    fn impl_diagnostic(&self, severity: &Variant, code: &LitStr) -> TokenStream {
-        let Self {
-            ident,
-            generics,
             primary_span,
             ..
         } = self;
 
         let (impl_generics, ty_generics, where_clause) = generics;
+
+        let fields: Vec<_> = fields.iter().map(|field| field.ident.as_ref()).collect();
 
         quote! {
             impl #impl_generics ::tau::diagnostics::Diagnostic for #ident #ty_generics #where_clause {
@@ -250,6 +228,16 @@ impl Target<'_> {
 
                 fn span(&self) -> ::tau::source::Span {
                     self.#primary_span
+                }
+
+                fn msg(&self) -> ::alloc::borrow::Cow<'static, ::core::primitive::str> {
+                    #[allow(unused_variables)]
+                    let Self { #(#fields,)* .. } = self;
+
+                    match ::core::format_args!(#msg).as_str() {
+                        ::core::option::Option::Some(msg) => ::alloc::borrow::Cow::Borrowed(msg),
+                        ::core::option::Option::None => ::alloc::borrow::Cow::Owned(::alloc::format!(#msg)),
+                    }
                 }
             }
         }
@@ -267,7 +255,7 @@ impl Target<'_> {
 
         quote! {
             impl #impl_generics ::tau::diagnostics::UnspannedDiagnostic for #ident #ty_generics #where_clause {
-                fn attach_span(&mut self, span: source::Span) {
+                fn attach_span(&mut self, span: ::tau::source::Span) {
                     self.#primary_span = span;
                 }
             }

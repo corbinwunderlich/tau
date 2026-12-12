@@ -58,7 +58,7 @@ fn main() {
                     match diagnostic.severity() {
                         Severity::Error | Severity::Fatal => Level::ERROR,
                     }
-                    .primary_title(diagnostic.to_string())
+                    .primary_title(diagnostic.msg())
                     .id(diagnostic.code().to_string())
                     .element({
                         let entry = map.entry_for(diagnostic.span().start);
