@@ -82,7 +82,7 @@ pub struct Entry<'src> {
     pub name: Box<str>,
     pub text: &'src str,
 
-    start_offset: u32,
+    pub(crate) start_offset: u32,
     line_offsets: Box<[u32]>,
 }
 
@@ -129,6 +129,11 @@ impl<'src> Entry<'src> {
             )
             .unwrap_or(NonZeroU32::MIN),
         }
+    }
+
+    #[must_use]
+    pub const fn normalize(&self, pos: Pos) -> Pos {
+        Pos::new(pos.offset - self.start_offset)
     }
 }
 

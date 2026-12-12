@@ -6,10 +6,10 @@ pub struct Cursor<'src> {
 }
 
 impl<'src> Cursor<'src> {
-    pub fn new(entry: &'src source::Entry) -> Self {
+    pub const fn new(entry: &'src source::Entry) -> Self {
         Self {
             entry,
-            pos: source::Pos::default(),
+            pos: source::Pos::new(entry.start_offset),
         }
     }
 
@@ -17,20 +17,24 @@ impl<'src> Cursor<'src> {
         self.pos
     }
 
+    const fn normalized_offset(&self) -> usize {
+        self.entry.normalize(self.pos).offset as usize
+    }
+
+    fn remaining(&self) -> Option<&str> {
+        self.entry.text.get(self.normalized_offset()..)
+    }
+
+    fn nth(&self, n: usize) -> Option<char> {
+        self.remaining()?.chars().nth(n)
+    }
+
     pub fn current(&self) -> Option<char> {
-        self.entry
-            .text
-            .get(self.pos.offset as usize..)?
-            .chars()
-            .nth(0)
+        self.nth(0)
     }
 
     pub fn peek(&self) -> Option<char> {
-        self.entry
-            .text
-            .get(self.pos.offset as usize..)?
-            .chars()
-            .nth(1)
+        self.nth(1)
     }
 
     pub fn advance(&mut self) {
@@ -67,9 +71,7 @@ impl<'src> Cursor<'src> {
 
     pub fn match_str(&mut self, expected: &str) -> bool {
         if self
-            .entry
-            .text
-            .get(self.pos.offset as usize..)
+            .remaining()
             .is_none_or(|rest| !rest.starts_with(expected))
         {
             return false;
@@ -116,7 +118,7 @@ impl<'src> Cursor<'src> {
     }
 
     pub fn slice(&self, from: source::Pos) -> &'src str {
-        &self.entry.text[from.offset as usize..self.pos.offset as usize]
+        &self.entry.text[self.entry.normalize(from).offset as usize..self.normalized_offset()]
     }
 
     pub const fn span_from(&self, start: source::Pos) -> source::Span {
