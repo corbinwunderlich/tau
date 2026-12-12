@@ -309,7 +309,7 @@ impl fmt::Display for Dump<'_, Expr<'_>> {
             Expr::Sum(chain) => Dump::new(chain, self.pool).fmt(f),
             Expr::Product(chain) => Dump::new(chain, self.pool).fmt(f),
             Expr::Negation(expr) => {
-                write!(f, "(neg {})", Dump::new(*expr, self.pool))
+                write!(f, "(negate {})", Dump::new(*expr, self.pool))
             }
             Expr::Power(operands) => {
                 f.write_str("(**")?;

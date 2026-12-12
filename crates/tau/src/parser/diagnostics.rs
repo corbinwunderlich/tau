@@ -41,6 +41,40 @@ pub struct CannotMixAndOr {
 #[derive(Diagnostic)]
 #[diag(
     severity = Error,
+    code = "cannot_have_two_nots",
+    msg = "`not` is pointlessly applied twice",
+    note = "in some languages, this is permitted; however, it is redundant and hard to reason about",
+    help = "remove the two redundant `not` keywords, leaving just the expression"
+)]
+pub struct CannotHaveTwoNots {
+    span: source::Span,
+
+    #[label("first `not` written here")]
+    first_not_span: source::Span,
+    #[label("second `not` written here")]
+    second_not_span: source::Span,
+}
+
+#[derive(Diagnostic)]
+#[diag(
+    severity = Error,
+    code = "cannot_negate_twice",
+    msg = "the negation operator (`-`) is pointlessly applied twice",
+    note = "in some languages, this is permitted; however, it is redundant and hard to reason about",
+    help = "remove the two redundant negation operators, leaving just the expression"
+)]
+pub struct CannotNegateTwice {
+    span: source::Span,
+
+    #[label("first negation written here")]
+    first_negation_span: source::Span,
+    #[label("second negation written here")]
+    second_negation_span: source::Span,
+}
+
+#[derive(Diagnostic)]
+#[diag(
+    severity = Error,
     code = "cannot_negate_inside_exponentiation",
     msg = "negation inside exponentiation is not allowed without parenthesis",
     note = "in most languages, this is permitted; however, it is unclear whether you want exponentiation or negation to bind tighter",

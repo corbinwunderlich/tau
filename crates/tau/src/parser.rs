@@ -14,8 +14,8 @@ use crate::{
     parser::{
         cursor::Cursor,
         diagnostics::{
-            CannotMixAndOr, CannotNegateInsideExponentiation, MAX_DEPTH, MaxDepthExceeded,
-            UnexpectedToken,
+            CannotHaveTwoNots, CannotMixAndOr, CannotNegateInsideExponentiation, CannotNegateTwice,
+            MAX_DEPTH, MaxDepthExceeded, UnexpectedToken,
         },
     },
     source::Spanned,
@@ -493,13 +493,23 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
             return self.parse_comparison();
         }
 
-        let start = self.cursor.next().span();
+        let not_span = self.cursor.next().span();
+
+        if let Spanned(Token::Not, second_not_span) = self.cursor.peek() {
+            self.cursor.next();
+
+            return Err(Some(self.diags.create(CannotHaveTwoNots::new_spanned(
+                not_span,
+                second_not_span,
+                self.cursor.span_from(not_span),
+            ))));
+        }
 
         let expr = self
             .parse_comparison()
             .map(|expr| self.arena.alloc(expr.into_inner()))?;
 
-        Ok(node::Expr::Not(expr).spanned(self.cursor.span_from(start)))
+        Ok(node::Expr::Not(expr).spanned(self.cursor.span_from(not_span)))
     }
 
     fn parse_comparison(&mut self) -> Result<'diag, Spanned<node::Expr<'arena>>> {
@@ -548,7 +558,17 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
             return self.parse_power();
         }
 
-        let start = self.cursor.next().span();
+        let neg_span = self.cursor.next().span();
+
+        if let Spanned(Token::Minus, second_neg_span) = self.cursor.peek() {
+            self.cursor.next();
+
+            return Err(Some(self.diags.create(CannotNegateTwice::new_spanned(
+                neg_span,
+                second_neg_span,
+                self.cursor.span_from(neg_span),
+            ))));
+        }
 
         let expr = self
             .parse_factor()
@@ -557,14 +577,14 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
         if *self.cursor.peek() == Token::DoubleAsterisk {
             return Err(Some(self.diags.create(
                 CannotNegateInsideExponentiation::new_spanned(
-                    start,
+                    neg_span,
                     self.cursor.peek().span(),
-                    self.cursor.span_from(start),
+                    self.cursor.span_from(neg_span),
                 ),
             )));
         }
 
-        Ok(node::Expr::Negation(expr).spanned(self.cursor.span_from(start)))
+        Ok(node::Expr::Negation(expr).spanned(self.cursor.span_from(neg_span)))
     }
 
     fn parse_power(&mut self) -> Result<'diag, Spanned<node::Expr<'arena>>> {

@@ -433,6 +433,40 @@ fn not() {
         ---
     "#]]
     .assert_eq(&dump("not true and false"));
+
+    expect![[r#"
+        (ast)
+        ---
+        error[cannot_have_two_nots]: `not` is pointlessly applied twice
+          ╭▸ :1:1
+          │
+        1 │ not not true
+          │ ┬──━┬──
+          │ │   │
+          │ │   second `not` written here
+          │ first `not` written here
+          │
+          ├ note: in some languages, this is permitted; however, it is redundant and hard to reason about
+          ╰ help: remove the two redundant `not` keywords, leaving just the expression
+    "#]]
+    .assert_eq(&dump("not not true"));
+
+    expect![[r#"
+        (ast)
+        ---
+        error[cannot_have_two_nots]: `not` is pointlessly applied twice
+          ╭▸ :1:1
+          │
+        1 │ not not not true
+          │ ┬──━┬──
+          │ │   │
+          │ │   second `not` written here
+          │ first `not` written here
+          │
+          ├ note: in some languages, this is permitted; however, it is redundant and hard to reason about
+          ╰ help: remove the two redundant `not` keywords, leaving just the expression
+    "#]]
+    .assert_eq(&dump("not not not true"));
 }
 
 #[test]
@@ -447,9 +481,9 @@ fn precedence() {
 }
 
 #[test]
-fn neg() {
+fn negation() {
     expect![[r#"
-        (ast (neg (integer 1)))
+        (ast (negate (integer 1)))
         ---
     "#]]
     .assert_eq(&dump("-1"));
@@ -457,13 +491,36 @@ fn neg() {
     expect![[r#"
         (ast)
         ---
-        error[unexpected_token]: expected expression, found `-`
-          ╭▸ :1:2
+        error[cannot_negate_twice]: the negation operator (`-`) is pointlessly applied twice
+          ╭▸ :1:1
           │
         1 │ --1
-          ╰╴ ━
+          │ ┬┬
+          │ ││
+          │ │second negation written here
+          │ first negation written here
+          │
+          ├ note: in some languages, this is permitted; however, it is redundant and hard to reason about
+          ╰ help: remove the two redundant negation operators, leaving just the expression
     "#]]
     .assert_eq(&dump("--1"));
+
+    expect![[r#"
+        (ast)
+        ---
+        error[cannot_negate_twice]: the negation operator (`-`) is pointlessly applied twice
+          ╭▸ :1:1
+          │
+        1 │ ---1
+          │ ┬┬
+          │ ││
+          │ │second negation written here
+          │ first negation written here
+          │
+          ├ note: in some languages, this is permitted; however, it is redundant and hard to reason about
+          ╰ help: remove the two redundant negation operators, leaving just the expression
+    "#]]
+    .assert_eq(&dump("---1"));
 }
 
 #[test]
@@ -497,7 +554,7 @@ fn power() {
     .assert_eq(&dump("-2 ** 3"));
 
     expect![[r#"
-        (ast (** (neg (integer 2)) (integer 3)))
+        (ast (** (negate (integer 2)) (integer 3)))
         ---
     "#]]
     .assert_eq(&dump("(-2) ** 3"));
@@ -519,7 +576,7 @@ fn power() {
     .assert_eq(&dump("2 ** -3"));
 
     expect![[r#"
-        (ast (** (integer 2) (neg (integer 3))))
+        (ast (** (integer 2) (negate (integer 3))))
         ---
     "#]]
     .assert_eq(&dump("2 ** (-3)"));
