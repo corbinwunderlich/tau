@@ -1,6 +1,7 @@
+use alloc::vec::Vec;
 use core::num::NonZeroU32;
 
-use bumpalo::{Bump, collections::Vec};
+use bumpalo::Bump;
 use hashbrown::HashMap;
 use rustc_hash::FxBuildHasher;
 
@@ -25,7 +26,7 @@ pub trait PoolState: private::Sealed {}
 
 pub struct Lexing<'a> {
     map: HashMap<&'a str, Index, FxBuildHasher>,
-    vec: Vec<'a, &'a str>,
+    vec: Vec<&'a str>,
 
     arena: &'a Bump,
 }
@@ -47,7 +48,7 @@ impl<'a> Pool<Lexing<'a>> {
     pub fn new(arena: &'a Bump) -> Self {
         Self(Lexing {
             map: HashMap::default(),
-            vec: Vec::new_in(arena),
+            vec: Vec::new(),
 
             arena,
         })
@@ -71,7 +72,7 @@ impl<'a> Pool<Lexing<'a>> {
     #[must_use]
     pub fn resolve(self) -> Pool<Resolved<'a>> {
         Pool(Resolved {
-            vec: self.0.vec.into_bump_slice(),
+            vec: self.0.arena.alloc_slice_copy(&self.0.vec),
         })
     }
 }
