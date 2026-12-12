@@ -9,8 +9,8 @@ use rustc_hash::FxBuildHasher;
 pub struct Index(NonZeroU32);
 
 impl Index {
-    fn new(index: u32) -> Self {
-        Self(NonZeroU32::new(index).unwrap_or(NonZeroU32::MIN))
+    const fn new(index: u32) -> Self {
+        Self(NonZeroU32::new(index).expect("more than four billion strings were interned"))
     }
 
     const fn get(self) -> u32 {
