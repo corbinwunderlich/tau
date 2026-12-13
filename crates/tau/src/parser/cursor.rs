@@ -77,7 +77,12 @@ impl<'arena, L: Lex<'arena>> Cursor<'arena, L> {
         loop {
             match self.peek().into_inner() {
                 Token::Eof => return,
-                Token::Var | Token::Func | Token::If | Token::Return | Token::RightBrace
+                Token::Var
+                | Token::Func
+                | Token::If
+                | Token::While
+                | Token::Return
+                | Token::RightBrace
                     if depth == 0 =>
                 {
                     return;

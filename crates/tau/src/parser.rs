@@ -196,7 +196,11 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
 
                     None
                 }
-                Err(None) => None,
+                Err(None) => {
+                    self.cursor.synchronize();
+
+                    None
+                }
             }
         } else {
             None

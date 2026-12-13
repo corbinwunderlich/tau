@@ -360,6 +360,17 @@ fn return_stmt() {
           ╰╴         ━
     "#]]
     .assert_eq(&dump("{ return $ }"));
+
+    expect![[r#"
+        (ast (block))
+        ---
+        error[invalid_token]: invalid token
+          ╭▸ :1:10
+          │
+        1 │ { return $ 1 }
+          ╰╴         ━
+    "#]]
+    .assert_eq(&dump("{ return $ 1 }"));
 }
 
 #[test]
