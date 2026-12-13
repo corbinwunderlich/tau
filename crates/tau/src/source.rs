@@ -1,9 +1,6 @@
-use core::{
-    num::NonZeroU32,
-    ops::{Deref, Range},
-};
+use core::ops::{Deref, Range};
 
-use alloc::{boxed::Box, vec, vec::Vec};
+use alloc::{boxed::Box, vec::Vec};
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct Pos {
@@ -71,30 +68,15 @@ impl<T> Spanned<T> {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Location {
-    pub line: NonZeroU32,
-    pub col: NonZeroU32,
-}
-
 #[derive(Clone)]
 pub struct Entry<'src> {
     pub name: Box<str>,
     pub text: &'src str,
 
     pub(crate) start_offset: u32,
-    line_offsets: Box<[u32]>,
 }
 
 impl<'src> Entry<'src> {
-    fn compute_line_starts(text: &str) -> Box<[u32]> {
-        let mut starts = vec![0];
-
-        starts.extend(text.match_indices('\n').map(|(i, _)| i as u32 + 1));
-
-        starts.into_boxed_slice()
-    }
-
     fn new(name: impl Into<Box<str>>, text: impl Into<&'src str>, start_offset: u32) -> Self {
         let text = text.into();
 
@@ -103,32 +85,12 @@ impl<'src> Entry<'src> {
             text,
 
             start_offset,
-            line_offsets: Self::compute_line_starts(text),
         }
     }
 
     #[cfg(test)]
     pub fn new_test(text: impl Into<&'src str>) -> Self {
         Self::new("", text, 0)
-    }
-
-    fn find_line_start_idx(&self, offset: u32) -> u32 {
-        self.line_offsets.partition_point(|start| *start <= offset) as u32 - 1
-    }
-
-    #[must_use]
-    pub fn resolve(&self, pos: Pos) -> Location {
-        let line = self.find_line_start_idx(pos.offset - self.start_offset);
-
-        Location {
-            line: NonZeroU32::new(line.saturating_add(1)).unwrap_or(NonZeroU32::MIN),
-            col: NonZeroU32::new(
-                pos.offset
-                    .saturating_sub(self.line_offsets[line as usize])
-                    .saturating_add(1),
-            )
-            .unwrap_or(NonZeroU32::MIN),
-        }
     }
 
     #[must_use]
@@ -185,36 +147,5 @@ impl<'src> Map<'src> {
             start: Pos::new(span.start.offset - entry.start_offset),
             end: Pos::new(span.end.offset - entry.start_offset),
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use assert2::check;
-    use indoc::indoc;
-
-    #[test]
-    fn test_entry_resolve() {
-        check!(
-            Entry::new_test(indoc! {"
-                line1
-                line2
-                line3
-            "},)
-            .resolve(Pos::new(6))
-                == Location {
-                    line: NonZeroU32::new(2).unwrap(),
-                    col: NonZeroU32::new(1).unwrap()
-                }
-        );
-
-        check!(
-            Entry::new_test("").resolve(Pos::new(0))
-                == Location {
-                    line: NonZeroU32::MIN,
-                    col: NonZeroU32::MIN
-                }
-        );
     }
 }
