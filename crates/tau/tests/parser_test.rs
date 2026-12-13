@@ -243,6 +243,13 @@ fn while_loop() {
           ╰╴     ━
     "#]]
     .assert_eq(&dump("while"));
+
+    // the parser should pass this, but the semantic analyzer should not
+    expect![[r#"
+        (ast (ident whlie) (bool true) (block))
+        ---
+    "#]]
+    .assert_eq(&dump("whlie true { }"));
 }
 
 #[test]
