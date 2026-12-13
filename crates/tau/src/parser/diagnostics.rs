@@ -42,7 +42,7 @@ pub struct CannotMixAndOr {
 #[diag(
     severity = Error,
     code = "cannot_have_two_nots",
-    msg = "`not` is pointlessly applied twice",
+    msg = "`not` is applied twice",
     note = "in some languages, this is permitted; however, it is redundant and hard to reason about",
     help = "remove the two redundant `not` keywords, leaving just the expression"
 )]
@@ -59,7 +59,7 @@ pub struct CannotHaveTwoNots {
 #[diag(
     severity = Error,
     code = "cannot_negate_twice",
-    msg = "the negation operator (`-`) is pointlessly applied twice",
+    msg = "the negation operator (`-`) is applied twice",
     note = "in some languages, this is permitted; however, it is redundant and hard to reason about",
     help = "remove the two redundant negation operators, leaving just the expression"
 )]

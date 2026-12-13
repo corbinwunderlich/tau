@@ -488,7 +488,7 @@ fn not() {
     expect![[r#"
         (ast)
         ---
-        error[cannot_have_two_nots]: `not` is pointlessly applied twice
+        error[cannot_have_two_nots]: `not` is applied twice
           ╭▸ :1:1
           │
         1 │ not not true
@@ -505,7 +505,7 @@ fn not() {
     expect![[r#"
         (ast)
         ---
-        error[cannot_have_two_nots]: `not` is pointlessly applied twice
+        error[cannot_have_two_nots]: `not` is applied twice
           ╭▸ :1:1
           │
         1 │ not not not true
@@ -542,7 +542,7 @@ fn negation() {
     expect![[r#"
         (ast)
         ---
-        error[cannot_negate_twice]: the negation operator (`-`) is pointlessly applied twice
+        error[cannot_negate_twice]: the negation operator (`-`) is applied twice
           ╭▸ :1:1
           │
         1 │ --1
@@ -559,7 +559,7 @@ fn negation() {
     expect![[r#"
         (ast)
         ---
-        error[cannot_negate_twice]: the negation operator (`-`) is pointlessly applied twice
+        error[cannot_negate_twice]: the negation operator (`-`) is applied twice
           ╭▸ :1:1
           │
         1 │ ---1
