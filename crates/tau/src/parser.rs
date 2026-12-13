@@ -313,8 +313,9 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
     fn parse_while(&mut self) -> Result<'diag, node::Stmt<'arena>> {
         self.expect(Token::While)?;
 
-        let cond = self.arena.alloc(self.parse_expr()?);
-        let body = self.parse_block()?;
+        let (cond, body) = self
+            .parse_branch()
+            .map(|node::Branch { cond, body }| (self.arena.alloc(cond), body))?;
 
         Ok(node::Stmt::While { cond, body })
     }

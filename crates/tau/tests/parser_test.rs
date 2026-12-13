@@ -212,6 +212,17 @@ fn branching() {
         ---
     "#]]
     .assert_eq(&dump("if 1 {} else if false {} else if 2 {} else {}"));
+
+    expect![[r#"
+        (ast (var i Int))
+        ---
+        error[unexpected_token]: expected expression, found `{`
+          ╭▸ :1:4
+          │
+        1 │ if { } var i Int
+          ╰╴   ━
+    "#]]
+    .assert_eq(&dump("if { } var i Int"));
 }
 
 #[test]
@@ -250,6 +261,17 @@ fn while_loop() {
         ---
     "#]]
     .assert_eq(&dump("whlie true { }"));
+
+    expect![[r#"
+        (ast (var i Int))
+        ---
+        error[unexpected_token]: expected expression, found `{`
+          ╭▸ :1:7
+          │
+        1 │ while { } var i Int
+          ╰╴      ━
+    "#]]
+    .assert_eq(&dump("while { } var i Int"));
 }
 
 #[test]
