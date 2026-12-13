@@ -49,6 +49,7 @@ impl fmt::Display for Base {
 pub struct Lexer<'arena, 'src, 'd, 'diag> {
     cursor: Cursor<'src>,
     pool: Pool<pool::Lexing<'arena>>,
+    string_buffer: String,
 
     diags: &'d DiagnosticEngine<'diag>,
 }
@@ -64,6 +65,7 @@ impl<'arena, 'src, 'd, 'diag> Lexer<'arena, 'src, 'd, 'diag> {
         Self {
             cursor: Cursor::new(source_entry),
             pool: Pool::new(arena),
+            string_buffer: String::new(),
 
             diags: diagnostics,
         }
@@ -195,7 +197,7 @@ impl<'arena, 'src, 'd, 'diag> Lexer<'arena, 'src, 'd, 'diag> {
     fn read_string(&mut self) -> Result<'diag, Token> {
         self.cursor.advance();
 
-        let mut value = String::new();
+        self.string_buffer.clear();
 
         loop {
             let character = self.cursor.bump();
@@ -208,13 +210,13 @@ impl<'arena, 'src, 'd, 'diag> Lexer<'arena, 'src, 'd, 'diag> {
                 Some('\\') => self.read_escape_sequence(),
                 Some(c) => Ok(c),
             }
-            .inspect(|c| value.push(*c))
+            .inspect(|c| self.string_buffer.push(*c))
             .inspect_err(|_| {
                 self.cursor.take_past('"');
             })?;
         }
 
-        Ok(Token::String(self.pool.insert(&value)))
+        Ok(Token::String(self.pool.insert(&self.string_buffer)))
     }
 }
 
