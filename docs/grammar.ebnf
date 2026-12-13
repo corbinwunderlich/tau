@@ -3,27 +3,22 @@
 Ast ::= Stmt*
 
 Block  ::= "{" Stmt* (Return ";"*)? "}"
-Return ::= "return" Value?
-
-If     ::= "if" Branch ("else" "if" Branch)* ("else" Block)?
-Branch ::= Expr Block
+Return ::= "return" Expr?
 
 Stmt         ::= ";"
-               | Block
-               | If
-               | While
                | FunctionDecl
                | VarDecl
                | Assignment
                | Expr
-While        ::= "while" Expr Block
 FunctionDecl ::= "func" IDENT "(" (IDENT TYPE ("," IDENT TYPE)*)? ")" TYPE? Block
-VarDecl      ::= "var" IDENT TYPE ("=" Value)?
-Assignment   ::= Expr "=" Value
+VarDecl      ::= "var" IDENT TYPE ("=" Expr)?
+Assignment   ::= Expr "=" Expr
 
-Value ::= Expr | If
-
-Expr        ::= Not (("and" Not)+ | ("or" Not)+)?
+Expr        ::= If | While | Block | Logical
+If          ::= "if" Branch ("else" "if" Branch)* ("else" Block)?
+Branch      ::= Logical Block
+While       ::= "while" Logical Block
+Logical     ::= Not (("and" Not)+ | ("or" Not)+)?
 Not         ::= "not"? Comparison
 Comparison  ::= Sum (("==" | "!=" | "<"  | ">" | "<=" | ">=") Sum)*
 Sum         ::= Product (("+" | "-") Product)*

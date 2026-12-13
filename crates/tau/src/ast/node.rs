@@ -12,9 +12,9 @@ pub struct Block<'a> {
     pub ret: Option<Return<'a>>,
 }
 
-impl<'a> From<Block<'a>> for Stmt<'a> {
+impl<'a> From<Block<'a>> for Expr<'a> {
     fn from(block: Block<'a>) -> Self {
-        Stmt::Block(block)
+        Expr::Block(block)
     }
 }
 
@@ -35,7 +35,7 @@ impl fmt::Display for Dump<'_, Block<'_>> {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub struct Return<'a>(pub Option<&'a Value<'a>>);
+pub struct Return<'a>(pub Option<&'a Spanned<Expr<'a>>>);
 
 impl fmt::Display for Dump<'_, Return<'_>> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -50,69 +50,8 @@ impl fmt::Display for Dump<'_, Return<'_>> {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub struct If<'a> {
-    pub branches: &'a [Branch<'a>],
-    pub else_block: Option<&'a Block<'a>>,
-}
-
-impl<'a> From<If<'a>> for Stmt<'a> {
-    fn from(stmt: If<'a>) -> Self {
-        Stmt::If(stmt)
-    }
-}
-
-impl<'a> From<If<'a>> for Value<'a> {
-    fn from(value: If<'a>) -> Self {
-        Value::If(value)
-    }
-}
-
-impl fmt::Display for Dump<'_, If<'_>> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("(if")?;
-
-        let mut branches = self.node.branches.iter();
-
-        if let Some(branch) = branches.next() {
-            write!(f, " {}", Dump::new(branch, self.pool))?;
-        }
-
-        branches.try_for_each(|branch| write!(f, " {}", Dump::new(branch, self.pool)))?;
-
-        if let Some(else_block) = self.node.else_block {
-            write!(f, " else {}", Dump::new(else_block, self.pool))?;
-        }
-
-        f.write_str(")")
-    }
-}
-
-#[derive(Debug, PartialEq, Eq)]
-pub struct Branch<'a> {
-    pub cond: Spanned<Expr<'a>>,
-    pub body: Block<'a>,
-}
-
-impl fmt::Display for Dump<'_, Branch<'_>> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "(branch if {} then {})",
-            Dump::new(&self.node.cond, self.pool),
-            Dump::new(&self.node.body, self.pool)
-        )
-    }
-}
-
-#[derive(Debug, PartialEq, Eq)]
 pub enum Stmt<'a> {
     Empty,
-    Block(Block<'a>),
-    If(If<'a>),
-    While {
-        cond: &'a Spanned<Expr<'a>>,
-        body: Block<'a>,
-    },
     FunctionDecl {
         ident: Spanned<Ident>,
         params: &'a [(Spanned<Ident>, Spanned<Type>)],
@@ -122,11 +61,11 @@ pub enum Stmt<'a> {
     VarDecl {
         ident: Spanned<Ident>,
         ty: Spanned<Type>,
-        definition: Option<&'a Value<'a>>,
+        definition: Option<&'a Spanned<Expr<'a>>>,
     },
     Assignment {
         target: &'a Spanned<Expr<'a>>,
-        value: &'a Value<'a>,
+        value: &'a Spanned<Expr<'a>>,
     },
     Expr(Expr<'a>),
 }
@@ -144,15 +83,6 @@ impl fmt::Display for Dump<'_, Stmt<'_>> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.node {
             Stmt::Empty => f.write_str("(empty)"),
-            Stmt::Block(block) => Dump::new(block, self.pool).fmt(f),
-            Stmt::If(branch) => Dump::new(branch, self.pool).fmt(f),
-            Stmt::While { cond, body } => write!(
-                f,
-                "(while {} {})",
-                Dump::new(*cond, self.pool),
-                Dump::new(body, self.pool)
-            ),
-            Stmt::Expr(expr) => Dump::new(expr, self.pool).fmt(f),
             Stmt::FunctionDecl {
                 ident,
                 params,
@@ -202,22 +132,25 @@ impl fmt::Display for Dump<'_, Stmt<'_>> {
                     Dump::new(*value, self.pool)
                 )
             }
+            Stmt::Expr(expr) => Dump::new(expr, self.pool).fmt(f),
         }
     }
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub enum Value<'a> {
-    Expr(Spanned<Expr<'a>>),
-    If(If<'a>),
+pub struct Branch<'a> {
+    pub cond: Spanned<Expr<'a>>,
+    pub body: Block<'a>,
 }
 
-impl fmt::Display for Dump<'_, Value<'_>> {
+impl fmt::Display for Dump<'_, Branch<'_>> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self.node {
-            Value::Expr(expr) => Dump::new(expr, self.pool).fmt(f),
-            Value::If(branch) => Dump::new(branch, self.pool).fmt(f),
-        }
+        write!(
+            f,
+            "(branch if {} then {})",
+            Dump::new(&self.node.cond, self.pool),
+            Dump::new(&self.node.body, self.pool)
+        )
     }
 }
 
@@ -250,6 +183,15 @@ where
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Expr<'a> {
+    If {
+        branches: &'a [Branch<'a>],
+        else_block: Option<&'a Block<'a>>,
+    },
+    While {
+        cond: &'a Spanned<Self>,
+        body: &'a Block<'a>,
+    },
+    Block(Block<'a>),
     Logical(LogicalOp, &'a [Spanned<Self>]),
     Not(&'a Self),
     Comparison(Chain<'a, CmpOp>),
@@ -284,15 +226,39 @@ impl<'a> From<Expr<'a>> for Stmt<'a> {
     }
 }
 
-impl<'a> From<Spanned<Expr<'a>>> for Value<'a> {
-    fn from(expr: Spanned<Expr<'a>>) -> Self {
-        Value::Expr(expr)
-    }
-}
-
 impl fmt::Display for Dump<'_, Expr<'_>> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.node {
+            Expr::If {
+                branches,
+                else_block,
+            } => {
+                f.write_str("(if")?;
+
+                let mut branches = branches.iter();
+
+                if let Some(branch) = branches.next() {
+                    write!(f, " {}", Dump::new(branch, self.pool))?;
+                }
+
+                branches.try_for_each(|branch| write!(f, " {}", Dump::new(branch, self.pool)))?;
+
+                if let Some(else_block) = else_block {
+                    write!(f, " else {}", Dump::new(*else_block, self.pool))?;
+                }
+
+                f.write_str(")")
+            }
+
+            Expr::While { cond, body } => {
+                write!(
+                    f,
+                    "(while {} {})",
+                    Dump::new(*cond, self.pool),
+                    Dump::new(*body, self.pool)
+                )
+            }
+            Expr::Block(block) => Dump::new(block, self.pool).fmt(f),
             Expr::Logical(op, operands) => {
                 write!(f, "({}", Dump::new(op, self.pool))?;
 
