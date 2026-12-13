@@ -1,15 +1,15 @@
 use alloc::string::String;
 use bumpalo::Bump;
-use core::fmt;
 
 use crate::{
     diagnostics::{DiagnosticEngine, UnspannedDiagnostic},
     lexer::{
         cursor::Cursor,
         diagnostics::{
-            BadEscapeSequence, BadIntegerLiteral, BangUsedInsteadOfNot, HexEscapeSequenceTooLarge,
-            IntegerLiteralTooLarge, InvalidHexEscapeSequence, InvalidToken,
-            UnterminatedEscapeSequence, UnterminatedString,
+            BadBinaryIntegerLiteral, BadDecimalIntegerLiteral, BadEscapeSequence,
+            BadHexIntegerLiteral, BadOctalIntegerLiteral, BangUsedInsteadOfNot,
+            HexEscapeSequenceTooLarge, IntegerLiteralTooLarge, InvalidHexEscapeSequence,
+            InvalidToken, UnterminatedEscapeSequence, UnterminatedString,
         },
         pool::Pool,
         token::Token,
@@ -28,22 +28,11 @@ pub trait Lex<'arena> {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub enum Base {
+enum Base {
     Binary = 2,
     Octal = 8,
     Decimal = 10,
     Hex = 16,
-}
-
-impl fmt::Display for Base {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Binary => "binary",
-            Self::Octal => "octal",
-            Self::Decimal => "decimal",
-            Self::Hex => "hex",
-        })
-    }
 }
 
 pub struct Lexer<'arena, 'src, 'd, 'diag> {
@@ -175,16 +164,15 @@ impl<'arena, 'src, 'd, 'diag> Lexer<'arena, 'src, 'd, 'diag> {
 
         let digits = self.cursor.take_while(|c| c.is_digit(base as u32));
 
-        if digits.is_empty() {
+        if digits.is_empty() || self.cursor.current().is_some_and(char::is_alphanumeric) {
             self.cursor.take_while(char::is_alphanumeric);
 
-            return Err(self.diags.create(BadIntegerLiteral::new(base)));
-        }
-
-        if self.cursor.current().is_some_and(char::is_alphanumeric) {
-            self.cursor.take_while(char::is_alphanumeric);
-
-            return Err(self.diags.create(BadIntegerLiteral::new(base)));
+            return Err(match base {
+                Base::Decimal => self.diags.create(BadDecimalIntegerLiteral::new()),
+                Base::Hex => self.diags.create(BadHexIntegerLiteral::new()),
+                Base::Octal => self.diags.create(BadOctalIntegerLiteral::new()),
+                Base::Binary => self.diags.create(BadBinaryIntegerLiteral::new()),
+            });
         }
 
         let Ok(value) = u64::from_str_radix(digits, base as u32) else {

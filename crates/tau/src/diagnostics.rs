@@ -19,15 +19,6 @@ pub enum Severity {
     Fatal,
 }
 
-impl fmt::Display for Severity {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Fatal => "fatal",
-            Self::Error => "error",
-        })
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Code {
     name: &'static str,
@@ -57,7 +48,7 @@ pub trait Diagnostic {
     fn span(&self) -> source::Span;
     fn msg(&self) -> Cow<'static, str>;
     fn labels(&self) -> Vec<Label> {
-        alloc::vec::Vec::new()
+        Vec::new()
     }
     fn note(&self) -> Option<&'static str> {
         None

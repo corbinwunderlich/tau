@@ -90,9 +90,25 @@ fn string_literal() {
           ╭▸ :1:1
           │
         1 │ "\xfg"
-          ╰╴━━━━━━
+          │ ━━━━━━
+          │
+          ╰ note: hex escape sequences can only contain digits and case-insensitive letters A through F
     "#]]
     .assert_eq(&dump(r#""\xfg""#));
+
+    expect![[r#"
+        0..6 Invalid
+        6..6 Eof
+        ---
+        error[hex_escape_sequence_too_large]: hex escape sequence is too large
+          ╭▸ :1:1
+          │
+        1 │ "\x80"
+          │ ━━━━━━
+          │
+          ╰ note: the maximum size for hex escape sequences is 0x7F, or 127
+    "#]]
+    .assert_eq(&dump(r#""\x80""#));
 
     expect![[r#"
         0..5 Invalid
@@ -102,7 +118,9 @@ fn string_literal() {
           ╭▸ :1:1
           │
         1 │ "test
-          ╰╴━━━━━
+          │ ━━━━━
+          │
+          ╰ help: insert the missing terminating quote at the end of the string
     "#]]
     .assert_eq(&dump(r#""test"#));
 }
@@ -148,11 +166,13 @@ fn integer_literal() {
         0..2 Invalid
         2..2 Eof
         ---
-        error[bad_integer_literal]: bad hex integer literal
+        error[bad_hex_integer_literal]: bad hexadecimal integer literal
           ╭▸ :1:1
           │
         1 │ 0x
-          ╰╴━━
+          │ ━━
+          │
+          ╰ note: hexadecimal integer literals may only contain digits and case-insensitive letters A through F
     "#]]
     .assert_eq(&dump("0x"));
 
@@ -160,11 +180,13 @@ fn integer_literal() {
         0..5 Invalid
         5..5 Eof
         ---
-        error[bad_integer_literal]: bad hex integer literal
+        error[bad_hex_integer_literal]: bad hexadecimal integer literal
           ╭▸ :1:1
           │
         1 │ 0xZzz
-          ╰╴━━━━━
+          │ ━━━━━
+          │
+          ╰ note: hexadecimal integer literals may only contain digits and case-insensitive letters A through F
     "#]]
     .assert_eq(&dump("0xZzz"));
 
@@ -172,13 +194,43 @@ fn integer_literal() {
         0..5 Invalid
         5..5 Eof
         ---
-        error[bad_integer_literal]: bad decimal integer literal
+        error[bad_decimal_integer_literal]: bad decimal integer literal
           ╭▸ :1:1
           │
         1 │ 11abc
-          ╰╴━━━━━
+          │ ━━━━━
+          │
+          ╰ note: decimal integer literals may only contain digits
     "#]]
     .assert_eq(&dump("11abc"));
+
+    expect![[r#"
+        0..4 Invalid
+        4..4 Eof
+        ---
+        error[bad_octal_integer_literal]: bad octal integer literal
+          ╭▸ :1:1
+          │
+        1 │ 0o88
+          │ ━━━━
+          │
+          ╰ note: octal integer literals may only contain digits 0 through 7
+    "#]]
+    .assert_eq(&dump("0o88"));
+
+    expect![[r#"
+        0..4 Invalid
+        4..4 Eof
+        ---
+        error[bad_binary_integer_literal]: bad binary integer literal
+          ╭▸ :1:1
+          │
+        1 │ 0b22
+          │ ━━━━
+          │
+          ╰ note: binary integer literals may only contain 0 and 1
+    "#]]
+    .assert_eq(&dump("0b22"));
 
     expect![[r#"
         0..19 Invalid
@@ -188,7 +240,9 @@ fn integer_literal() {
           ╭▸ :1:1
           │
         1 │ 0x10000000000000000
-          ╰╴━━━━━━━━━━━━━━━━━━━
+          │ ━━━━━━━━━━━━━━━━━━━
+          │
+          ╰ note: integer literals must fit in an unsigned 64-bit integer, and thus have a max size of 2^64 - 1
     "#]]
     .assert_eq(&dump("0x10000000000000000"));
 }
