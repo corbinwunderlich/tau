@@ -1,8 +1,5 @@
 use alloc::{borrow::Cow, boxed::Box, vec::Vec};
-use core::{
-    cell::{Cell, RefCell},
-    fmt,
-};
+use core::cell::{Cell, RefCell};
 
 use bumpalo::{
     Bump,
@@ -28,12 +25,6 @@ impl Code {
     #[must_use]
     pub const fn new(name: &'static str) -> Self {
         Self { name }
-    }
-}
-
-impl fmt::Display for Code {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.name)
     }
 }
 
