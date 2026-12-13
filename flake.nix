@@ -30,8 +30,10 @@
         ...
       }: {
         packages = {
-          libtau = pkgs.callPackage ./crates/tau/default.nix {};
-          default = self'.packages.libtau;
+          cli = pkgs.callPackage ./crates/tau-cli/default.nix {};
+          lib = pkgs.callPackage ./crates/tau/default.nix {};
+
+          default = self'.packages.cli;
         };
 
         pre-commit.settings = {
