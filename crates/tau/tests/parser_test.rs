@@ -320,6 +320,17 @@ fn function_decl() {
           ╰╴                 ━
     "#]]
     .assert_eq(&dump("func f() { var x } var y Int var z Int"));
+
+    expect![[r#"
+        (ast (func f (block)) (var i Int))
+        ---
+        error[unexpected_token]: expected expression, found `}`
+          ╭▸ :1:24
+          │
+        1 │ func f() { var i Int = } var i Int
+          ╰╴                       ━
+    "#]]
+    .assert_eq(&dump("func f() { var i Int = } var i Int"));
 }
 
 #[test]

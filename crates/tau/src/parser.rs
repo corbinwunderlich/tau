@@ -49,12 +49,12 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
     pub fn parse(mut self) -> (Ast<'arena>, Pool<pool::Resolved<'arena>>) {
         let mut nodes: Vec<&'arena Spanned<node::Stmt>> = Vec::new_in(self.arena);
 
-        let first_span = self.cursor.peek().span();
-
         loop {
             if self.diags.is_fatal() || self.cursor.peek().0 == Token::Eof {
                 break;
             }
+
+            let prev_span = self.cursor.peek().span();
 
             match self.parse_stmt() {
                 Ok(stmt) => {
@@ -67,7 +67,7 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
                 }
                 Err(Some(diagnostic)) => match self.diags.emit(diagnostic) {
                     Ok(()) => {
-                        if self.cursor.peek().span() == first_span {
+                        if self.cursor.peek().span() == prev_span {
                             self.cursor.next();
                         }
                     }
@@ -687,8 +687,6 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
                 return Err(None);
             }
             token => {
-                self.cursor.next();
-
                 return Err(Some(self.diags.create(UnexpectedToken::new_spanned(
                     "expression",
                     token,
