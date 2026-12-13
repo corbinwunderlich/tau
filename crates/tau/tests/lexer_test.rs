@@ -166,15 +166,65 @@ fn integer_literal() {
         0..2 Invalid
         2..2 Eof
         ---
-        error[bad_hex_integer_literal]: bad hexadecimal integer literal
+        error[integer_literal_missing_digits]: integer literal is missing digits
           ╭▸ :1:1
           │
         1 │ 0x
           │ ━━
           │
-          ╰ note: hexadecimal integer literals may only contain digits and case-insensitive letters A through F
+          ├ note: an integer literal cannot just contain a radix prefix
+          ╰ help: add some digits
     "#]]
     .assert_eq(&dump("0x"));
+
+    expect![[r#"
+        0..7 Invalid
+        7..7 Eof
+        ---
+        error[misplaced_underscore_in_integer_literal]: integer literal contains misplaced underscore
+          ╭▸ :1:1
+          │
+        1 │ 0x_2b79
+          │ ━━━━━━━
+          │
+          ╰ note: an underscore may only appear between digits, and only one underscore is allowed consecutively
+    "#]]
+    .assert_eq(&dump("0x_2b79"));
+
+    expect![[r#"
+        0..7 Integer(11129)
+        7..7 Eof
+        ---
+    "#]]
+    .assert_eq(&dump("0x2_b79"));
+
+    expect![[r#"
+        0..8 Invalid
+        8..8 Eof
+        ---
+        error[misplaced_underscore_in_integer_literal]: integer literal contains misplaced underscore
+          ╭▸ :1:1
+          │
+        1 │ 0x2__b79
+          │ ━━━━━━━━
+          │
+          ╰ note: an underscore may only appear between digits, and only one underscore is allowed consecutively
+    "#]]
+    .assert_eq(&dump("0x2__b79"));
+
+    expect![[r#"
+        0..7 Invalid
+        7..7 Eof
+        ---
+        error[misplaced_underscore_in_integer_literal]: integer literal contains misplaced underscore
+          ╭▸ :1:1
+          │
+        1 │ 0x2b79_
+          │ ━━━━━━━
+          │
+          ╰ note: an underscore may only appear between digits, and only one underscore is allowed consecutively
+    "#]]
+    .assert_eq(&dump("0x2b79_"));
 
     expect![[r#"
         0..5 Invalid

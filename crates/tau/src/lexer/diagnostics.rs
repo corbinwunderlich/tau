@@ -39,6 +39,18 @@ pub struct HexEscapeSequenceTooLarge {
 #[derive(Diagnostic)]
 #[diag(
     severity = Error,
+    code = "integer_literal_missing_digits",
+    msg = "integer literal is missing digits",
+    note = "an integer literal cannot just contain a radix prefix",
+    help = "add some digits"
+)]
+pub struct IntegerLiteralMissingDigits {
+    span: source::Span,
+}
+
+#[derive(Diagnostic)]
+#[diag(
+    severity = Error,
     code = "bad_decimal_integer_literal",
     msg = "bad decimal integer literal",
     note = "decimal integer literals may only contain digits"
@@ -77,6 +89,17 @@ pub struct BadOctalIntegerLiteral {
     note = "binary integer literals may only contain 0 and 1"
 )]
 pub struct BadBinaryIntegerLiteral {
+    span: source::Span,
+}
+
+#[derive(Diagnostic)]
+#[diag(
+    severity = Error,
+    code = "misplaced_underscore_in_integer_literal",
+    msg = "integer literal contains misplaced underscore",
+    note = "an underscore may only appear between digits, and only one underscore is allowed consecutively",
+)]
+pub struct MisplacedUnderscoreInIntegerLiteral {
     span: source::Span,
 }
 

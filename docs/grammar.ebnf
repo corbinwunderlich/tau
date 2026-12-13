@@ -55,10 +55,10 @@ INTEGER_LITERAL    ::= DecimalLiteral
                      | HexadecimalLiteral
                      | OctalLiteral
                      | BinaryLiteral
-DecimalLiteral     ::= [0-9]+
-HexadecimalLiteral ::= "0" [xX] HexDigit+
-OctalLiteral       ::= "0" [oO] [0-7]+
-BinaryLiteral      ::= "0" [bB] [01]+
+DecimalLiteral     ::= [0-9] ("_"? [0-9])*
+HexadecimalLiteral ::= "0" [xX] HexDigit ("_"? HexDigit)*
+OctalLiteral       ::= "0" [oO] [0-7] ("_"? [0-7])*
+BinaryLiteral      ::= "0" [bB] [01] ("_"? [01])*
 
 Escape ::= "\" ("0" | "n" | "t" | "r" | "\" | '"')
          | "\x" [0-7] HexDigit

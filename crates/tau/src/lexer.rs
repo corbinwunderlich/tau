@@ -8,8 +8,9 @@ use crate::{
         diagnostics::{
             BadBinaryIntegerLiteral, BadDecimalIntegerLiteral, BadEscapeSequence,
             BadHexIntegerLiteral, BadOctalIntegerLiteral, BangUsedInsteadOfNot,
-            HexEscapeSequenceTooLarge, IntegerLiteralTooLarge, InvalidHexEscapeSequence,
-            InvalidToken, UnterminatedEscapeSequence, UnterminatedString,
+            HexEscapeSequenceTooLarge, IntegerLiteralMissingDigits, IntegerLiteralTooLarge,
+            InvalidHexEscapeSequence, InvalidToken, MisplacedUnderscoreInIntegerLiteral,
+            UnterminatedEscapeSequence, UnterminatedString,
         },
         pool::Pool,
         token::Token,
@@ -33,6 +34,12 @@ enum Base {
     Octal = 8,
     Decimal = 10,
     Hex = 16,
+}
+
+impl Base {
+    const fn radix(self) -> u32 {
+        self as u32
+    }
 }
 
 pub struct Lexer<'arena, 'src, 'd, 'diag> {
@@ -162,11 +169,13 @@ impl<'arena, 'src, 'd, 'diag> Lexer<'arena, 'src, 'd, 'diag> {
             (_, _) => Base::Decimal,
         };
 
-        let digits = self.cursor.take_while(|c| c.is_digit(base as u32));
+        let body = self.cursor.take_while(|c| c.is_alphanumeric() || c == '_');
 
-        if digits.is_empty() || self.cursor.current().is_some_and(char::is_alphanumeric) {
-            self.cursor.take_while(char::is_alphanumeric);
+        if body.is_empty() {
+            return Err(self.diags.create(IntegerLiteralMissingDigits::new()));
+        }
 
+        if body.chars().any(|c| c != '_' && !c.is_digit(base.radix())) {
             return Err(match base {
                 Base::Decimal => self.diags.create(BadDecimalIntegerLiteral::new()),
                 Base::Hex => self.diags.create(BadHexIntegerLiteral::new()),
@@ -175,7 +184,13 @@ impl<'arena, 'src, 'd, 'diag> Lexer<'arena, 'src, 'd, 'diag> {
             });
         }
 
-        let Ok(value) = u64::from_str_radix(digits, base as u32) else {
+        if body.split('_').any(str::is_empty) {
+            return Err(self
+                .diags
+                .create(MisplacedUnderscoreInIntegerLiteral::new()));
+        }
+
+        let Ok(value) = u64::from_str_radix(&body.replace('_', ""), base.radix()) else {
             return Err(self.diags.create(IntegerLiteralTooLarge::new()));
         };
 
