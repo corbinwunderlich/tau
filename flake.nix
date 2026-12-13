@@ -44,6 +44,8 @@
 
             mdformat.enable = true;
 
+            yamlfmt.enable = true;
+
             taplo.enable = true;
 
             rustfmt.enable = true;

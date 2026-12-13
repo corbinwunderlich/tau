@@ -79,7 +79,7 @@ impl<'a> Pool<Lexing<'a>> {
 
 impl<'a> Pool<Resolved<'a>> {
     #[must_use]
-    pub fn resolve(&self, index: Index) -> &'a str {
+    pub const fn resolve(&self, index: Index) -> &'a str {
         self.0.vec[index.get() as usize - 1]
     }
 }

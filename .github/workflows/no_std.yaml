@@ -1,0 +1,27 @@
+name: Check no_std Build
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+env:
+  CARGO_TERM_COLOR: always
+jobs:
+  build-no-std:
+    name: Verify no_std Build
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: thumbv7em-none-eabihf
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+      - name: Check no_std compilation without default features
+        run: cargo check -p tau --no-default-features --target thumbv7em-none-eabihf
+      - name: Check Clippy lints for no_std
+        run: cargo clippy -p tau --no-default-features --target thumbv7em-none-eabihf
