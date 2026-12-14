@@ -591,7 +591,7 @@ fn power() {
     expect![[r#"
         (ast)
         ---
-        error[cannot_negate_inside_exponentiation]: negation inside exponentiation is not allowed without parenthesis
+        error[cannot_negate_inside_exponentiation]: negation inside exponentiation is not allowed without parentheses
           ╭▸ :1:1
           │
         1 │ -2 ** 3
@@ -613,7 +613,7 @@ fn power() {
     expect![[r#"
         (ast)
         ---
-        error[cannot_negate_inside_exponentiation]: negation inside exponentiation is not allowed without parenthesis
+        error[cannot_negate_inside_exponentiation]: negation inside exponentiation is not allowed without parentheses
           ╭▸ :1:1
           │
         1 │ 2 ** -3

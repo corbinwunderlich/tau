@@ -76,7 +76,7 @@ pub struct CannotNegateTwice {
 #[diag(
     severity = Error,
     code = "cannot_negate_inside_exponentiation",
-    msg = "negation inside exponentiation is not allowed without parenthesis",
+    msg = "negation inside exponentiation is not allowed without parentheses",
     note = "in most languages, this is permitted; however, it is unclear whether you want exponentiation or negation to bind tighter",
     help = "wrap it in parentheses, such as -(a ** b), (-a) ** b, or a ** (-b)"
 )]
