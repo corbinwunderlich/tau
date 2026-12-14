@@ -2,8 +2,11 @@ use alloc::vec::Vec;
 use core::num::NonZeroU32;
 
 use bumpalo::Bump;
+#[cfg(not(feature = "std"))]
 use hashbrown::HashMap;
 use rustc_hash::FxBuildHasher;
+#[cfg(feature = "std")]
+use std::collections::HashMap;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Index(NonZeroU32);
