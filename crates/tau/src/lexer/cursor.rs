@@ -122,7 +122,7 @@ impl<'src> Cursor<'src> {
     }
 
     pub const fn span_from(&self, start: source::Pos) -> source::Span {
-        source::Span::new(start, self.pos)
+        start.span_to(self.pos)
     }
 }
 

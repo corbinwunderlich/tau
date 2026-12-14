@@ -12,6 +12,11 @@ impl Pos {
     pub const fn new(offset: u32) -> Self {
         Self { offset }
     }
+
+    #[must_use]
+    pub const fn span_to(self, end: Self) -> Span {
+        Span { start: self, end }
+    }
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]

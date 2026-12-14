@@ -102,7 +102,7 @@ impl<'arena, L: Lex<'arena>> Cursor<'arena, L> {
     }
 
     pub const fn span_from(&self, start: source::Span) -> source::Span {
-        source::Span::new(start.start, self.prev_end)
+        start.start.span_to(self.prev_end)
     }
 
     pub fn pool(self) -> Pool<pool::Resolved<'arena>> {
@@ -119,8 +119,7 @@ mod tests {
 
     #[test]
     fn test_peek() {
-        let tokens =
-            vec![Token::Eof.spanned(source::Span::new(source::Pos::new(0), source::Pos::new(0)))];
+        let tokens = vec![Token::Eof.spanned(source::Pos::new(0).span_to(source::Pos::new(0)))];
 
         let lexer = FakeLexer::new(tokens.clone().into_iter());
         let cursor = Cursor::new(lexer);
@@ -131,8 +130,8 @@ mod tests {
     #[test]
     fn test_next() {
         let tokens = vec![
-            Token::Invalid.spanned(source::Span::new(source::Pos::new(0), source::Pos::new(1))),
-            Token::Eof.spanned(source::Span::new(source::Pos::new(1), source::Pos::new(1))),
+            Token::Invalid.spanned(source::Pos::new(0).span_to(source::Pos::new(1))),
+            Token::Eof.spanned(source::Pos::new(1).span_to(source::Pos::new(1))),
         ];
         let lexer = FakeLexer::new(tokens.clone().into_iter());
         let mut cursor = Cursor::new(lexer);
@@ -144,8 +143,8 @@ mod tests {
     #[test]
     fn test_skip_if() {
         let tokens = vec![
-            Token::Invalid.spanned(source::Span::new(source::Pos::new(0), source::Pos::new(1))),
-            Token::Eof.spanned(source::Span::new(source::Pos::new(1), source::Pos::new(1))),
+            Token::Invalid.spanned(source::Pos::new(0).span_to(source::Pos::new(1))),
+            Token::Eof.spanned(source::Pos::new(1).span_to(source::Pos::new(1))),
         ];
         let lexer = FakeLexer::new(tokens.clone().into_iter());
         let mut cursor = Cursor::new(lexer);
