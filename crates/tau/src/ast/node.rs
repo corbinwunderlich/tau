@@ -8,7 +8,7 @@ use crate::{
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Block<'a> {
-    pub stmts: &'a [&'a Spanned<Stmt<'a>>],
+    pub stmts: &'a [Spanned<Stmt<'a>>],
     pub ret: Option<Return<'a>>,
 }
 
@@ -23,7 +23,7 @@ impl fmt::Display for Dump<'_, Block<'_>> {
         f.write_str("(block")?;
 
         for stmt in self.node.stmts {
-            write!(f, " {}", Dump::new(*stmt, self.pool))?;
+            write!(f, " {}", Dump::new(stmt, self.pool))?;
         }
 
         if let Some(ret) = &self.node.ret {
@@ -50,40 +50,29 @@ impl fmt::Display for Dump<'_, Return<'_>> {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub enum Stmt<'a> {
-    Empty,
+pub enum Item<'a> {
     FunctionDecl {
         ident: Spanned<Ident>,
         params: &'a [(Spanned<Ident>, Spanned<Type>)],
         return_type: Option<Spanned<Type>>,
         body: &'a Block<'a>,
     },
-    VarDecl {
-        ident: Spanned<Ident>,
-        ty: Spanned<Type>,
-        definition: Option<&'a Spanned<Expr<'a>>>,
-    },
-    Assignment {
-        target: &'a Spanned<Expr<'a>>,
-        value: &'a Spanned<Expr<'a>>,
-    },
-    Expr(Expr<'a>),
+    Stmt(Stmt<'a>),
 }
 
 const _: () = assert!(size_of::<Stmt>() <= 56);
 
-impl Stmt<'_> {
+impl Item<'_> {
     #[must_use]
     pub const fn spanned(self, span: source::Span) -> Spanned<Self> {
         Spanned(self, span)
     }
 }
 
-impl fmt::Display for Dump<'_, Stmt<'_>> {
+impl fmt::Display for Dump<'_, Item<'_>> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.node {
-            Stmt::Empty => f.write_str("(empty)"),
-            Stmt::FunctionDecl {
+            Item::FunctionDecl {
                 ident,
                 params,
                 return_type,
@@ -106,6 +95,45 @@ impl fmt::Display for Dump<'_, Stmt<'_>> {
 
                 write!(f, " {})", Dump::new(*body, self.pool))
             }
+            Item::Stmt(stmt) => Dump::new(stmt, self.pool).fmt(f),
+        }
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Stmt<'a> {
+    Empty,
+    VarDecl {
+        ident: Spanned<Ident>,
+        ty: Spanned<Type>,
+        definition: Option<&'a Spanned<Expr<'a>>>,
+    },
+    Assignment {
+        target: &'a Spanned<Expr<'a>>,
+        value: &'a Spanned<Expr<'a>>,
+    },
+    Expr(Expr<'a>),
+}
+
+const _: () = assert!(size_of::<Stmt>() <= 40);
+
+impl Stmt<'_> {
+    #[must_use]
+    pub const fn spanned(self, span: source::Span) -> Spanned<Self> {
+        Spanned(self, span)
+    }
+}
+
+impl<'a> From<Spanned<Stmt<'a>>> for Item<'a> {
+    fn from(stmt: Spanned<Stmt<'a>>) -> Self {
+        Item::Stmt(stmt.into_inner())
+    }
+}
+
+impl fmt::Display for Dump<'_, Stmt<'_>> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.node {
+            Stmt::Empty => f.write_str("(empty)"),
             Stmt::VarDecl {
                 ident,
                 ty,

@@ -283,6 +283,21 @@ fn function_decl() {
     .assert_eq(&dump("func void() {}"));
 
     expect![[r#"
+        (ast (func outer (block (call (ident inner) ()) (block))))
+        ---
+        error[unexpected_token]: expected expression, found `func`
+          ╭▸ :2:5
+          │
+        2 │     func inner() {}
+          ╰╴    ━━━━
+    "#]]
+    .assert_eq(&dump(indoc! {"
+        func outer() {
+            func inner() {}
+        }
+    "}));
+
+    expect![[r#"
         (ast)
         ---
         error[unexpected_token]: expected an identifier, found a type
