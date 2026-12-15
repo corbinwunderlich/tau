@@ -8,10 +8,10 @@ use tau::{ast::Dump, diagnostics::renderer::AnnotateSnippetsRenderer};
 use crate::common::parse;
 
 fn dump<'src>(text: impl Into<&'src str>) -> String {
-    let (_, ast, map, pool, diagnostics) = parse(text);
+    let (_, ast, map, diagnostics) = parse(text);
     format!(
         "{}\n---\n{}",
-        Dump::new(&ast, &pool),
+        Dump::new(&ast, &ast.pool),
         diagnostics
             .render(
                 map,

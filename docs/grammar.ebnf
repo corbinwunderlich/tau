@@ -2,9 +2,6 @@
 
 Ast ::= Item*
 
-Block  ::= "{" Stmt* (Return ";"*)? "}"
-Return ::= "return" Expr?
-
 Item         ::= FunctionDecl
                | Stmt
 FunctionDecl ::= "func" IDENT "(" (IDENT TYPE ("," IDENT TYPE)*)? ")" TYPE? Block
@@ -15,6 +12,9 @@ Stmt       ::= ";"
                | Expr
 VarDecl    ::= "var" IDENT TYPE ("=" Expr)?
 Assignment ::= Expr "=" Expr
+
+Block  ::= "{" Stmt* (Return ";"*)? "}"
+Return ::= "return" Expr?
 
 Expr        ::= If | While | Block | Logical
 If          ::= "if" Branch ("else" "if" Branch)* ("else" Block)?

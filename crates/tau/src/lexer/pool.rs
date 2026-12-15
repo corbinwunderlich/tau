@@ -37,6 +37,7 @@ pub struct Lexing<'a> {
 impl private::Sealed for Lexing<'_> {}
 impl PoolState for Lexing<'_> {}
 
+#[derive(Debug, PartialEq, Eq)]
 pub struct Resolved<'a> {
     vec: &'a [&'a str],
 }
@@ -44,6 +45,7 @@ pub struct Resolved<'a> {
 impl private::Sealed for Resolved<'_> {}
 impl PoolState for Resolved<'_> {}
 
+#[derive(Debug, PartialEq, Eq)]
 pub struct Pool<State: PoolState>(State);
 
 impl<'a> Pool<Lexing<'a>> {

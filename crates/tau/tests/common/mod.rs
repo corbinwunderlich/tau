@@ -71,14 +71,13 @@ pub fn parse<'src>(
     &'static Bump,
     Ast<'static>,
     &'src source::Map<'src>,
-    Pool<pool::Resolved<'static>>,
     &'static mut DiagnosticEngine<'static>,
 ) {
     let (arena, map, entry, diagnostics) = new_entry_and_diagnostics(text);
 
     let lexer = Lexer::new(entry, arena, diagnostics);
     let parser = Parser::new(lexer, arena, diagnostics);
-    let (ast, pool) = parser.parse();
+    let ast = parser.parse();
 
-    (arena, ast, map, pool, diagnostics)
+    (arena, ast, map, diagnostics)
 }

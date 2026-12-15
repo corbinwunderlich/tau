@@ -1,14 +1,16 @@
 use core::fmt;
 
+use tau_macros::Spanned;
+
 use crate::{
     lexer::{
         Cursor,
         pool::{self, Pool},
     },
-    source::{self, Spanned},
+    source::Spanned,
 };
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Spanned)]
 pub enum Token {
     Func,
     Var,
@@ -53,11 +55,6 @@ pub enum Token {
 }
 
 impl Token {
-    #[must_use]
-    pub const fn spanned(self, span: source::Span) -> Spanned<Self> {
-        Spanned(self, span)
-    }
-
     #[must_use]
     pub const fn lexeme(&self) -> &'static str {
         match self {

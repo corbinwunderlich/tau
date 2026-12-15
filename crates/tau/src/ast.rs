@@ -5,11 +5,27 @@ use crate::{
     source::Spanned,
 };
 
-pub mod node;
+mod item;
+pub use item::*;
+
+mod stmt;
+pub use stmt::*;
+
+mod block;
+pub use block::*;
+
+mod expr;
+pub use expr::*;
+
+pub mod op;
+
+mod name;
+pub use name::*;
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Ast<'a> {
-    pub nodes: &'a [Spanned<node::Item<'a>>],
+    pub nodes: &'a [Spanned<Item<'a>>],
+    pub pool: Pool<pool::Resolved<'a>>,
 }
 
 impl fmt::Display for Dump<'_, Ast<'_>> {
@@ -32,5 +48,14 @@ pub struct Dump<'a, T> {
 impl<'a, T> Dump<'a, T> {
     pub const fn new(node: &'a T, pool: &'a Pool<pool::Resolved>) -> Self {
         Self { node, pool }
+    }
+}
+
+impl<'a, T> fmt::Display for Dump<'a, Spanned<T>>
+where
+    Dump<'a, T>: fmt::Display,
+{
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        Dump::new(&**self.node, self.pool).fmt(f)
     }
 }
