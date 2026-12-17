@@ -81,7 +81,7 @@ impl fmt::Display for Dump<'_, If<'_>> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("(if")?;
 
-        let mut branches = self.node.branches.into_iter();
+        let mut branches = self.node.branches.iter();
 
         if let Some(branch) = branches.next() {
             write!(f, " {}", Dump::new(branch, self.pool))?;

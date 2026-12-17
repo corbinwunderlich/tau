@@ -4,6 +4,7 @@ use annotate_snippets::{Renderer, renderer::DecorStyle};
 use anyhow::{Context as _, Result};
 use bumpalo::Bump;
 use tau::{
+    ast::Ast,
     diagnostics::{DiagnosticEngine, renderer::AnnotateSnippetsRenderer},
     lexer::Lexer,
     parser::Parser,
@@ -32,28 +33,31 @@ fn main() -> Result<ExitCode> {
                 })
                 .collect::<Result<_>>()?;
 
-            let arena = Bump::new();
+            let mut errors: u32 = 0;
 
-            let diagnostics = DiagnosticEngine::new(&arena);
+            let renderer =
+                AnnotateSnippetsRenderer::new(Renderer::styled().decor_style(DecorStyle::Unicode));
 
             for id in ids {
+                let arena = Bump::new();
+                let diagnostics = DiagnosticEngine::new(&arena);
+
                 let lexer = Lexer::new(map.get(id), &arena, &diagnostics);
                 let parser = Parser::new(lexer, &arena, &diagnostics);
 
-                let _ = parser.parse();
+                let Ast { nodes: _, pool } = parser.parse();
+
+                let rendered_diagnostics = diagnostics.render(&map, &pool, &renderer);
+
+                for render in rendered_diagnostics {
+                    errors += 1;
+
+                    anstream::println!("{}", render);
+                }
             }
 
-            let rendered_diagnostics = diagnostics.render(
-                &map,
-                &AnnotateSnippetsRenderer::new(Renderer::styled().decor_style(DecorStyle::Unicode)),
-            );
-
-            if rendered_diagnostics.is_empty() {
+            if errors == 0 {
                 return Ok(ExitCode::SUCCESS);
-            }
-
-            for render in rendered_diagnostics {
-                anstream::println!("{}", render);
             }
 
             Ok(ExitCode::FAILURE)

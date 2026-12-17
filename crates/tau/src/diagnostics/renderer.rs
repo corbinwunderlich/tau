@@ -1,14 +1,23 @@
 use alloc::boxed::Box;
 
-use crate::{diagnostics::Diagnostic, source};
+use crate::{
+    diagnostics::Diagnostic,
+    lexer::pool::{self, Pool},
+    source,
+};
 
 pub trait Renderer {
-    fn render(&self, map: &source::Map, diagnostic: &dyn Diagnostic) -> Box<str>;
+    fn render(
+        &self,
+        map: &source::Map,
+        pool: &Pool<pool::Resolved>,
+        diagnostic: &dyn Diagnostic,
+    ) -> Box<str>;
 }
 
 #[cfg(feature = "annotate-snippets")]
 mod annotate_snippets_renderer {
-    use super::{Box, Diagnostic, Renderer, source};
+    use super::{Box, Diagnostic, Pool, Renderer, pool, source};
     use crate::diagnostics::Severity;
     use annotate_snippets::{AnnotationKind, Level, Snippet};
 
@@ -22,10 +31,15 @@ mod annotate_snippets_renderer {
     }
 
     impl Renderer for AnnotateSnippetsRenderer {
-        fn render(&self, map: &source::Map, diagnostic: &dyn Diagnostic) -> Box<str> {
+        fn render(
+            &self,
+            map: &source::Map,
+            pool: &Pool<pool::Resolved>,
+            diagnostic: &dyn Diagnostic,
+        ) -> Box<str> {
             let report = match diagnostic.severity() {
                 Severity::Error | Severity::Fatal => Level::ERROR
-                    .primary_title(diagnostic.msg())
+                    .primary_title(diagnostic.msg(pool))
                     .id(diagnostic.code().name)
                     .element({
                         let entry = map.entry_for(diagnostic.span().start);

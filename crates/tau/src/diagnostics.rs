@@ -1,12 +1,19 @@
 use alloc::{borrow::Cow, boxed::Box, vec::Vec};
-use core::cell::{Cell, RefCell};
+use core::{
+    cell::{Cell, RefCell},
+    fmt,
+};
 
 use bumpalo::{
     Bump,
     collections::{Vec as BumpVec, vec},
 };
 
-use crate::{diagnostics::renderer::Renderer, source};
+use crate::{
+    diagnostics::renderer::Renderer,
+    lexer::pool::{self, Pool},
+    source,
+};
 
 pub mod renderer;
 
@@ -37,7 +44,7 @@ pub trait Diagnostic {
     fn severity(&self) -> Severity;
     fn code(&self) -> Code;
     fn span(&self) -> source::Span;
-    fn msg(&self) -> Cow<'static, str>;
+    fn msg(&self, pool: &Pool<pool::Resolved>) -> Cow<'_, str>;
     fn labels(&self) -> Vec<Label> {
         Vec::new()
     }
@@ -51,6 +58,16 @@ pub trait Diagnostic {
 
 pub trait UnspannedDiagnostic: Diagnostic {
     fn attach_span(&mut self, span: source::Span);
+}
+
+pub trait DiagnosticFmt {
+    fn fmt(&self, pool: &Pool<pool::Resolved>, f: &mut fmt::Formatter<'_>) -> fmt::Result;
+}
+
+impl<T: fmt::Display> DiagnosticFmt for T {
+    fn fmt(&self, _pool: &Pool<pool::Resolved>, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{self}")
+    }
 }
 
 #[derive(Debug)]
@@ -142,11 +159,16 @@ impl<'a> DiagnosticEngine<'a> {
         self.items.borrow().len() as u16
     }
 
-    pub fn render(&self, map: &source::Map, renderer: &impl Renderer) -> Box<[Box<str>]> {
+    pub fn render(
+        &self,
+        map: &source::Map,
+        pool: &Pool<pool::Resolved>,
+        renderer: &impl Renderer,
+    ) -> Box<[Box<str>]> {
         let mut rendered_diagnostics = Vec::new();
 
         for diagnostic in self.items.borrow().iter().copied() {
-            rendered_diagnostics.push(renderer.render(map, diagnostic));
+            rendered_diagnostics.push(renderer.render(map, pool, diagnostic));
         }
 
         rendered_diagnostics.into_boxed_slice()

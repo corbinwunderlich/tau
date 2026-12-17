@@ -299,41 +299,57 @@ impl Target<'_> {
         );
 
         quote! {
-            impl #impl_generics ::tau::diagnostics::Diagnostic for #ident #ty_generics #where_clause {
-                fn severity(&self) -> ::tau::diagnostics::Severity {
-                    ::tau::diagnostics::Severity::#severity
-                }
+            const _: () = {
+                struct Fmt<'a, T: ?::core::marker::Sized>(pub &'a T, pub &'a ::tau::lexer::pool::Pool<::tau::lexer::pool::Resolved<'a>>);
 
-                fn code(&self) -> ::tau::diagnostics::Code {
-                    ::tau::diagnostics::Code::new(#code)
-                }
-
-                fn span(&self) -> ::tau::source::Span {
-                    self.#primary_span
-                }
-
-                fn msg(&self) -> ::alloc::borrow::Cow<'static, ::core::primitive::str> {
-                    #[allow(unused_variables)]
-                    let Self { #(#fields,)* .. } = self;
-
-                    match ::core::format_args!(#msg).as_str() {
-                        ::core::option::Option::Some(msg) => ::alloc::borrow::Cow::Borrowed(msg),
-                        ::core::option::Option::None => ::alloc::borrow::Cow::Owned(::alloc::format!(#msg)),
+                impl<T: ::tau::diagnostics::DiagnosticFmt + ?::core::marker::Sized> ::core::fmt::Display for Fmt<'_, T> {
+                    fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                        ::tau::diagnostics::DiagnosticFmt::fmt(self.0, self.1, f)
                     }
                 }
 
-                fn labels(&self) -> ::alloc::vec::Vec<::tau::diagnostics::Label> {
-                    ::alloc::vec![#(#labels),*]
-                }
+                impl #impl_generics ::tau::diagnostics::Diagnostic for #ident #ty_generics #where_clause {
+                    fn severity(&self) -> ::tau::diagnostics::Severity {
+                        ::tau::diagnostics::Severity::#severity
+                    }
 
-                fn note(&self) -> ::core::option::Option<&'static ::core::primitive::str> {
-                    #note
-                }
+                    fn code(&self) -> ::tau::diagnostics::Code {
+                        ::tau::diagnostics::Code::new(#code)
+                    }
 
-                fn help(&self) -> ::core::option::Option<&'static ::core::primitive::str> {
-                    #help
+                    fn span(&self) -> ::tau::source::Span {
+                        self.#primary_span
+                    }
+
+                    fn msg(
+                        &self,
+                        pool: &::tau::lexer::pool::Pool<::tau::lexer::pool::Resolved>,
+                    ) -> ::alloc::borrow::Cow<'static, ::core::primitive::str> {
+                        #[allow(unused_variables)]
+                        let Self { #(#fields,)* .. } = self;
+
+                        #[allow(unused_variables)]
+                        let (#(#fields),*) = (#(Fmt(#fields, pool)),*);
+
+                        match ::core::format_args!(#msg).as_str() {
+                            ::core::option::Option::Some(msg) => ::alloc::borrow::Cow::Borrowed(msg),
+                            ::core::option::Option::None => ::alloc::borrow::Cow::Owned(::alloc::format!(#msg)),
+                        }
+                    }
+
+                    fn labels(&self) -> ::alloc::vec::Vec<::tau::diagnostics::Label> {
+                        ::alloc::vec![#(#labels),*]
+                    }
+
+                    fn note(&self) -> ::core::option::Option<&'static ::core::primitive::str> {
+                        #note
+                    }
+
+                    fn help(&self) -> ::core::option::Option<&'static ::core::primitive::str> {
+                        #help
+                    }
                 }
-            }
+            };
         }
     }
 

@@ -15,6 +15,7 @@ fn dump<'src>(text: impl Into<&'src str>) -> String {
         diagnostics
             .render(
                 map,
+                &ast.pool,
                 &AnnotateSnippetsRenderer::new(Renderer::plain().decor_style(DecorStyle::Unicode))
             )
             .into_iter()
