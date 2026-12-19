@@ -4,6 +4,7 @@ use annotate_snippets::{Renderer, renderer::DecorStyle};
 use anyhow::{Context as _, Result};
 use bumpalo::Bump;
 use tau::{
+    analyzer::Analyzer,
     ast::Ast,
     diagnostics::{DiagnosticEngine, renderer::AnnotateSnippetsRenderer},
     lexer::Lexer,
@@ -45,9 +46,14 @@ fn main() -> Result<ExitCode> {
                 let lexer = Lexer::new(map.get(id), &arena, &diagnostics);
                 let parser = Parser::new(lexer, &arena, &diagnostics);
 
-                let Ast { nodes: _, pool } = parser.parse();
+                let ast = parser.parse();
 
-                let rendered_diagnostics = diagnostics.render(&map, &pool, &renderer);
+                if diagnostics.count() == 0 {
+                    let analyzer = Analyzer::new(&arena, &diagnostics, &ast);
+                    let _ = analyzer.analyze();
+                }
+
+                let rendered_diagnostics = diagnostics.render(&map, &ast.pool, &renderer);
 
                 for render in rendered_diagnostics {
                     errors += 1;

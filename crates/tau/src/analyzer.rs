@@ -30,7 +30,7 @@ pub struct Analyzer<'arena, 'ast, 'd, 'diag> {
     arena: &'arena Bump,
     diags: &'d DiagnosticEngine<'diag>,
 
-    ast: Ast<'ast>,
+    ast: &'ast Ast<'ast>,
 
     scopes: Vec<HashMap<pool::Index, Binding>>,
     locals: Vec<hir::Local>,
@@ -42,7 +42,11 @@ pub struct Analyzer<'arena, 'ast, 'd, 'diag> {
 type Result<'diag, T> = core::result::Result<T, &'diag mut dyn UnspannedDiagnostic>;
 
 impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
-    pub fn new(arena: &'arena Bump, diags: &'d DiagnosticEngine<'diag>, ast: Ast<'ast>) -> Self {
+    pub fn new(
+        arena: &'arena Bump,
+        diags: &'d DiagnosticEngine<'diag>,
+        ast: &'ast Ast<'ast>,
+    ) -> Self {
         Self {
             arena,
             diags,
