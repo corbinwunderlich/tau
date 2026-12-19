@@ -144,12 +144,25 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
             let decl = decls[index];
             let signature = self.sigs[index];
 
+            self.enter_scope();
+
+            for i in 0..signature.params.len() {
+                let ident = decl.params[i].0;
+                let ty = signature.params[i];
+
+                if !self.declare_local(ident.index(), ty).is_ok() {
+                    break;
+                }
+            }
+
             let body = self.analyze_block(decl.body);
             let locals = self
                 .arena
                 .alloc_slice_fill_iter(self.locals.iter().copied());
 
             self.locals.clear();
+
+            self.exit_scope();
 
             functions.push(hir::Function {
                 name: decl.ident.index(),
