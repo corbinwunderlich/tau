@@ -7,8 +7,18 @@ extern crate std;
 
 extern crate self as tau;
 
+pub mod analyzer;
 pub mod ast;
 pub mod diagnostics;
+pub mod hir;
 pub mod lexer;
 pub mod parser;
 pub mod source;
+
+#[cfg(not(feature = "std"))]
+use hashbrown::HashMap as BaseHashMap;
+use rustc_hash::FxBuildHasher;
+#[cfg(feature = "std")]
+use std::collections::HashMap as BaseHashMap;
+
+pub(crate) type HashMap<K, V> = BaseHashMap<K, V, FxBuildHasher>;

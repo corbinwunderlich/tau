@@ -41,7 +41,7 @@ impl fmt::Display for Dump<'_, Ast<'_>> {
 }
 
 pub struct Dump<'a, T> {
-    node: &'a T,
+    pub(crate) node: &'a T,
     pool: &'a Pool<pool::Resolved<'a>>,
 }
 

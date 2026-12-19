@@ -2,13 +2,10 @@ use alloc::vec::Vec;
 use core::num::NonZeroU32;
 
 use bumpalo::Bump;
-#[cfg(not(feature = "std"))]
-use hashbrown::HashMap;
-use rustc_hash::FxBuildHasher;
-#[cfg(feature = "std")]
-use std::collections::HashMap;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+use crate::{HashMap, diagnostics::DiagnosticFmt};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Index(NonZeroU32);
 
 impl Index {
@@ -21,6 +18,16 @@ impl Index {
     }
 }
 
+impl DiagnosticFmt for Index {
+    fn fmt(
+        &self,
+        pool: &Pool<self::Resolved>,
+        f: &mut core::fmt::Formatter<'_>,
+    ) -> core::fmt::Result {
+        f.write_str(pool.resolve(*self))
+    }
+}
+
 mod private {
     pub trait Sealed {}
 }
@@ -28,7 +35,7 @@ mod private {
 pub trait PoolState: private::Sealed {}
 
 pub struct Lexing<'a> {
-    map: HashMap<&'a str, Index, FxBuildHasher>,
+    map: HashMap<&'a str, Index>,
     vec: Vec<&'a str>,
 
     arena: &'a Bump,
@@ -48,15 +55,33 @@ impl PoolState for Resolved<'_> {}
 #[derive(Debug, PartialEq, Eq)]
 pub struct Pool<State: PoolState>(State);
 
+pub mod builtin {
+    use super::Index;
+
+    pub const INT: Index = Index::new(1);
+    pub const BOOL: Index = Index::new(2);
+    pub const STR: Index = Index::new(3);
+
+    pub const ENTRYPOINT_FUNC: Index = Index::new(4);
+
+    pub const NAMES: &[&str] = &["Int", "Bool", "Str", "$entrypoint"];
+}
+
 impl<'a> Pool<Lexing<'a>> {
     #[must_use]
     pub fn new(arena: &'a Bump) -> Self {
-        Self(Lexing {
+        let mut pool = Self(Lexing {
             map: HashMap::default(),
             vec: Vec::new(),
 
             arena,
-        })
+        });
+
+        for name in builtin::NAMES {
+            pool.insert(name);
+        }
+
+        pool
     }
 
     pub fn insert(&mut self, identifier: &str) -> Index {
@@ -86,5 +111,10 @@ impl<'a> Pool<Resolved<'a>> {
     #[must_use]
     pub const fn resolve(&self, index: Index) -> &'a str {
         self.0.vec[index.get() as usize - 1]
+    }
+
+    #[must_use]
+    pub const fn len(&self) -> usize {
+        self.0.vec.len()
     }
 }

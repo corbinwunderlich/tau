@@ -9,7 +9,7 @@ use tau_macros::Spanned;
 #[derive(Debug, PartialEq, Eq, Spanned)]
 pub enum Item<'a> {
     FunctionDecl(FunctionDecl<'a>),
-    Stmt(Stmt<'a>),
+    Stmt(Spanned<Stmt<'a>>),
 }
 
 const _: () = assert!(size_of::<Item>() <= 56);

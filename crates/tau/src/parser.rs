@@ -150,7 +150,7 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
                 .parse_function_decl()
                 .map(Item::FunctionDecl)
                 .inspect_err(|_| self.cursor.synchronize()),
-            _ => self.parse_stmt().map(Spanned::into_inner).map(Item::Stmt),
+            _ => self.parse_stmt().map(Item::Stmt),
         }
         .map(|item| item.spanned(self.cursor.span_from(start)));
 
@@ -241,7 +241,7 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
                         .parse_assignment(self.arena.alloc(expr))
                         .map(Stmt::Assignment)
                         .inspect_err(|_| self.cursor.synchronize()),
-                    _ => Ok(Stmt::Expr(expr.into_inner())),
+                    _ => Ok(Stmt::Expr(expr)),
                 }
             }
         }
@@ -524,9 +524,7 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
             ))));
         }
 
-        let expr = self
-            .parse_comparison()
-            .map(|expr| self.arena.alloc(expr.into_inner()))?;
+        let expr = self.parse_comparison().map(|expr| self.arena.alloc(expr))?;
 
         Ok(Expr::Not(expr).spanned(self.cursor.span_from(not_span)))
     }
@@ -589,9 +587,7 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
             ))));
         }
 
-        let expr = self
-            .parse_factor()
-            .map(|expr| self.arena.alloc(expr.into_inner()))?;
+        let expr = self.parse_factor().map(|expr| self.arena.alloc(expr))?;
 
         if *self.cursor.peek() == Token::DoubleAsterisk {
             return Err(Some(self.diags.create(

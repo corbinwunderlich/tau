@@ -12,7 +12,7 @@ pub enum Stmt<'a> {
     Empty,
     VarDecl(VarDecl<'a>),
     Assignment(Assignment<'a>),
-    Expr(Expr<'a>),
+    Expr(Spanned<Expr<'a>>),
 }
 
 const _: () = assert!(size_of::<Stmt>() <= 40);

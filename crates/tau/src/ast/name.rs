@@ -12,6 +12,11 @@ impl Ident {
     pub const fn new(index: pool::Index) -> Self {
         Self(index)
     }
+
+    #[must_use]
+    pub(crate) const fn index(self) -> pool::Index {
+        self.0
+    }
 }
 
 impl fmt::Display for Dump<'_, Ident> {
@@ -27,6 +32,11 @@ impl Type {
     #[must_use]
     pub const fn new(index: pool::Index) -> Self {
         Self(index)
+    }
+
+    #[must_use]
+    pub(crate) const fn index(self) -> pool::Index {
+        self.0
     }
 }
 

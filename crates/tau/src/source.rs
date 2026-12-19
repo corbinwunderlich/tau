@@ -2,6 +2,8 @@ use core::ops::{Deref, Range};
 
 use alloc::{boxed::Box, vec::Vec};
 
+use crate::hir;
+
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct Pos {
     pub offset: u32,
@@ -44,6 +46,11 @@ impl Span {
     pub const fn between(start: Self, end: Self) -> Self {
         Self::new(start.start, end.end)
     }
+
+    #[must_use]
+    pub const fn to(self, end: Self) -> Self {
+        Self::between(self, end)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -70,6 +77,10 @@ impl<T> Spanned<T> {
 
     pub const fn span(&self) -> Span {
         self.1
+    }
+
+    pub fn typed(self, ty: hir::Type) -> hir::Typed<T> {
+        hir::Typed(self.0, ty, self.1)
     }
 }
 
