@@ -1,0 +1,611 @@
+mod common;
+
+use annotate_snippets::{Renderer, renderer::DecorStyle};
+use expect_test::expect;
+use indoc::indoc;
+use tau::{ast::Dump, diagnostics::renderer::AnnotateSnippetsRenderer};
+
+use crate::common::analyze;
+
+fn dump<'src>(text: impl Into<&'src str>) -> String {
+    let (_, program, pool, map, diagnostics) = analyze(text);
+    format!(
+        "{}\n---\n{}",
+        Dump::new(&program, &pool),
+        diagnostics
+            .render(
+                map,
+                &pool,
+                &AnnotateSnippetsRenderer::new(Renderer::plain().decor_style(DecorStyle::Unicode))
+            )
+            .into_iter()
+            .map(|render| format!("{render}\n"))
+            .collect::<Box<str>>()
+    )
+}
+
+#[test]
+fn globals() {
+    expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block)) entry (function 0))
+        ---
+        error[global_var_must_be_initialized]: global variable `i` must be initialized
+          ╭▸ :1:1
+          │
+        1 │ var i Int
+          │ ━
+          │
+          ╰ note: global variables cannot be left uninitialized
+    "#]]
+    .assert_eq(&dump("var i Int"));
+
+    expect![[r#"
+        (program (global i = (integer 1):Int) (function $entrypoint (sig () -> Unit) (block)) entry (function 0))
+        ---
+    "#]]
+    .assert_eq(&dump("var i Int = 1"));
+
+    expect![[r#"
+        (program (global i = (integer 1):Int) (function $entrypoint (sig () -> Unit) (block (assign (global 0) = (integer 2):Int))) entry (function 0))
+        ---
+    "#]]
+    .assert_eq(&dump("var i Int = 1; i = 2"));
+
+    expect![[r#"
+        (program (global i = (integer 1):Int) (function $entrypoint (sig () -> Unit) (block (block (assign (global 0) = (integer 2):Int)):Unit)) entry (function 0))
+        ---
+    "#]]
+    .assert_eq(&dump("var i Int = 1; { i = 2 }"));
+
+    expect![[r#"
+        (program (global i = (integer 1):Int) (function $entrypoint (sig () -> Unit) (block)) entry (function 0))
+        ---
+        error[cannot_shadow_in_same_scope]: variable `i` is declared more than once in this scope
+          ╭▸ :1:1
+          │
+        1 │ var i Int = 1; var i Int = 2
+          │ ━
+          │
+          ╰ note: variables cannot be shadowed in the same scope
+    "#]]
+    .assert_eq(&dump("var i Int = 1; var i Int = 2"));
+}
+
+#[test]
+fn shadowing() {
+    expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block (block (var (local 0)) (block (var (local 1))):Unit):Unit)) entry (function 0))
+        ---
+    "#]]
+    .assert_eq(&dump("{ var i Int; { var i Int; } }"));
+
+    expect![[r#"
+        (program (function f (sig (Int,) -> Unit) (local:Int a) (local:Int a) (block (var (local 1) = (+ (local 0) (integer 1)):Int))) (function $entrypoint (sig () -> Unit) (block)) entry (function 1))
+        ---
+    "#]]
+    .assert_eq(&dump(indoc! {"
+        func f(a Int) {
+            var a Int = a + 1;
+        }
+    "}));
+
+    expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block (block (var (local 0)) (var (local 0))):Unit)) entry (function 0))
+        ---
+        error[cannot_shadow_in_same_scope]: variable `i` is declared more than once in this scope
+          ╭▸ :1:18
+          │
+        1 │ { var i Int; var i Int }
+          │                  ━
+          │
+          ╰ note: variables cannot be shadowed in the same scope
+    "#]]
+    .assert_eq(&dump("{ var i Int; var i Int }"));
+
+    expect![[r#"
+        (program (function f (sig (Int,) -> Unit) (local:Int a) (block)) (function $entrypoint (sig () -> Unit) (block)) entry (function 1))
+        ---
+        error[duplicate_function_name]: function `f` is declared more than once
+          ╭▸ :1:23
+          │
+        1 │ func f(a Int) {} func f(b Int) {}
+          ╰╴                      ━
+    "#]]
+    .assert_eq(&dump("func f(a Int) {} func f(b Int) {}"));
+}
+
+#[test]
+fn scoping() {
+    expect![[r#"
+        (program (function f (sig (Int,) -> Unit) (local:Int a) (block)) (function $entrypoint (sig () -> Unit) (block (block (var (local 0))):Unit (call (function 0) ((error))):Int)) entry (function 1))
+        ---
+        error[undeclared_variable]: variable `i` has not been declared
+          ╭▸ :1:1
+          │
+        1 │ func f(a Int) {}; { var i Int }; f(i)
+          ╰╴━
+    "#]]
+    .assert_eq(&dump("func f(a Int) {}; { var i Int }; f(i)"));
+}
+
+#[test]
+fn type_resolution() {
+    expect![[r#"
+        (program (global i = (integer 0):Int) (function $entrypoint (sig () -> Unit) (block)) entry (function 0))
+        ---
+    "#]]
+    .assert_eq(&dump("var i Int = 0"));
+
+    expect![[r#"
+        (program (global i = (bool false):Bool) (function $entrypoint (sig () -> Unit) (block)) entry (function 0))
+        ---
+        error[unexpected_type]: expected type Int, found Bool
+          ╭▸ :1:13
+          │
+        1 │ var i Int = false
+          ╰╴            ━━━━━
+    "#]]
+    .assert_eq(&dump("var i Int = false"));
+
+    expect![[r#"
+        (program (global b = (bool false):Bool) (function $entrypoint (sig () -> Unit) (block)) entry (function 0))
+        ---
+    "#]]
+    .assert_eq(&dump("var b Bool = false"));
+
+    expect![[r#"
+        (program (global b = (integer 0):Int) (function $entrypoint (sig () -> Unit) (block)) entry (function 0))
+        ---
+        error[unexpected_type]: expected type Bool, found Int
+          ╭▸ :1:14
+          │
+        1 │ var b Bool = 0
+          ╰╴             ━
+    "#]]
+    .assert_eq(&dump("var b Bool = 0"));
+
+    expect![[r#"
+        (program (global s = (string "string"):Str) (function $entrypoint (sig () -> Unit) (block)) entry (function 0))
+        ---
+    "#]]
+    .assert_eq(&dump(r#"var s Str = "string""#));
+
+    expect![[r#"
+        (program (global s = (integer 1):Int) (function $entrypoint (sig () -> Unit) (block)) entry (function 0))
+        ---
+        error[unexpected_type]: expected type Str, found Int
+          ╭▸ :1:13
+          │
+        1 │ var s Str = 1
+          ╰╴            ━
+    "#]]
+    .assert_eq(&dump("var s Str = 1"));
+
+    expect![[r#"
+        (program (global u = (integer 0):Int) (function $entrypoint (sig () -> Unit) (block)) entry (function 0))
+        ---
+        error[unknown_type]: unknown type `Unit`
+          ╭▸ :1:1
+          │
+        1 │ var u Unit = 0
+          ╰╴━
+    "#]]
+    .assert_eq(&dump("var u Unit = 0"));
+
+    expect![[r#"
+        (program (global n = (integer 0):Int) (function $entrypoint (sig () -> Unit) (block)) entry (function 0))
+        ---
+        error[unknown_type]: unknown type `Never`
+          ╭▸ :1:1
+          │
+        1 │ var n Never = 0
+          ╰╴━
+    "#]]
+    .assert_eq(&dump("var n Never = 0"));
+}
+
+#[test]
+fn assign() {
+    expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block (block (var (local 0)) (assign (local 0) = (integer 0):Int)):Unit)) entry (function 0))
+        ---
+    "#]]
+    .assert_eq(&dump("{ var i Int; i = 0; }"));
+
+    expect![[r#"
+        (program (function f (sig () -> Unit) (block)) (function $entrypoint (sig () -> Unit) (block (assign (error) = (integer 2):Int))) entry (function 1))
+        ---
+        error[value_is_not_assignable]: values cannot be assigned to type `Fn`
+          ╭▸ :1:14
+          │
+        1 │ func f() {}; f = 2;
+          ╰╴             ━
+    "#]]
+    .assert_eq(&dump("func f() {}; f = 2;"));
+
+    expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block (assign (error) = (integer 2):Int))) entry (function 0))
+        ---
+        error[invalid_assignment]: invalid assignment
+          ╭▸ :1:1
+          │
+        1 │ 1 = 2
+          ╰╴━━━━━
+    "#]]
+    .assert_eq(&dump("1 = 2"));
+
+    expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block (assign (error) = (integer 0):Int))) entry (function 0))
+        ---
+        error[undeclared_variable]: variable `i` has not been declared
+          ╭▸ :1:1
+          │
+        1 │ i = 0
+          ╰╴━
+    "#]]
+    .assert_eq(&dump("i = 0"));
+
+    expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block (block (var (local 0)) (assign (local 0) = (bool true):Bool)):Unit)) entry (function 0))
+        ---
+        error[unexpected_type]: expected type Int, found Bool
+          ╭▸ :1:18
+          │
+        1 │ { var i Int; i = true }
+          ╰╴                 ━━━━
+    "#]]
+    .assert_eq(&dump("{ var i Int; i = true }"));
+}
+
+#[test]
+fn branching() {
+    expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block (if (branch if (bool true) then (block))):Unit)) entry (function 0))
+        ---
+    "#]]
+    .assert_eq(&dump("if true {}"));
+
+    expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block (if (branch if (integer 0) then (block))):Unit)) entry (function 0))
+        ---
+        error[unexpected_type]: expected type Bool, found Int
+          ╭▸ :1:4
+          │
+        1 │ if 0 {}
+          ╰╴   ━
+    "#]]
+    .assert_eq(&dump("if 0 {}"));
+
+    expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block (if (branch if (bool true) then (block (return)))):Unit)) entry (function 0))
+        ---
+    "#]]
+    .assert_eq(&dump("if true { return }"));
+
+    expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block (if (branch if (bool true) then (block (integer 0):Int)) else (block (integer 1):Int)):Int)) entry (function 0))
+        ---
+    "#]]
+    .assert_eq(&dump("if true { 0 } else { 1 }"));
+
+    expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block (if (branch if (bool true) then (block (return))) else (block (return))):Never)) entry (function 0))
+        ---
+    "#]]
+    .assert_eq(&dump("if true { return } else { return }"));
+}
+
+#[test]
+fn loops() {
+    expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block (while (bool true) (block)):Unit)) entry (function 0))
+        ---
+    "#]]
+    .assert_eq(&dump("while true {}"));
+
+    expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block (while (integer 0) (block)):Unit)) entry (function 0))
+        ---
+        error[unexpected_type]: expected type Bool, found Int
+          ╭▸ :1:7
+          │
+        1 │ while 0 {}
+          ╰╴      ━
+    "#]]
+    .assert_eq(&dump("while 0 {}"));
+}
+
+#[test]
+fn logical() {
+    expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block (and (bool true) (bool false)):Bool)) entry (function 0))
+        ---
+    "#]]
+    .assert_eq(&dump("true and false"));
+
+    expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block (and (bool true) (integer 0)):Bool)) entry (function 0))
+        ---
+        error[unexpected_type]: expected type Bool, found Int
+          ╭▸ :1:10
+          │
+        1 │ true and 0
+          ╰╴         ━
+    "#]]
+    .assert_eq(&dump("true and 0"));
+}
+
+#[test]
+fn not() {
+    expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block (not (bool true)):Bool)) entry (function 0))
+        ---
+    "#]]
+    .assert_eq(&dump("not true"));
+
+    expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block (not (integer 0)):Bool)) entry (function 0))
+        ---
+        error[unexpected_type]: expected type Bool, found Int
+          ╭▸ :1:5
+          │
+        1 │ not 0
+          ╰╴    ━
+    "#]]
+    .assert_eq(&dump("not 0"));
+}
+
+#[test]
+fn comparison() {
+    expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block (== (integer 1) (integer 2)):Bool)) entry (function 0))
+        ---
+    "#]]
+    .assert_eq(&dump("1 == 2"));
+
+    expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block (== (bool true) (bool false)):Bool)) entry (function 0))
+        ---
+    "#]]
+    .assert_eq(&dump("true == false"));
+
+    expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block (< (bool true) (bool false)):Bool)) entry (function 0))
+        ---
+        error[cannot_use_relational_ops_here]: relational operators such as `<` and `>=` cannot be used here
+          ╭▸ :1:8
+          │
+        1 │ true < false
+          │        ━━━━━
+          │
+          ╰ note: only equality operators such as `==` and `!=` can be used here
+    "#]]
+    .assert_eq(&dump("true < false"));
+
+    expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block (== (string "first") (string "second")):Bool)) entry (function 0))
+        ---
+    "#]]
+    .assert_eq(&dump(r#""first" == "second""#));
+
+    expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block (<= (string "first") (string "second")):Bool)) entry (function 0))
+        ---
+        error[cannot_use_relational_ops_here]: relational operators such as `<` and `>=` cannot be used here
+          ╭▸ :1:12
+          │
+        1 │ "first" <= "second"
+          │            ━━━━━━━━
+          │
+          ╰ note: only equality operators such as `==` and `!=` can be used here
+    "#]]
+    .assert_eq(&dump(r#""first" <= "second""#));
+
+    expect![[r#"
+        (program (function f (sig () -> Unit) (block)) (function $entrypoint (sig () -> Unit) (block (== (function 0) (bool true)):Bool)) entry (function 1))
+        ---
+        error[cannot_compare_type]: type `Fn` cannot be compared
+          ╭▸ :1:14
+          │
+        1 │ func f() {}; f == true
+          ╰╴             ━
+        error[unexpected_type]: expected type Fn, found Bool
+          ╭▸ :1:19
+          │
+        1 │ func f() {}; f == true
+          ╰╴                  ━━━━
+    "#]]
+    .assert_eq(&dump("func f() {}; f == true"));
+}
+
+#[test]
+fn sum() {
+    expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block (+ (integer 1) (integer 2)):Int)) entry (function 0))
+        ---
+    "#]]
+    .assert_eq(&dump("1 + 2"));
+
+    expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block (- (integer 1) (integer 2)):Int)) entry (function 0))
+        ---
+    "#]]
+    .assert_eq(&dump("1 - 2"));
+
+    expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block (concat (string "first") (string "second")):Str)) entry (function 0))
+        ---
+    "#]]
+    .assert_eq(&dump(r#""first" + "second""#));
+
+    expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block (concat (string "first") (string "second")):Str)) entry (function 0))
+        ---
+        error[strings_cannot_be_subtracted]: strings cannot be subtracted from each other
+          ╭▸ :1:11
+          │
+        1 │ "first" - "second"
+          │           ━━━━━━━━
+          │
+          ╰ note: strings can only be concatenated (added) together
+    "#]]
+    .assert_eq(&dump(r#""first" - "second""#));
+
+    expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block (+ (integer 0) (bool false)):Int)) entry (function 0))
+        ---
+        error[unexpected_type]: expected type Int, found Bool
+          ╭▸ :1:5
+          │
+        1 │ 0 + false
+          ╰╴    ━━━━━
+    "#]]
+    .assert_eq(&dump("0 + false"));
+
+    expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block (error):{Error})) entry (function 0))
+        ---
+        error[unexpected_type]: expected type Int, found Bool
+          ╭▸ :1:1
+          │
+        1 │ false + 0
+          ╰╴━━━━━
+    "#]]
+    .assert_eq(&dump("false + 0"));
+}
+
+#[test]
+fn product() {
+    expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block (* (integer 1) (integer 2)):Int)) entry (function 0))
+        ---
+    "#]]
+    .assert_eq(&dump("1 * 2"));
+
+    expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block (* (bool true) (bool false)):Int)) entry (function 0))
+        ---
+        error[unexpected_type]: expected type Int, found Bool
+          ╭▸ :1:1
+          │
+        1 │ true * false
+          ╰╴━━━━
+    "#]]
+    .assert_eq(&dump("true * false"));
+
+    expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block (* (integer 0) (bool false)):Int)) entry (function 0))
+        ---
+        error[unexpected_type]: expected type Int, found Bool
+          ╭▸ :1:5
+          │
+        1 │ 0 * false
+          ╰╴    ━━━━━
+    "#]]
+    .assert_eq(&dump("0 * false"));
+}
+
+#[test]
+fn negation() {
+    expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block (negate (integer 1)):Int)) entry (function 0))
+        ---
+    "#]]
+    .assert_eq(&dump("-1"));
+
+    expect![[r#"
+        (program (global i = (integer 1):Int) (function $entrypoint (sig () -> Unit) (block (negate (global 0)):Int)) entry (function 0))
+        ---
+    "#]]
+    .assert_eq(&dump("var i Int = 1; -i"));
+
+    expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block (negate (bool true)):Int)) entry (function 0))
+        ---
+        error[unexpected_type]: expected type Int, found Bool
+          ╭▸ :1:2
+          │
+        1 │ -true
+          ╰╴ ━━━━
+    "#]]
+    .assert_eq(&dump("-true"));
+}
+
+#[test]
+fn power() {
+    expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block (** (integer 2) (integer 2)):Int)) entry (function 0))
+        ---
+    "#]]
+    .assert_eq(&dump("2 ** 2"));
+
+    expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block (** (bool true) (integer 1)):Int)) entry (function 0))
+        ---
+        error[unexpected_type]: expected type Int, found Bool
+          ╭▸ :1:1
+          │
+        1 │ true ** 1
+          ╰╴━━━━
+    "#]]
+    .assert_eq(&dump("true ** 1"));
+
+    expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block (** (integer 1) (bool true)):Int)) entry (function 0))
+        ---
+        error[unexpected_type]: expected type Int, found Bool
+          ╭▸ :1:6
+          │
+        1 │ 1 ** true
+          ╰╴     ━━━━
+    "#]]
+    .assert_eq(&dump("1 ** true"));
+}
+
+#[test]
+fn call() {
+    expect![[r#"
+        (program (function f (sig (Int,) -> Unit) (local:Int a) (block)) (function $entrypoint (sig () -> Unit) (block (call (function 0) ((integer 1))):Int)) entry (function 1))
+        ---
+    "#]]
+    .assert_eq(&dump("func f(a Int) {}; f(1)"));
+
+    expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block (call (error)):Int)) entry (function 0))
+        ---
+        error[undeclared_variable]: variable `f` has not been declared
+          ╭▸ :1:1
+          │
+        1 │ f(1)
+          ╰╴━
+    "#]]
+    .assert_eq(&dump("f(1)"));
+
+    expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block (call (integer 1)):Int)) entry (function 0))
+        ---
+        error[non_callable_type]: type `Int` is not callable
+          ╭▸ :1:1
+          │
+        1 │ 1(1)
+          ╰╴━
+    "#]]
+    .assert_eq(&dump("1(1)"));
+
+    expect![[r#"
+        (program (function f (sig (Int,Int,) -> Unit) (local:Int a) (local:Int b) (block)) (function $entrypoint (sig () -> Unit) (block (call (function 0) ((integer 1), (integer 2))):Int)) entry (function 1))
+        ---
+    "#]]
+    .assert_eq(&dump("func f(a Int, b Int) {}; f(1, 2)"));
+
+    expect![[r#"
+        (program (function f (sig (Int,) -> Unit) (local:Int a) (block)) (function $entrypoint (sig () -> Unit) (block (call (function 0) ((integer 1))):Int)) entry (function 1))
+        ---
+        error[wrong_number_of_args]: expected 1 arguments, found 2 arguments
+          ╭▸ :1:19
+          │
+        1 │ func f(a Int) {}; f(1, 2)
+          ╰╴                  ━
+    "#]]
+    .assert_eq(&dump("func f(a Int) {}; f(1, 2)"));
+}

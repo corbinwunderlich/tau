@@ -146,6 +146,12 @@ pub struct Global<'a> {
     pub init: &'a Typed<Expr<'a>>,
 }
 
+impl Ty for Global<'_> {
+    fn ty(&self) -> Type {
+        self.init.ty()
+    }
+}
+
 impl fmt::Display for Dump<'_, Global<'_>> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(

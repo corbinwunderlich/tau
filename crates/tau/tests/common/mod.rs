@@ -1,7 +1,9 @@
 use bumpalo::Bump;
 use tau::{
+    analyzer::Analyzer,
     ast::Ast,
     diagnostics::DiagnosticEngine,
+    hir::Program,
     lexer::{
         Lex, Lexer,
         pool::{self, Pool},
@@ -80,4 +82,24 @@ pub fn parse<'src>(
     let ast = parser.parse();
 
     (arena, ast, map, diagnostics)
+}
+
+pub fn analyze<'src>(
+    text: impl Into<&'src str>,
+) -> (
+    &'static Bump,
+    Program<'static>,
+    Pool<pool::Resolved<'static>>,
+    &'src source::Map<'src>,
+    &'static mut DiagnosticEngine<'static>,
+) {
+    let (arena, map, entry, diagnostics) = new_entry_and_diagnostics(text);
+
+    let lexer = Lexer::new(entry, arena, diagnostics);
+    let parser = Parser::new(lexer, arena, diagnostics);
+    let ast = parser.parse();
+    let analyzer = Analyzer::new(arena, diagnostics, &ast);
+    let program = analyzer.analyze();
+
+    (arena, program, ast.pool, map, diagnostics)
 }

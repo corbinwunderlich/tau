@@ -72,10 +72,12 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
             })
             .enumerate()
         {
-            if self
-                .declare_function(function.ident.index(), FunctionId::new(index as u32))
-                .is_err()
+            if let Err(diagnostic) =
+                self.declare_function(function.ident.index(), FunctionId::new(index as u32))
             {
+                diagnostic.attach_span(function.ident.span());
+                self.diags.emit(diagnostic);
+
                 continue;
             }
 
@@ -104,10 +106,12 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
             })
             .enumerate()
         {
-            let Some(init) = var
-                .definition
-                .map(|expr| self.arena.alloc(self.analyze_expr(expr)))
-            else {
+            let Some(init) = var.definition.map(|expr| {
+                let expr = self.arena.alloc(self.analyze_expr(expr));
+                self.expect_ty(self.resolve_ty(var.ty.index()), &expr);
+
+                expr
+            }) else {
                 self.diags
                     .create_and_emit(GlobalVarMustBeInitialized::new(var.ident.index()));
 
@@ -179,6 +183,7 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
         let mut stmts = BumpVec::new_in(self.arena);
 
         stmts.extend(self.ast.nodes.iter().filter_map(|item| match item {
+            Spanned(ast::Item::Stmt(Spanned(ast::Stmt::VarDecl(_), _)), _) => None,
             Spanned(ast::Item::Stmt(stmt), _) => self.analyze_stmt(stmt),
             _ => None,
         }));
@@ -329,7 +334,7 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
             self.diags.emit(diagnostic);
         }
 
-        let id = LocalId::new(self.locals.len() as u32 - 1);
+        let id = LocalId::new(self.locals.len().saturating_sub(1) as u32);
         let init = var.definition.map(|expr| {
             let expr = self.analyze_expr(expr);
             self.expect_ty(ty, &expr);
@@ -448,7 +453,7 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
                 .typed(hir::Type::Int),
             &Spanned(ast::Expr::Bool(value), span) => Self::analyze_bool(value)
                 .spanned(span)
-                .typed(hir::Type::Int),
+                .typed(hir::Type::Bool),
         }
     }
 
@@ -722,10 +727,8 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
 
     fn analyze_ident(&self, ident: ast::Ident) -> (hir::Expr<'arena>, hir::Type) {
         match self.resolve_binding(ident.index()) {
-            Some(Binding::Local(id)) => (hir::Expr::Local(id), self.locals[id.index()].ty),
-            Some(Binding::Global(id)) => {
-                (hir::Expr::Global(id), self.globals[id.index()].init.ty())
-            }
+            Some(Binding::Local(id)) => (hir::Expr::Local(id), self.locals[id.index()].ty()),
+            Some(Binding::Global(id)) => (hir::Expr::Global(id), self.globals[id.index()].ty()),
             Some(Binding::Function(id)) => (hir::Expr::Function(id), hir::Type::Fn(id)),
             None => {
                 self.diags
