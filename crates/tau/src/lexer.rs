@@ -190,7 +190,7 @@ impl<'arena, 'src, 'd, 'diag> Lexer<'arena, 'src, 'd, 'diag> {
                 .create(MisplacedUnderscoreInIntegerLiteral::new()));
         }
 
-        let Ok(value) = u64::from_str_radix(&body.replace('_', ""), base.radix()) else {
+        let Ok(value) = i64::from_str_radix(&body.replace('_', ""), base.radix()) else {
             return Err(self.diags.create(IntegerLiteralTooLarge::new()));
         };
 

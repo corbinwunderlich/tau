@@ -800,7 +800,7 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
         hir::Expr::String(index)
     }
 
-    const fn analyze_integer(integer: u64) -> hir::Expr<'arena> {
+    const fn analyze_integer(integer: i64) -> hir::Expr<'arena> {
         hir::Expr::Integer(integer)
     }
 

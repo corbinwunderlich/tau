@@ -26,7 +26,7 @@ pub enum Expr<'a> {
     Global(GlobalId),
     Function(FunctionId),
     String(pool::Index),
-    Integer(u64),
+    Integer(i64),
     Bool(bool),
     Error,
 }

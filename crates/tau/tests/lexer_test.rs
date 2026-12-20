@@ -284,18 +284,18 @@ fn integer_literal() {
     .assert_eq(&dump("0b22"));
 
     expect![[r#"
-        0..19 Invalid
-        19..19 Eof
+        0..18 Invalid
+        18..18 Eof
         ---
         error[integer_literal_too_large]: integer literal is too large
           ╭▸ :1:1
           │
-        1 │ 0x10000000000000000
-          │ ━━━━━━━━━━━━━━━━━━━
+        1 │ 0x8000000000000000
+          │ ━━━━━━━━━━━━━━━━━━
           │
-          ╰ note: integer literals must fit in an unsigned 64-bit integer, and thus have a max size of 2^64 - 1
+          ╰ note: integer literals must fit in a signed 64-bit integer, and thus have a max size of 2^63 - 1
     "#]]
-    .assert_eq(&dump("0x10000000000000000"));
+    .assert_eq(&dump("0x8000000000000000"));
 }
 
 #[test]

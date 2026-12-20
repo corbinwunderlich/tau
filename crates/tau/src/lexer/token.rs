@@ -48,7 +48,7 @@ pub enum Token {
     Type(pool::Index),
 
     String(pool::Index),
-    Integer(u64),
+    Integer(i64),
 
     Eof,
     Invalid,

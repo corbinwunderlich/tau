@@ -23,7 +23,7 @@ pub enum Expr<'a> {
     Call(Call<'a>),
     Ident(Ident),
     String(pool::Index),
-    Integer(u64),
+    Integer(i64),
     Bool(bool),
 }
 

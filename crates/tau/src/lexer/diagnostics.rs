@@ -108,7 +108,7 @@ pub struct MisplacedUnderscoreInIntegerLiteral {
     severity = Error,
     code = "integer_literal_too_large",
     msg = "integer literal is too large",
-    note = "integer literals must fit in an unsigned 64-bit integer, and thus have a max size of 2^64 - 1"
+    note = "integer literals must fit in a signed 64-bit integer, and thus have a max size of 2^63 - 1"
 )]
 pub struct IntegerLiteralTooLarge {
     span: source::Span,
