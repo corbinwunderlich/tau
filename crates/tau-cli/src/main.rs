@@ -13,32 +13,47 @@ use tau::{
 
 mod cli;
 
-fn main() -> Result<ExitCode> {
+fn main() -> ExitCode {
     let args = cli::parse_args();
 
     match args.command {
         cli::Command::Check { paths } => {
             let mut map = source::Map::new();
 
-            let ids: Box<[_]> = paths
+            let ids: Box<[Result<_>]> = paths
                 .iter()
                 .map(|path| {
-                    let text = Box::leak(fs::read_to_string(path)?.into_boxed_str());
+                    let text = Box::leak(
+                        fs::read_to_string(path)
+                            .with_context(|| {
+                                format!("Failed to read source file: {}", path.display())
+                            })?
+                            .into_boxed_str(),
+                    );
 
                     Ok(map.add(
                         path.to_str()
-                            .context("non utf-8 file names are not allowed")?,
+                            .context("Non UTF-8 file names are not allowed")?,
                         &*text,
                     ))
                 })
-                .collect::<Result<_>>()?;
-
-            let mut errors: u32 = 0;
+                .collect();
 
             let renderer =
                 AnnotateSnippetsRenderer::new(Renderer::styled().decor_style(DecorStyle::Unicode));
 
+            let mut rendered_diagnostics = Vec::new();
+
             for id in ids {
+                let id = match id {
+                    Ok(id) => id,
+                    Err(err) => {
+                        anstream::eprintln!("{err:#}");
+
+                        continue;
+                    }
+                };
+
                 let arena = Bump::new();
                 let diagnostics = DiagnosticEngine::new(&arena);
 
@@ -52,20 +67,21 @@ fn main() -> Result<ExitCode> {
                     let _ = analyzer.analyze();
                 }
 
-                let rendered_diagnostics = diagnostics.render(&map, &ast.pool, &renderer);
-
-                for render in rendered_diagnostics {
-                    errors += 1;
-
-                    anstream::println!("{}", render);
-                }
+                rendered_diagnostics
+                    .extend_from_slice(&diagnostics.render(&map, &ast.pool, &renderer));
             }
 
-            if errors == 0 {
-                return Ok(ExitCode::SUCCESS);
+            let has_errors = !rendered_diagnostics.is_empty();
+
+            for render in rendered_diagnostics {
+                anstream::eprintln!("{render}");
             }
 
-            Ok(ExitCode::FAILURE)
+            if has_errors {
+                return ExitCode::SUCCESS;
+            }
+
+            ExitCode::FAILURE
         }
     }
 }
