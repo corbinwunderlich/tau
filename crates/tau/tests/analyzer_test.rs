@@ -30,10 +30,10 @@ fn globals() {
         (program (function $entrypoint (sig () -> Unit) (block)) entry (function 0))
         ---
         error[global_var_must_be_initialized]: global variable `i` must be initialized
-          ╭▸ :1:1
+          ╭▸ :1:5
           │
         1 │ var i Int
-          │ ━
+          │     ━
           │
           ╰ note: global variables cannot be left uninitialized
     "#]]
@@ -120,10 +120,10 @@ fn scoping() {
         (program (function f (sig (Int,) -> Unit) (local:Int a) (block)) (function $entrypoint (sig () -> Unit) (block (block (var (local 0))):Unit (call (function 0) ((error))):Unit)) entry (function 1))
         ---
         error[undeclared_variable]: variable `i` has not been declared
-          ╭▸ :1:1
+          ╭▸ :1:36
           │
         1 │ func f(a Int) {}; { var i Int }; f(i)
-          ╰╴━
+          ╰╴                                   ━
     "#]]
     .assert_eq(&dump("func f(a Int) {}; { var i Int }; f(i)"));
 }
@@ -185,10 +185,10 @@ fn type_resolution() {
         (program (global u = (integer 0):Int) (function $entrypoint (sig () -> Unit) (block)) entry (function 0))
         ---
         error[unknown_type]: unknown type `Unit`
-          ╭▸ :1:1
+          ╭▸ :1:7
           │
         1 │ var u Unit = 0
-          ╰╴━
+          ╰╴      ━━━━
     "#]]
     .assert_eq(&dump("var u Unit = 0"));
 
@@ -196,10 +196,10 @@ fn type_resolution() {
         (program (global n = (integer 0):Int) (function $entrypoint (sig () -> Unit) (block)) entry (function 0))
         ---
         error[unknown_type]: unknown type `Never`
-          ╭▸ :1:1
+          ╭▸ :1:7
           │
         1 │ var n Never = 0
-          ╰╴━
+          ╰╴      ━━━━━
     "#]]
     .assert_eq(&dump("var n Never = 0"));
 }

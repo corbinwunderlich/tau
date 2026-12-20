@@ -140,14 +140,11 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
                 function.ident.index(),
                 hir::FnSig {
                     params: self.arena.alloc_slice_fill_iter(
-                        function
-                            .params
-                            .iter()
-                            .map(|&(_, ty)| self.resolve_ty(ty.index())),
+                        function.params.iter().map(|&(_, ty)| self.resolve_ty(ty)),
                     ),
                     ret: function
                         .ret
-                        .map_or(hir::Type::Unit, |ty| self.resolve_ty(ty.index())),
+                        .map_or(hir::Type::Unit, |ty| self.resolve_ty(ty)),
                 },
             ));
         }
@@ -160,12 +157,15 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
         }) {
             let Some(init) = var.definition.map(|expr| {
                 let expr = self.arena.alloc(self.analyze_expr(expr));
-                self.expect_ty(self.resolve_ty(var.ty.index()), expr);
+                self.expect_ty(self.resolve_ty(var.ty), expr);
 
                 expr
             }) else {
                 self.diags
-                    .create_and_emit(GlobalVarMustBeInitialized::new(var.ident.index()));
+                    .create_and_emit(GlobalVarMustBeInitialized::new_spanned(
+                        var.ident.index(),
+                        var.ident.span(),
+                    ));
 
                 continue;
             };
@@ -222,11 +222,10 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
                 let ident = decl.params[i].0;
                 let ty = signature.params[i];
 
-                if self
-                    .body
-                    .declare_local(self.diags, ident.index(), ty)
-                    .is_err()
-                {
+                if let Err(diagnostic) = self.body.declare_local(self.diags, ident.index(), ty) {
+                    diagnostic.attach_span(ident.span());
+                    self.diags.emit(diagnostic);
+
                     break;
                 }
             }
@@ -315,13 +314,14 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
         None
     }
 
-    fn resolve_ty(&self, index: pool::Index) -> hir::Type {
-        match index {
+    fn resolve_ty(&self, ty: Spanned<ast::Type>) -> hir::Type {
+        match ty.index() {
             builtin::INT => hir::Type::Int,
             builtin::BOOL => hir::Type::Bool,
             builtin::STR => hir::Type::Str,
             _ => {
-                self.diags.create_and_emit(UnknownType::new(index));
+                self.diags
+                    .create_and_emit(UnknownType::new_spanned(ty.index(), ty.span()));
 
                 hir::Type::Error
             }
@@ -360,7 +360,7 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
     }
 
     fn analyze_var_decl(&mut self, var: &ast::VarDecl<'ast>) -> hir::VarDecl<'arena> {
-        let ty = self.resolve_ty(var.ty.index());
+        let ty = self.resolve_ty(var.ty);
 
         let id = match self.body.declare_local(self.diags, var.ident.index(), ty) {
             Ok(id) => id,
@@ -482,7 +482,7 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
                 hir::Expr::Call(call).spanned(*span).typed(ty)
             }
             &Spanned(ast::Expr::Ident(ident), span) => {
-                let (expr, ty) = self.analyze_ident(ident);
+                let (expr, ty) = self.analyze_ident(ident.spanned(span));
 
                 expr.spanned(span).typed(ty)
             }
@@ -774,14 +774,14 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
         )
     }
 
-    fn analyze_ident(&self, ident: ast::Ident) -> (hir::Expr<'arena>, hir::Type) {
+    fn analyze_ident(&self, ident: Spanned<ast::Ident>) -> (hir::Expr<'arena>, hir::Type) {
         match self.resolve_binding(ident.index()) {
             Some(Binding::Local(id)) => (hir::Expr::Local(id), self.body.locals[id.index()].ty()),
             Some(Binding::Global(id)) => (hir::Expr::Global(id), self.globals[id.index()].ty()),
             Some(Binding::Function(id)) => (hir::Expr::Function(id), hir::Type::Fn(id)),
             None => {
                 self.diags
-                    .create_and_emit(UndeclaredVariable::new(ident.index()));
+                    .create_and_emit(UndeclaredVariable::new_spanned(ident.index(), ident.span()));
 
                 (hir::Expr::Error, hir::Type::Error)
             }
