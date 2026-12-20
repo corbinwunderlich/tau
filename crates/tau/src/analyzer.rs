@@ -34,6 +34,7 @@ pub struct Analyzer<'arena, 'ast, 'd, 'diag> {
 
     scopes: Vec<HashMap<pool::Index, Binding>>,
     locals: Vec<hir::Local>,
+    ret: hir::Type,
 
     sigs: Vec<hir::FnSig<'arena>>,
     globals: BumpVec<'arena, hir::Global<'arena>>,
@@ -55,6 +56,7 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
 
             scopes: vec![HashMap::default()],
             locals: Vec::new(),
+            ret: hir::Type::Unit,
 
             sigs: Vec::new(),
             globals: BumpVec::new_in(arena),
@@ -148,6 +150,8 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
             let decl = decls[index];
             let signature = self.sigs[index];
 
+            self.ret = signature.ret;
+
             self.enter_scope();
 
             for i in 0..signature.params.len() {
@@ -180,6 +184,8 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
     }
 
     fn create_entrypoint(&mut self) -> hir::Function<'arena> {
+        self.ret = hir::Type::Unit;
+
         let mut stmts = BumpVec::new_in(self.arena);
 
         stmts.extend(self.ast.nodes.iter().filter_map(|item| match item {
@@ -509,7 +515,12 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
         let stmts = stmts.into_bump_slice();
 
         let ret = block.ret.as_ref().map(|ast::Return(expr)| hir::Return {
-            value: expr.map(|expr| &*self.arena.alloc(self.analyze_expr(expr))),
+            value: expr.map(|expr| {
+                let expr = &*self.arena.alloc(self.analyze_expr(expr));
+                self.expect_ty(self.ret, expr);
+
+                expr
+            }),
         });
 
         self.exit_scope();

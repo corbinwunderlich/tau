@@ -205,6 +205,26 @@ fn type_resolution() {
 }
 
 #[test]
+fn functions() {
+    expect![[r#"
+        (program (function f (sig (Int,) -> Int) (local:Int a) (block (return (+ (local 0) (integer 1)):Int))) (function $entrypoint (sig () -> Unit) (block)) entry (function 1))
+        ---
+    "#]]
+    .assert_eq(&dump("func f(a Int) Int { return a + 1 }"));
+
+    expect![[r#"
+        (program (function f (sig () -> Int) (block (return (bool true):Bool))) (function $entrypoint (sig () -> Unit) (block)) entry (function 1))
+        ---
+        error[unexpected_type]: expected type Int, found Bool
+          ╭▸ :1:23
+          │
+        1 │ func f() Int { return true }
+          ╰╴                      ━━━━
+    "#]]
+    .assert_eq(&dump("func f() Int { return true }"));
+}
+
+#[test]
 fn assign() {
     expect![[r#"
         (program (function $entrypoint (sig () -> Unit) (block (block (var (local 0)) (assign (local 0) = (integer 0):Int)):Unit)) entry (function 0))
