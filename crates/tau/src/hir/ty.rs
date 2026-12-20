@@ -1,6 +1,7 @@
 use core::{fmt, ops::Deref};
 
 use crate::{
+    ast::Dump,
     hir::FunctionId,
     source::{self, Spanned},
 };
@@ -89,5 +90,19 @@ impl<T> From<Typed<T>> for Spanned<T> {
 impl<T> Ty for Typed<T> {
     fn ty(&self) -> Type {
         self.1
+    }
+}
+
+impl<'a, T> fmt::Display for Dump<'a, Typed<T>>
+where
+    Dump<'a, T>: fmt::Display,
+{
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "{}:{}",
+            Dump::new(self.node.as_ref(), self.pool),
+            self.node.ty()
+        )
     }
 }

@@ -44,19 +44,19 @@ impl fmt::Display for Dump<'_, Expr<'_>> {
 
                 f.write_str(")")
             }
-            Expr::Not(expr) => {
-                write!(f, "(not {})", Dump::new(*expr, self.pool))
+            &Expr::Not(expr) => {
+                write!(f, "(not {})", Dump::new(expr, self.pool))
             }
             Expr::Comparison(chain) => Dump::new(chain, self.pool).fmt(f),
             Expr::Sum(chain) => Dump::new(chain, self.pool).fmt(f),
             Expr::Product(chain) => Dump::new(chain, self.pool).fmt(f),
-            Expr::Negation(expr) => {
-                write!(f, "(negate {})", Dump::new(*expr, self.pool))
+            &Expr::Negation(expr) => {
+                write!(f, "(negate {})", Dump::new(expr, self.pool))
             }
-            Expr::Power(operands) => {
+            &Expr::Power(operands) => {
                 f.write_str("(**")?;
 
-                for operand in *operands {
+                for operand in operands {
                     write!(f, " {}", Dump::new(operand, self.pool))?;
                 }
 
@@ -64,7 +64,7 @@ impl fmt::Display for Dump<'_, Expr<'_>> {
             }
             Expr::Call(node) => Dump::new(node, self.pool).fmt(f),
             Expr::Ident(ident) => write!(f, "(ident {})", Dump::new(ident, self.pool)),
-            Expr::String(index) => write!(f, r"(string {:?})", self.pool.resolve(*index)),
+            &Expr::String(index) => write!(f, "(string {:?})", self.pool.resolve(index)),
             Expr::Integer(value) => write!(f, "(integer {value})"),
             Expr::Bool(value) => write!(f, "(bool {value})"),
         }

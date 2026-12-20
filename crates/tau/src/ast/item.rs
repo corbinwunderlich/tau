@@ -44,8 +44,8 @@ impl fmt::Display for Dump<'_, FunctionDecl<'_>> {
             )?;
         }
 
-        if let Some(ty) = self.node.ret {
-            write!(f, " {}", Dump::new(&ty, self.pool))?;
+        if let Some(ty) = &self.node.ret {
+            write!(f, " {}", Dump::new(ty, self.pool))?;
         }
 
         write!(f, " {})", Dump::new(self.node.body, self.pool))

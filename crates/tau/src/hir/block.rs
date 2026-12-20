@@ -1,4 +1,7 @@
+use core::fmt;
+
 use crate::{
+    ast::Dump,
     hir::{Expr, Stmt, Ty, Type, Typed},
     source::Spanned,
 };
@@ -18,6 +21,33 @@ impl Ty for Block<'_> {
     }
 }
 
+impl fmt::Display for Dump<'_, Block<'_>> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("(block")?;
+
+        for stmt in self.node.stmts {
+            write!(f, " {}", Dump::new(stmt, self.pool))?;
+        }
+
+        if let Some(ret) = &self.node.ret {
+            write!(f, " {}", Dump::new(ret, self.pool))?;
+        }
+
+        f.write_str(")")
+    }
+}
+
 pub struct Return<'a> {
     pub value: Option<&'a Typed<Expr<'a>>>,
+}
+impl fmt::Display for Dump<'_, Return<'_>> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("(return")?;
+
+        if let Some(value) = self.node.value {
+            write!(f, " {}", Dump::new(value, self.pool))?;
+        }
+
+        f.write_str(")")
+    }
 }

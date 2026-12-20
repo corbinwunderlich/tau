@@ -1,5 +1,8 @@
+use core::fmt;
+
 use crate::{
-    hir::{Block, Expr, Type, Typed},
+    ast::Dump,
+    hir::{Block, Expr, Ty, Type, Typed},
     lexer::pool,
 };
 
@@ -16,8 +19,20 @@ impl LocalId {
     }
 }
 
+impl fmt::Display for Dump<'_, LocalId> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "(local {})", self.node.0)
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GlobalId(u32);
+
+impl fmt::Display for Dump<'_, GlobalId> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "(global {})", self.node.0)
+    }
+}
 
 impl GlobalId {
     pub(crate) const fn new(id: u32) -> Self {
@@ -42,6 +57,12 @@ impl FunctionId {
     }
 }
 
+impl fmt::Display for Dump<'_, FunctionId> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "(function {})", self.node.0)
+    }
+}
+
 pub struct Program<'a> {
     pub globals: &'a [Global<'a>],
 
@@ -61,11 +82,44 @@ impl<'a> Program<'a> {
     }
 }
 
+impl fmt::Display for Dump<'_, Program<'_>> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("(program")?;
+
+        for global in self.node.globals {
+            write!(f, " {}", Dump::new(global, self.pool))?;
+        }
+
+        for function in self.node.functions {
+            write!(f, " {}", Dump::new(function, self.pool))?;
+        }
+
+        write!(f, " entry {})", Dump::new(&self.node.entry, self.pool))
+    }
+}
+
 pub struct Function<'a> {
     pub name: pool::Index,
     pub signature: FnSig<'a>,
     pub locals: &'a [Local],
     pub body: Block<'a>,
+}
+
+impl fmt::Display for Dump<'_, Function<'_>> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "(function {} {}",
+            self.pool.resolve(self.node.name),
+            Dump::new(&self.node.signature, self.pool)
+        )?;
+
+        for local in self.node.locals {
+            write!(f, " {}", Dump::new(local, self.pool))?;
+        }
+
+        write!(f, " {})", Dump::new(&self.node.body, self.pool))
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -74,14 +128,54 @@ pub struct FnSig<'a> {
     pub ret: Type,
 }
 
+impl fmt::Display for Dump<'_, FnSig<'_>> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "(sig (")?;
+
+        for param in self.node.params {
+            write!(f, "{param},")?;
+        }
+
+        write!(f, ") -> {})", self.node.ret)
+    }
+}
+
 #[derive(Clone, Copy)]
 pub struct Global<'a> {
     pub name: pool::Index,
     pub init: &'a Typed<Expr<'a>>,
 }
 
+impl fmt::Display for Dump<'_, Global<'_>> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "(global {} = {})",
+            self.pool.resolve(self.node.name),
+            Dump::new(self.node.init, self.pool)
+        )
+    }
+}
+
 #[derive(Clone, Copy)]
 pub struct Local {
     pub name: pool::Index,
     pub ty: Type,
+}
+
+impl Ty for Local {
+    fn ty(&self) -> Type {
+        self.ty
+    }
+}
+
+impl fmt::Display for Dump<'_, Local> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "(local:{} {})",
+            self.node.ty(),
+            self.pool.resolve(self.node.name),
+        )
+    }
 }

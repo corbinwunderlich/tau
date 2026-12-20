@@ -42,7 +42,7 @@ impl fmt::Display for Dump<'_, Ast<'_>> {
 
 pub struct Dump<'a, T> {
     pub(crate) node: &'a T,
-    pool: &'a Pool<pool::Resolved<'a>>,
+    pub(crate) pool: &'a Pool<pool::Resolved<'a>>,
 }
 
 impl<'a, T> Dump<'a, T> {
@@ -56,6 +56,6 @@ where
     Dump<'a, T>: fmt::Display,
 {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        Dump::new(&**self.node, self.pool).fmt(f)
+        Dump::new(self.node.as_ref(), self.pool).fmt(f)
     }
 }

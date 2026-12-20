@@ -5,7 +5,6 @@ use anyhow::{Context as _, Result};
 use bumpalo::Bump;
 use tau::{
     analyzer::Analyzer,
-    ast::Ast,
     diagnostics::{DiagnosticEngine, renderer::AnnotateSnippetsRenderer},
     lexer::Lexer,
     parser::Parser,

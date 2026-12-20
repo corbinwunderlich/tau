@@ -150,7 +150,7 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
                 let ident = decl.params[i].0;
                 let ty = signature.params[i];
 
-                if !self.declare_local(ident.index(), ty).is_ok() {
+                if self.declare_local(ident.index(), ty).is_err() {
                     break;
                 }
             }
@@ -386,14 +386,15 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
     fn analyze_expr(&mut self, expr: &Spanned<ast::Expr<'ast>>) -> hir::Typed<hir::Expr<'arena>> {
         match expr {
             Spanned(ast::Expr::If(node), span) => {
-                let (node, ty) = self.analyze_if(node);
+                let node = self.analyze_if(node);
+                let ty = node.ty();
 
                 hir::Expr::If(node).spanned(*span).typed(ty)
             }
             Spanned(ast::Expr::While(node), span) => {
-                hir::Expr::While(self.arena.alloc(self.analyze_while(node)))
-                    .spanned(*span)
-                    .typed(hir::Type::Unit)
+                let node = self.arena.alloc(self.analyze_while(node));
+
+                hir::Expr::While(node).spanned(*span).typed(node.ty())
             }
             Spanned(ast::Expr::Block(block), span) => {
                 let block = self.analyze_block(block);
@@ -451,9 +452,7 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
         }
     }
 
-    fn analyze_if(&mut self, node: &ast::If<'ast>) -> (hir::If<'arena>, hir::Type) {
-        let mut diverge = true;
-
+    fn analyze_if(&mut self, node: &ast::If<'ast>) -> hir::If<'arena> {
         let branches = self
             .arena
             .alloc_slice_fill_iter(node.branches.iter().map(|branch| {
@@ -461,7 +460,6 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
                 self.expect_ty(hir::Type::Bool, &cond);
 
                 let body = self.analyze_block(&branch.body);
-                diverge &= body.ty() == hir::Type::Never;
 
                 hir::Branch {
                     cond: cond.into_spanned(),
@@ -469,26 +467,14 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
                 }
             }));
 
-        let else_block = node.else_block.map(|block| {
-            let block = &*self.arena.alloc(self.analyze_block(block));
-            diverge &= block.ty() == hir::Type::Never;
+        let else_block = node
+            .else_block
+            .map(|block| &*self.arena.alloc(self.analyze_block(block)));
 
-            block
-        });
-
-        let ty = if else_block.is_some() && diverge {
-            hir::Type::Never
-        } else {
-            hir::Type::Unit
-        };
-
-        (
-            hir::If {
-                branches,
-                else_block,
-            },
-            ty,
-        )
+        hir::If {
+            branches,
+            else_block,
+        }
     }
 
     fn analyze_while(&mut self, node: &ast::While<'ast>) -> hir::While<'arena> {
