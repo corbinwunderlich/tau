@@ -117,7 +117,7 @@ fn shadowing() {
 #[test]
 fn scoping() {
     expect![[r#"
-        (program (function f (sig (Int,) -> Unit) (local:Int a) (block)) (function $entrypoint (sig () -> Unit) (block (block (var (local 0))):Unit (call (function 0) ((error))):Int)) entry (function 1))
+        (program (function f (sig (Int,) -> Unit) (local:Int a) (block)) (function $entrypoint (sig () -> Unit) (block (block (var (local 0))):Unit (call (function 0) ((error))):Unit)) entry (function 1))
         ---
         error[undeclared_variable]: variable `i` has not been declared
           ╭▸ :1:1
@@ -565,13 +565,13 @@ fn power() {
 #[test]
 fn call() {
     expect![[r#"
-        (program (function f (sig (Int,) -> Unit) (local:Int a) (block)) (function $entrypoint (sig () -> Unit) (block (call (function 0) ((integer 1))):Int)) entry (function 1))
+        (program (function f (sig (Int,) -> Unit) (local:Int a) (block)) (function $entrypoint (sig () -> Unit) (block (call (function 0) ((integer 1))):Unit)) entry (function 1))
         ---
     "#]]
     .assert_eq(&dump("func f(a Int) {}; f(1)"));
 
     expect![[r#"
-        (program (function $entrypoint (sig () -> Unit) (block (call (error)):Int)) entry (function 0))
+        (program (function $entrypoint (sig () -> Unit) (block (call (error)):{Error})) entry (function 0))
         ---
         error[undeclared_variable]: variable `f` has not been declared
           ╭▸ :1:1
@@ -593,13 +593,13 @@ fn call() {
     .assert_eq(&dump("1(1)"));
 
     expect![[r#"
-        (program (function f (sig (Int,Int,) -> Unit) (local:Int a) (local:Int b) (block)) (function $entrypoint (sig () -> Unit) (block (call (function 0) ((integer 1), (integer 2))):Int)) entry (function 1))
+        (program (function f (sig (Int,Int,) -> Unit) (local:Int a) (local:Int b) (block)) (function $entrypoint (sig () -> Unit) (block (call (function 0) ((integer 1), (integer 2))):Unit)) entry (function 1))
         ---
     "#]]
     .assert_eq(&dump("func f(a Int, b Int) {}; f(1, 2)"));
 
     expect![[r#"
-        (program (function f (sig (Int,) -> Unit) (local:Int a) (block)) (function $entrypoint (sig () -> Unit) (block (call (function 0) ((integer 1))):Int)) entry (function 1))
+        (program (function f (sig (Int,) -> Unit) (local:Int a) (block)) (function $entrypoint (sig () -> Unit) (block (call (function 0) ((integer 1))):Unit)) entry (function 1))
         ---
         error[wrong_number_of_args]: expected 1 arguments, found 2 arguments
           ╭▸ :1:19
@@ -608,4 +608,10 @@ fn call() {
           ╰╴                  ━
     "#]]
     .assert_eq(&dump("func f(a Int) {}; f(1, 2)"));
+
+    expect![[r#"
+        (program (function f (sig (Int,) -> Bool) (local:Int a) (block)) (function $entrypoint (sig () -> Unit) (block (call (function 0) ((integer 1))):Bool)) entry (function 1))
+        ---
+    "#]]
+    .assert_eq(&dump("func f(a Int) Bool {}; f(1)"));
 }

@@ -437,9 +437,11 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
                 .analyze_power(operands)
                 .spanned(span)
                 .typed(hir::Type::Int),
-            Spanned(ast::Expr::Call(call), span) => hir::Expr::Call(self.analyze_call(call))
-                .spanned(*span)
-                .typed(hir::Type::Int),
+            Spanned(ast::Expr::Call(call), span) => {
+                let (call, ty) = self.analyze_call(call);
+
+                hir::Expr::Call(call).spanned(*span).typed(ty)
+            }
             &Spanned(ast::Expr::Ident(ident), span) => {
                 let (expr, ty) = self.analyze_ident(ident);
 
@@ -678,7 +680,7 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
         hir::Expr::Power(operands)
     }
 
-    fn analyze_call(&mut self, call: &ast::Call<'ast>) -> hir::Call<'arena> {
+    fn analyze_call(&mut self, call: &ast::Call<'ast>) -> (hir::Call<'arena>, hir::Type) {
         let callee = self.analyze_expr(call.callee);
 
         let mut ty = callee.ty();
@@ -719,10 +721,13 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
             }))
             .unwrap_or_default();
 
-        hir::Call {
-            callee: self.arena.alloc(callee.into_inner()),
-            calls,
-        }
+        (
+            hir::Call {
+                callee: self.arena.alloc(callee.into_inner()),
+                calls,
+            },
+            ty,
+        )
     }
 
     fn analyze_ident(&self, ident: ast::Ident) -> (hir::Expr<'arena>, hir::Type) {
