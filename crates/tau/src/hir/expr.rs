@@ -15,8 +15,7 @@ pub enum Expr<'a> {
     While(&'a While<'a>),
     Block(Block<'a>),
     Logical(op::Logical, &'a [Spanned<Self>]),
-    Not(&'a Self),
-    Negation(&'a Self),
+    Unary(op::Unary, &'a Self),
     Comparison(Chain<'a, op::Comparison>),
     Sum(Chain<'a, op::Sum>),
     Concat(&'a [Self]),
@@ -49,8 +48,12 @@ impl fmt::Display for Dump<'_, Expr<'_>> {
 
                 f.write_str(")")
             }
-            &Expr::Not(expr) => write!(f, "(not {})", Dump::new(expr, self.pool)),
-            &Expr::Negation(expr) => write!(f, "(negate {})", Dump::new(expr, self.pool)),
+            Expr::Unary(op, expr) => write!(
+                f,
+                "({} {})",
+                Dump::new(op, self.pool),
+                Dump::new(*expr, self.pool)
+            ),
             Expr::Comparison(chain) => Dump::new(chain, self.pool).fmt(f),
             Expr::Sum(chain) => Dump::new(chain, self.pool).fmt(f),
             &Expr::Concat(strings) => {

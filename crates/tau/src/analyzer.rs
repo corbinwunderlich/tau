@@ -12,7 +12,7 @@ use crate::{
     },
     ast::{self, Ast},
     diagnostics::{DiagnosticEngine, UnspannedDiagnostic},
-    hir::{self, FunctionId, GlobalId, LocalId, Ty as _},
+    hir::{self, FunctionId, GlobalId, LocalId, Ty as _, op},
     lexer::pool::{self, builtin},
     source::Spanned,
 };
@@ -536,7 +536,7 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
         let expr = self.arena.alloc(self.analyze_expr(expr));
         self.expect_ty(hir::Type::Bool, expr);
 
-        hir::Expr::Not(expr)
+        hir::Expr::Unary(op::Unary::Not, expr)
     }
 
     fn analyze_comparison(
@@ -662,7 +662,7 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
         let expr = self.analyze_expr(expr);
         self.expect_ty(hir::Type::Int, &expr);
 
-        hir::Expr::Negation(self.arena.alloc(expr.into_inner()))
+        hir::Expr::Unary(op::Unary::Neg, self.arena.alloc(expr.into_inner()))
     }
 
     fn analyze_power(&mut self, operands: &[Spanned<ast::Expr<'ast>>]) -> hir::Expr<'arena> {
