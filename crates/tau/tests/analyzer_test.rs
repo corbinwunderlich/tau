@@ -58,13 +58,13 @@ fn globals() {
     .assert_eq(&dump("var i Int = 1; { i = 2 }"));
 
     expect![[r#"
-        (program (global i = (integer 1):Int) (function $entrypoint (sig () -> Unit) (block)) entry (function 0))
+        (program (global i = (integer 1):Int) (global i = (integer 2):Int) (function $entrypoint (sig () -> Unit) (block)) entry (function 0))
         ---
         error[cannot_shadow_in_same_scope]: variable `i` is declared more than once in this scope
-          ╭▸ :1:1
+          ╭▸ :1:20
           │
         1 │ var i Int = 1; var i Int = 2
-          │ ━
+          │                    ━
           │
           ╰ note: variables cannot be shadowed in the same scope
     "#]]
@@ -80,7 +80,7 @@ fn shadowing() {
     .assert_eq(&dump("{ var i Int; { var i Int; } }"));
 
     expect![[r#"
-        (program (function f (sig (Int,) -> Unit) (local:Int a) (local:Int a) (block (var (local 1) = (+ (local 0) (integer 1)):Int))) (function $entrypoint (sig () -> Unit) (block)) entry (function 1))
+        (program (function f (sig (Int,) -> Unit) (local:Int a) (local:Int a) (block (var (local 1) = (+ (local 1) (integer 1)):Int))) (function $entrypoint (sig () -> Unit) (block)) entry (function 1))
         ---
     "#]]
     .assert_eq(&dump(indoc! {"
@@ -103,7 +103,7 @@ fn shadowing() {
     .assert_eq(&dump("{ var i Int; var i Int }"));
 
     expect![[r#"
-        (program (function f (sig (Int,) -> Unit) (local:Int a) (block)) (function $entrypoint (sig () -> Unit) (block)) entry (function 1))
+        (program (function f (sig (Int,) -> Unit) (local:Int a) (block)) (function f (sig (Int,) -> Unit) (local:Int b) (block)) (function $entrypoint (sig () -> Unit) (block)) entry (function 2))
         ---
         error[duplicate_function_name]: function `f` is declared more than once
           ╭▸ :1:23
