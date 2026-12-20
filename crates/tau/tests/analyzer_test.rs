@@ -69,6 +69,17 @@ fn globals() {
           ╰ note: variables cannot be shadowed in the same scope
     "#]]
     .assert_eq(&dump("var i Int = 1; var i Int = 2"));
+
+    expect![[r#"
+        (program (global i = (error):{Error}) (function $entrypoint (sig () -> Unit) (block)) entry (function 0))
+        ---
+        error[undeclared_variable]: variable `i` has not been declared
+          ╭▸ :1:13
+          │
+        1 │ var i Int = i
+          ╰╴            ━
+    "#]]
+    .assert_eq(&dump("var i Int = i"));
 }
 
 #[test]
