@@ -666,7 +666,7 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
         let first = self.analyze_expr(comparison.first);
 
         let allow_relational_ops = match first.ty() {
-            hir::Type::Int => true,
+            hir::Type::Int | hir::Type::Error => true,
             hir::Type::Fn(id) => {
                 let _ = self.diags.create_and_emit(CannotCompareType::new_spanned(
                     hir::Type::Fn(id),

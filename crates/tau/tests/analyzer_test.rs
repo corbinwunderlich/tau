@@ -448,6 +448,17 @@ fn comparison() {
     .assert_eq(&dump("true < false"));
 
     expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block (< (error) (integer 1)):Bool)) entry (function 0))
+        ---
+        error[undeclared_variable]: variable `x` has not been declared
+          ╭▸ :1:1
+          │
+        1 │ x < 1
+          ╰╴━
+    "#]]
+    .assert_eq(&dump("x < 1"));
+
+    expect![[r#"
         (program (function $entrypoint (sig () -> Unit) (block (== (string "first") (string "second")):Bool)) entry (function 0))
         ---
     "#]]
