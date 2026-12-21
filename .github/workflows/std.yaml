@@ -9,7 +9,7 @@ on:
 env:
   CARGO_TERM_COLOR: always
 jobs:
-  build-no-std:
+  build-std:
     name: Verify std Build
     runs-on: ubuntu-24.04
     steps:
@@ -20,8 +20,8 @@ jobs:
       - name: Cache Cargo dependencies
         uses: Swatinem/rust-cache@v2
       - name: Check compilation with default features
-        run: cargo check -p tau
+        run: cargo check --workspace
       - name: Check Clippy lints
-        run: cargo clippy -p tau
+        run: cargo clippy --workspace
       - name: Run tests
         run: cargo test -p tau
