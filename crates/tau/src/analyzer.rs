@@ -262,9 +262,7 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
                 ));
             }
 
-            let locals = self
-                .arena
-                .alloc_slice_fill_iter(self.body.locals.iter().copied());
+            let locals = self.arena.alloc_slice_copy(&self.body.locals);
 
             self.body.exit_scope();
 
@@ -333,7 +331,7 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
                 params: &[],
                 ret: hir::Type::Unit,
             },
-            locals: &[],
+            locals: self.arena.alloc_slice_copy(&self.body.locals),
             body: hir::Block {
                 stmts: stmts.into_bump_slice(),
                 ret: None,
