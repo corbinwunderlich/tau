@@ -233,6 +233,17 @@ fn functions() {
           ╰╴                      ━━━━
     "#]]
     .assert_eq(&dump("func f() Int { return true }"));
+
+    expect![[r#"
+        (program (function f (sig () -> Int) (block (bool true):Bool)) (function $entrypoint (sig () -> Unit) (block)) entry (function 1))
+        ---
+        error[unexpected_type]: expected type Int, found Bool
+          ╭▸ :1:14
+          │
+        1 │ func f() Int { true }
+          ╰╴             ━━━━━━━━
+    "#]]
+    .assert_eq(&dump("func f() Int { true }"));
 }
 
 #[test]
@@ -654,6 +665,11 @@ fn call() {
     expect![[r#"
         (program (function f (sig (Int,) -> Bool) (local:Int a) (block)) (function $entrypoint (sig () -> Unit) (block (call (function 0) ((integer 1))):Bool)) entry (function 1))
         ---
+        error[unexpected_type]: expected type Bool, found Unit
+          ╭▸ :1:20
+          │
+        1 │ func f(a Int) Bool {}; f(1)
+          ╰╴                   ━━
     "#]]
     .assert_eq(&dump("func f(a Int) Bool {}; f(1)"));
 }

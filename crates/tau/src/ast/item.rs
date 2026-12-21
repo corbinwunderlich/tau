@@ -28,7 +28,7 @@ pub struct FunctionDecl<'a> {
     pub ident: Spanned<Ident>,
     pub params: &'a [(Spanned<Ident>, Spanned<Type>)],
     pub ret: Option<Spanned<Type>>,
-    pub body: &'a Block<'a>,
+    pub body: &'a Spanned<Block<'a>>,
 }
 
 impl fmt::Display for Dump<'_, FunctionDecl<'_>> {

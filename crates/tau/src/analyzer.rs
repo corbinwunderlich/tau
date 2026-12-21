@@ -234,6 +234,15 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
             }
 
             let body = self.analyze_block(decl.body);
+
+            if !body.ty().compatible(signature.ret) {
+                let _ = self.diags.create_and_emit(UnexpectedType::new_spanned(
+                    signature.ret,
+                    body.ty(),
+                    decl.body.span(),
+                ));
+            }
+
             let locals = self
                 .arena
                 .alloc_slice_fill_iter(self.body.locals.iter().copied());

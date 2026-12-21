@@ -199,7 +199,10 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
             _ => None,
         };
 
-        let body = self.arena.alloc(self.parse_block()?);
+        let start = self.cursor.peek().span();
+        let body = self
+            .arena
+            .alloc(self.parse_block()?.spanned(self.cursor.span_from(start)));
 
         Ok(FunctionDecl {
             ident,
