@@ -767,7 +767,7 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
             .arena
             .alloc_slice_fill_iter(product.rest.iter().map(|(op, expr)| {
                 let expr = self.analyze_expr(expr);
-                self.expect_ty(first.ty(), &expr);
+                self.expect_ty(hir::Type::Int, &expr);
 
                 (*op, expr.into_spanned())
             }));

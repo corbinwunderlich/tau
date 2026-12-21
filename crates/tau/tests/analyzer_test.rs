@@ -555,8 +555,24 @@ fn product() {
           │
         1 │ true * false
           ╰╴━━━━
+        error[unexpected_type]: expected type Int, found Bool
+          ╭▸ :1:8
+          │
+        1 │ true * false
+          ╰╴       ━━━━━
     "#]]
     .assert_eq(&dump("true * false"));
+
+    expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block (* (bool true) (integer 2)):Int)) entry (function 0))
+        ---
+        error[unexpected_type]: expected type Int, found Bool
+          ╭▸ :1:1
+          │
+        1 │ true * 2
+          ╰╴━━━━
+    "#]]
+    .assert_eq(&dump("true * 2"));
 
     expect![[r#"
         (program (function $entrypoint (sig () -> Unit) (block (* (integer 0) (bool false)):Int)) entry (function 0))
