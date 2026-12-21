@@ -349,7 +349,13 @@ fn branching() {
     .assert_eq(&dump("if true { return } else { return }"));
 
     expect![[r#"
-        (program (global:Int i) (function $entrypoint (sig () -> Unit) (block (assign (global 0) = (if (branch if (bool true) then (block (string "1"):Str)) else (block (integer 1):Int)):Int))) entry (function 0))
+        (program (function $entrypoint (sig () -> Unit) (block (if (branch if (bool true) then (block (integer 1):Int)) else (block (return))):Int)) entry (function 0))
+        ---
+    "#]]
+    .assert_eq(&dump("if true { 1 } else { return }"));
+
+    expect![[r#"
+        (program (global:Int i) (function $entrypoint (sig () -> Unit) (block (assign (global 0) = (if (branch if (bool true) then (block (string "1"):Str)) else (block (integer 1):Int)):{Error}))) entry (function 0))
         ---
         error[unexpected_type]: expected type Str, found Int
           ╭▸ :1:34

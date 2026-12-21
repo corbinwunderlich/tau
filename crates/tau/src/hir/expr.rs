@@ -1,4 +1,4 @@
-use core::fmt;
+use core::{fmt, iter};
 
 use tau_macros::Spanned;
 
@@ -94,25 +94,21 @@ pub struct If<'a> {
 
 impl Ty for If<'_> {
     fn ty(&self) -> Type {
-        let mut diverge = true;
+        let Some(else_block) = self.else_block else {
+            return Type::Unit;
+        };
 
-        for branch in self.branches {
-            diverge &= branch.ty() == Type::Never;
-        }
-
-        match self.else_block {
-            Some(block)
-                if {
-                    diverge &= block.ty() == Type::Never;
-
-                    diverge
-                } =>
-            {
-                Type::Never
-            }
-            Some(block) => block.ty(),
-            None => Type::Unit,
-        }
+        self.branches
+            .iter()
+            .map(|branch| branch.body.ty())
+            .chain(iter::once(else_block.ty()))
+            .fold(Type::Never, |accumulator, ty| match (accumulator, ty) {
+                (_, Type::Never) => accumulator,
+                (Type::Never, _) => ty,
+                (Type::Error, _) | (_, Type::Error) => Type::Error,
+                _ if accumulator == ty => accumulator,
+                _ => Type::Error,
+            })
     }
 }
 
