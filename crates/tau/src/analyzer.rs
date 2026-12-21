@@ -215,8 +215,7 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
 
         let mut functions = BumpVec::with_capacity_in(self.sigs.len() + 1, self.arena);
 
-        for index in 0..self.sigs.len() {
-            let decl = decls[index];
+        for (index, decl) in decls.iter().copied().enumerate().take(self.sigs.len()) {
             let (_, signature) = self.sigs[index];
 
             self.body = Body::new(signature.ret);

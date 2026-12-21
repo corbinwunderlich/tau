@@ -25,10 +25,7 @@ impl Type {
 
     #[must_use]
     pub const fn callable(&self) -> bool {
-        match self {
-            Self::Fn(_) | Self::Error => true,
-            _ => false,
-        }
+        matches!(self, Self::Fn(_) | Self::Error)
     }
 }
 

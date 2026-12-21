@@ -112,9 +112,4 @@ impl<'a> Pool<Resolved<'a>> {
     pub const fn resolve(&self, index: Index) -> &'a str {
         self.0.vec[index.get() as usize - 1]
     }
-
-    #[must_use]
-    pub const fn len(&self) -> usize {
-        self.0.vec.len()
-    }
 }
