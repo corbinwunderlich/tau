@@ -74,7 +74,7 @@ impl fmt::Display for Dump<'_, Expr<'_>> {
 #[derive(Debug, PartialEq, Eq, Spanned)]
 pub struct If<'a> {
     pub branches: &'a [Branch<'a>],
-    pub else_block: Option<&'a Block<'a>>,
+    pub else_block: Option<&'a Spanned<Block<'a>>>,
 }
 
 impl fmt::Display for Dump<'_, If<'_>> {
@@ -100,7 +100,7 @@ impl fmt::Display for Dump<'_, If<'_>> {
 #[derive(Debug, PartialEq, Eq, Spanned)]
 pub struct Branch<'a> {
     pub cond: Spanned<Expr<'a>>,
-    pub body: Block<'a>,
+    pub body: Spanned<Block<'a>>,
 }
 
 impl fmt::Display for Dump<'_, Branch<'_>> {

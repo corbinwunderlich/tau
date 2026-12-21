@@ -394,8 +394,12 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
         while *self.cursor.peek() == Token::Else {
             self.cursor.next();
 
-            if *self.cursor.peek() == Token::LeftBrace {
-                else_block = Some(&*self.arena.alloc(self.parse_block()?));
+            if let Spanned(Token::LeftBrace, span) = self.cursor.peek() {
+                else_block = Some(
+                    &*self
+                        .arena
+                        .alloc(self.parse_block()?.spanned(self.cursor.span_from(span))),
+                );
 
                 break;
             }
@@ -418,7 +422,8 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
             .parse_logical()
             .inspect_err(|_| self.cursor.skip_past(Token::RightBrace))?;
 
-        let body = self.parse_block()?;
+        let start = self.cursor.peek().span();
+        let body = self.parse_block()?.spanned(self.cursor.span_from(start));
 
         Ok(Branch { cond, body })
     }
@@ -426,9 +431,9 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
     fn parse_while(&mut self) -> Result<'diag, While<'arena>> {
         self.expect(Token::While)?;
 
-        let (cond, body) = self
-            .parse_branch()
-            .map(|Branch { cond, body }| (self.arena.alloc(cond), self.arena.alloc(body)))?;
+        let (cond, body) = self.parse_branch().map(|Branch { cond, body }| {
+            (self.arena.alloc(cond), self.arena.alloc(body.into_inner()))
+        })?;
 
         Ok(While { cond, body })
     }

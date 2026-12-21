@@ -97,7 +97,7 @@ impl Ty for If<'_> {
         let mut diverge = true;
 
         for branch in self.branches {
-            diverge &= branch.body.ty() == Type::Never;
+            diverge &= branch.ty() == Type::Never;
         }
 
         match self.else_block {
@@ -139,6 +139,12 @@ impl fmt::Display for Dump<'_, If<'_>> {
 pub struct Branch<'a> {
     pub cond: Spanned<Expr<'a>>,
     pub body: Block<'a>,
+}
+
+impl Ty for Branch<'_> {
+    fn ty(&self) -> Type {
+        self.body.ty()
+    }
 }
 
 impl fmt::Display for Dump<'_, Branch<'_>> {

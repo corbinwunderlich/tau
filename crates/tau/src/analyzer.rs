@@ -504,13 +504,27 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
     }
 
     fn analyze_if(&mut self, node: &ast::If<'ast>) -> hir::If<'arena> {
+        let mut ty = hir::Type::Error;
+
         let branches = self
             .arena
-            .alloc_slice_fill_iter(node.branches.iter().map(|branch| {
+            .alloc_slice_fill_iter(node.branches.iter().enumerate().map(|(i, branch)| {
                 let cond = self.analyze_expr(&branch.cond);
                 self.expect_ty(hir::Type::Bool, &cond);
 
                 let body = self.analyze_block(&branch.body);
+
+                if i == 0 {
+                    ty = body.ty();
+                }
+
+                if !body.ty().compatible(ty) {
+                    let _ = self.diags.create_and_emit(UnexpectedType::new_spanned(
+                        ty,
+                        body.ty(),
+                        branch.body.span(),
+                    ));
+                }
 
                 hir::Branch {
                     cond: cond.into_spanned(),
@@ -518,9 +532,19 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
                 }
             }));
 
-        let else_block = node
-            .else_block
-            .map(|block| &*self.arena.alloc(self.analyze_block(block)));
+        let else_block = node.else_block.map(|block| {
+            let typed = &*self.arena.alloc(self.analyze_block(block));
+
+            if !typed.ty().compatible(ty) {
+                let _ = self.diags.create_and_emit(UnexpectedType::new_spanned(
+                    ty,
+                    typed.ty(),
+                    block.span(),
+                ));
+            }
+
+            typed
+        });
 
         hir::If {
             branches,
