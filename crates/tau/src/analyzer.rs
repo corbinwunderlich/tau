@@ -375,6 +375,13 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
     fn analyze_var_decl(&mut self, var: &ast::VarDecl<'ast>) -> hir::VarDecl<'arena> {
         let ty = self.resolve_ty(var.ty);
 
+        let init = var.definition.map(|expr| {
+            let expr = self.analyze_expr(expr);
+            self.expect_ty(ty, &expr);
+
+            &*self.arena.alloc(expr)
+        });
+
         let id = match self.body.declare_local(self.diags, var.ident.index(), ty) {
             Ok(id) => id,
             Err(diagnostic) => {
@@ -384,13 +391,6 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
                 LocalId::new(self.body.locals.len().saturating_sub(1) as u32)
             }
         };
-
-        let init = var.definition.map(|expr| {
-            let expr = self.analyze_expr(expr);
-            self.expect_ty(ty, &expr);
-
-            &*self.arena.alloc(expr)
-        });
 
         hir::VarDecl { id, init }
     }

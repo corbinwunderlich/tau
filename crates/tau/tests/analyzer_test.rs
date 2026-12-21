@@ -91,7 +91,13 @@ fn shadowing() {
     .assert_eq(&dump("{ var i Int; { var i Int; } }"));
 
     expect![[r#"
-        (program (function f (sig (Int,) -> Unit) (local:Int a) (local:Int a) (block (var (local 1) = (+ (local 1) (integer 1)):Int))) (function $entrypoint (sig () -> Unit) (block)) entry (function 1))
+        (program (function $entrypoint (sig () -> Unit) (block (block (var (local 0)) (block (var (local 1) = (+ (local 0) (integer 1)):Int)):Unit):Unit)) entry (function 0))
+        ---
+    "#]]
+    .assert_eq(&dump("{ var i Int; { var i Int = i + 1; } }"));
+
+    expect![[r#"
+        (program (function f (sig (Int,) -> Unit) (local:Int a) (local:Int a) (block (var (local 1) = (+ (local 0) (integer 1)):Int))) (function $entrypoint (sig () -> Unit) (block)) entry (function 1))
         ---
     "#]]
     .assert_eq(&dump(indoc! {"
