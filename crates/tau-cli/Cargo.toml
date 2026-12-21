@@ -10,7 +10,6 @@ path = "src/main.rs"
 [dependencies]
 annotate-snippets = "0.12.18"
 anstream = "1"
-anyhow = "1"
 bumpalo = "3"
 clap = { version = "4.6.10", features = ["derive"] }
 tau = { path = "../tau" }

@@ -21,16 +21,16 @@ mod annotate_snippets_renderer {
     use crate::diagnostics::Severity;
     use annotate_snippets::{AnnotationKind, Level, Snippet};
 
-    pub struct AnnotateSnippetsRenderer(annotate_snippets::Renderer);
+    pub struct AnnotateSnippetsRenderer<'a>(&'a annotate_snippets::Renderer);
 
-    impl AnnotateSnippetsRenderer {
+    impl<'a> AnnotateSnippetsRenderer<'a> {
         #[must_use]
-        pub const fn new(renderer: annotate_snippets::Renderer) -> Self {
+        pub const fn new(renderer: &'a annotate_snippets::Renderer) -> Self {
             Self(renderer)
         }
     }
 
-    impl Renderer for AnnotateSnippetsRenderer {
+    impl Renderer for AnnotateSnippetsRenderer<'_> {
         fn render(
             &self,
             map: &source::Map,

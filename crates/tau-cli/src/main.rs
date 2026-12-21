@@ -1,7 +1,6 @@
 use std::{fs, process::ExitCode};
 
-use annotate_snippets::{Renderer, renderer::DecorStyle};
-use anyhow::{Context as _, Result};
+use annotate_snippets::{Group, Level, Renderer, renderer::DecorStyle};
 use bumpalo::Bump;
 use tau::{
     analyzer::Analyzer,
@@ -20,35 +19,37 @@ fn main() -> ExitCode {
         cli::Command::Check { paths } => {
             let mut map = source::Map::new();
 
-            let ids: Box<[Result<_>]> = paths
+            let ids: Box<[Result<_, Box<_>>]> = paths
                 .iter()
                 .map(|path| {
                     let text = Box::leak(
                         fs::read_to_string(path)
-                            .with_context(|| {
-                                format!("Failed to read source file: {}", path.display())
+                            .map_err(|err| {
+                                Box::new(Group::with_title(Level::ERROR.primary_title(format!(
+                                    "couldn't read `{}`: {err}",
+                                    path.display(),
+                                ))))
                             })?
                             .into_boxed_str(),
                     );
 
-                    Ok(map.add(
-                        path.to_str()
-                            .context("Non UTF-8 file names are not allowed")?,
-                        &*text,
-                    ))
+                    Ok(map.add(path.to_string_lossy(), &*text))
                 })
                 .collect();
 
-            let renderer =
-                AnnotateSnippetsRenderer::new(Renderer::styled().decor_style(DecorStyle::Unicode));
-
+            let renderer = Renderer::styled().decor_style(DecorStyle::Unicode);
+            let diagnostics_renderer = AnnotateSnippetsRenderer::new(&renderer);
             let mut rendered_diagnostics = Vec::new();
+
+            let mut errors = 0;
 
             for id in ids {
                 let id = match id {
                     Ok(id) => id,
                     Err(err) => {
-                        anstream::eprintln!("{err:#}");
+                        errors += 1;
+
+                        anstream::eprintln!("{}\n", renderer.render(&[*err]));
 
                         continue;
                     }
@@ -67,19 +68,32 @@ fn main() -> ExitCode {
                     let _ = analyzer.analyze();
                 }
 
-                rendered_diagnostics
-                    .extend_from_slice(&diagnostics.render(&map, &ast.pool, &renderer));
-            }
+                rendered_diagnostics.extend_from_slice(&diagnostics.render(
+                    &map,
+                    &ast.pool,
+                    &diagnostics_renderer,
+                ));
 
-            let has_errors = !rendered_diagnostics.is_empty();
+                if diagnostics.count() != 0 {
+                    errors += 1;
+                }
+            }
 
             for render in rendered_diagnostics {
-                anstream::eprintln!("{render}");
+                anstream::eprintln!("{render}\n");
             }
 
-            if has_errors {
+            if errors == 0 {
                 return ExitCode::SUCCESS;
             }
+
+            anstream::eprintln!(
+                "{}\n",
+                renderer.render(&[Group::with_title(Level::ERROR.primary_title(format!(
+                    "aborting due to {errors} previous error{}",
+                    if errors > 1 { "s" } else { "" }
+                )))])
+            );
 
             ExitCode::FAILURE
         }

@@ -16,7 +16,7 @@ fn dump<'src>(text: impl Into<&'src str>) -> String {
             .render(
                 map,
                 &ast.pool,
-                &AnnotateSnippetsRenderer::new(Renderer::plain().decor_style(DecorStyle::Unicode))
+                &AnnotateSnippetsRenderer::new(&Renderer::plain().decor_style(DecorStyle::Unicode))
             )
             .into_iter()
             .map(|render| format!("{render}\n"))

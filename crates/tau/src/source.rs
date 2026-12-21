@@ -1,6 +1,6 @@
 use core::ops::{Deref, Range};
 
-use alloc::{boxed::Box, vec::Vec};
+use alloc::{borrow::Cow, vec::Vec};
 
 use crate::hir;
 
@@ -86,14 +86,14 @@ impl<T> Spanned<T> {
 
 #[derive(Clone)]
 pub struct Entry<'src> {
-    pub name: Box<str>,
+    pub name: Cow<'src, str>,
     pub text: &'src str,
 
     pub(crate) start_offset: u32,
 }
 
 impl<'src> Entry<'src> {
-    fn new(name: impl Into<Box<str>>, text: impl Into<&'src str>, start_offset: u32) -> Self {
+    fn new(name: impl Into<Cow<'src, str>>, text: impl Into<&'src str>, start_offset: u32) -> Self {
         let text = text.into();
 
         Self {
@@ -129,7 +129,7 @@ impl<'src> Map<'src> {
         Self::default()
     }
 
-    pub fn add(&mut self, name: impl Into<Box<str>>, text: impl Into<&'src str>) -> Id {
+    pub fn add(&mut self, name: impl Into<Cow<'src, str>>, text: impl Into<&'src str>) -> Id {
         let start_offset = self
             .entries
             .last()
