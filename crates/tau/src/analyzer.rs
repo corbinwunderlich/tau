@@ -814,6 +814,8 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
                             .diags
                             .create_and_emit(NonCallableType::new_spanned(ty, callee.span()));
 
+                        ty = hir::Type::Error;
+
                         return Err(());
                     }
                 };

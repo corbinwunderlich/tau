@@ -663,7 +663,7 @@ fn call() {
     .assert_eq(&dump("f(1)"));
 
     expect![[r#"
-        (program (function $entrypoint (sig () -> Unit) (block (call (integer 1)):Int)) entry (function 0))
+        (program (function $entrypoint (sig () -> Unit) (block (call (integer 1)):{Error})) entry (function 0))
         ---
         error[non_callable_type]: type `Int` is not callable
           ╭▸ :1:1
@@ -700,4 +700,15 @@ fn call() {
           ╰╴                   ━━
     "#]]
     .assert_eq(&dump("func f(a Int) Bool {}; f(1)"));
+
+    expect![[r#"
+        (program (global:Str s) (function $entrypoint (sig () -> Unit) (block (assign (global 0) = (call (integer 1)):{Error}))) entry (function 0))
+        ---
+        error[non_callable_type]: type `Int` is not callable
+          ╭▸ :1:13
+          │
+        1 │ var s Str = 1(3)
+          ╰╴            ━
+    "#]]
+    .assert_eq(&dump("var s Str = 1(3)"));
 }
