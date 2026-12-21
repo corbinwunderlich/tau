@@ -32,7 +32,8 @@ pub struct Analyzer<'arena, 'ast, 'd, 'diag> {
     ast: &'ast Ast<'ast>,
 
     sigs: Vec<(pool::Index, hir::FnSig<'arena>)>,
-    globals: BumpVec<'arena, hir::Global<'arena>>,
+    globals: BumpVec<'arena, hir::Global>,
+    visible_globals: u32,
 
     body: Body,
 }
@@ -43,6 +44,7 @@ struct Body {
     locals: Vec<hir::Local>,
     scope: Vec<LocalId>,
     scope_starts: Vec<u32>,
+    is_entrypoint: bool,
     ret: hir::Type,
 }
 
@@ -52,7 +54,18 @@ impl Body {
             locals: Vec::new(),
             scope: Vec::new(),
             scope_starts: Vec::new(),
+            is_entrypoint: false,
             ret,
+        }
+    }
+
+    const fn new_entrypoint() -> Self {
+        Self {
+            locals: Vec::new(),
+            scope: Vec::new(),
+            scope_starts: Vec::new(),
+            is_entrypoint: true,
+            ret: hir::Type::Unit,
         }
     }
 
@@ -114,6 +127,7 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
 
             sigs: Vec::new(),
             globals: BumpVec::new_in(arena),
+            visible_globals: 0,
 
             body: Body::new(hir::Type::Unit),
         }
@@ -156,21 +170,14 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
             Spanned(ast::Item::Stmt(Spanned(ast::Stmt::VarDecl(decl), _)), _) => Some(decl),
             _ => None,
         }) {
-            let Some(init) = var.definition.map(|expr| {
-                let expr = self.arena.alloc(self.analyze_expr(expr));
-                self.expect_ty(self.resolve_ty(var.ty), expr);
-
-                expr
-            }) else {
+            if var.definition.is_none() {
                 let _ = self
                     .diags
                     .create_and_emit(GlobalVarMustBeInitialized::new_spanned(
                         var.ident.index(),
                         var.ident.span(),
                     ));
-
-                continue;
-            };
+            }
 
             for global in &self.globals {
                 if global.name != var.ident.index() {
@@ -197,7 +204,7 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
 
             self.globals.push(hir::Global {
                 name: var.ident.index(),
-                init,
+                ty: self.resolve_ty(var.ty),
             });
         }
     }
@@ -261,12 +268,37 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
     }
 
     fn create_entrypoint(&mut self) -> hir::Function<'arena> {
-        self.body = Body::new(hir::Type::Unit);
+        self.body = Body::new_entrypoint();
 
         let mut stmts = BumpVec::new_in(self.arena);
 
         stmts.extend(self.ast.nodes.iter().filter_map(|item| match item {
-            Spanned(ast::Item::Stmt(Spanned(ast::Stmt::VarDecl(_), _)), _) => None,
+            Spanned(ast::Item::Stmt(Spanned(ast::Stmt::VarDecl(decl), _)), _) => {
+                decl.definition.map(|value| {
+                    let (location, ty) = self
+                        .globals
+                        .iter()
+                        .enumerate()
+                        .find_map(|(id, global)| {
+                            (global.name == decl.ident.index()).then_some((
+                                hir::Location::Global(GlobalId::new(id as u32)),
+                                global.ty(),
+                            ))
+                        })
+                        .unwrap_or((hir::Location::Error, hir::Type::Error));
+
+                    let value = self.arena.alloc(self.analyze_expr(value));
+                    self.expect_ty(ty, value);
+
+                    self.visible_globals += 1;
+
+                    hir::Stmt::Assign(hir::Assign {
+                        target: location.spanned(decl.ident.span()),
+                        value,
+                    })
+                    .spanned(decl.span())
+                })
+            }
             Spanned(ast::Item::Stmt(stmt), _) => self.analyze_stmt(stmt),
             _ => None,
         }));
@@ -310,6 +342,11 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
             .globals
             .iter()
             .enumerate()
+            .take(if self.body.is_entrypoint {
+                self.visible_globals as usize
+            } else {
+                usize::MAX
+            })
             .find_map(|(id, global)| (global.name == name).then_some(GlobalId::new(id as u32)))
         {
             return Some(Binding::Global(id));
@@ -401,10 +438,9 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
                 Some(Binding::Local(id)) => {
                     (hir::Location::Local(id), self.body.locals[id.index()].ty())
                 }
-                Some(Binding::Global(id)) => (
-                    hir::Location::Global(id),
-                    self.globals[id.index()].init.ty(),
-                ),
+                Some(Binding::Global(id)) => {
+                    (hir::Location::Global(id), self.globals[id.index()].ty())
+                }
                 Some(Binding::Function(id)) => {
                     let _ = self
                         .diags

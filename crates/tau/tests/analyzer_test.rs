@@ -27,7 +27,7 @@ fn dump<'src>(text: impl Into<&'src str>) -> String {
 #[test]
 fn globals() {
     expect![[r#"
-        (program (function $entrypoint (sig () -> Unit) (block)) entry (function 0))
+        (program (global:Int i) (function $entrypoint (sig () -> Unit) (block)) entry (function 0))
         ---
         error[global_var_must_be_initialized]: global variable `i` must be initialized
           ╭▸ :1:5
@@ -40,25 +40,25 @@ fn globals() {
     .assert_eq(&dump("var i Int"));
 
     expect![[r#"
-        (program (global i = (integer 1):Int) (function $entrypoint (sig () -> Unit) (block)) entry (function 0))
+        (program (global:Int i) (function $entrypoint (sig () -> Unit) (block (assign (global 0) = (integer 1):Int))) entry (function 0))
         ---
     "#]]
     .assert_eq(&dump("var i Int = 1"));
 
     expect![[r#"
-        (program (global i = (integer 1):Int) (function $entrypoint (sig () -> Unit) (block (assign (global 0) = (integer 2):Int))) entry (function 0))
+        (program (global:Int i) (function $entrypoint (sig () -> Unit) (block (assign (global 0) = (integer 1):Int) (assign (global 0) = (integer 2):Int))) entry (function 0))
         ---
     "#]]
     .assert_eq(&dump("var i Int = 1; i = 2"));
 
     expect![[r#"
-        (program (global i = (integer 1):Int) (function $entrypoint (sig () -> Unit) (block (block (assign (global 0) = (integer 2):Int)):Unit)) entry (function 0))
+        (program (global:Int i) (function $entrypoint (sig () -> Unit) (block (assign (global 0) = (integer 1):Int) (block (assign (global 0) = (integer 2):Int)):Unit)) entry (function 0))
         ---
     "#]]
     .assert_eq(&dump("var i Int = 1; { i = 2 }"));
 
     expect![[r#"
-        (program (global i = (integer 1):Int) (global i = (integer 2):Int) (function $entrypoint (sig () -> Unit) (block)) entry (function 0))
+        (program (global:Int i) (global:Int i) (function $entrypoint (sig () -> Unit) (block (assign (global 0) = (integer 1):Int) (assign (global 0) = (integer 2):Int))) entry (function 0))
         ---
         error[cannot_shadow_in_same_scope]: variable `i` is declared more than once in this scope
           ╭▸ :1:20
@@ -71,7 +71,7 @@ fn globals() {
     .assert_eq(&dump("var i Int = 1; var i Int = 2"));
 
     expect![[r#"
-        (program (global i = (error):{Error}) (function $entrypoint (sig () -> Unit) (block)) entry (function 0))
+        (program (global:Int i) (function $entrypoint (sig () -> Unit) (block (assign (global 0) = (error):{Error}))) entry (function 0))
         ---
         error[undeclared_variable]: variable `i` has not been declared
           ╭▸ :1:13
@@ -80,6 +80,12 @@ fn globals() {
           ╰╴            ━
     "#]]
     .assert_eq(&dump("var i Int = i"));
+
+    expect![[r#"
+        (program (global:Int i) (function f (sig () -> Unit) (block (assign (global 0) = (+ (global 0) (integer 1)):Int))) (function $entrypoint (sig () -> Unit) (block (assign (global 0) = (integer 1):Int))) entry (function 1))
+        ---
+    "#]]
+    .assert_eq(&dump("var i Int = 1; func f() { i = i + 1 }"));
 }
 
 #[test]
@@ -148,13 +154,13 @@ fn scoping() {
 #[test]
 fn type_resolution() {
     expect![[r#"
-        (program (global i = (integer 0):Int) (function $entrypoint (sig () -> Unit) (block)) entry (function 0))
+        (program (global:Int i) (function $entrypoint (sig () -> Unit) (block (assign (global 0) = (integer 0):Int))) entry (function 0))
         ---
     "#]]
     .assert_eq(&dump("var i Int = 0"));
 
     expect![[r#"
-        (program (global i = (bool false):Bool) (function $entrypoint (sig () -> Unit) (block)) entry (function 0))
+        (program (global:Int i) (function $entrypoint (sig () -> Unit) (block (assign (global 0) = (bool false):Bool))) entry (function 0))
         ---
         error[unexpected_type]: expected type Int, found Bool
           ╭▸ :1:13
@@ -165,13 +171,13 @@ fn type_resolution() {
     .assert_eq(&dump("var i Int = false"));
 
     expect![[r#"
-        (program (global b = (bool false):Bool) (function $entrypoint (sig () -> Unit) (block)) entry (function 0))
+        (program (global:Bool b) (function $entrypoint (sig () -> Unit) (block (assign (global 0) = (bool false):Bool))) entry (function 0))
         ---
     "#]]
     .assert_eq(&dump("var b Bool = false"));
 
     expect![[r#"
-        (program (global b = (integer 0):Int) (function $entrypoint (sig () -> Unit) (block)) entry (function 0))
+        (program (global:Bool b) (function $entrypoint (sig () -> Unit) (block (assign (global 0) = (integer 0):Int))) entry (function 0))
         ---
         error[unexpected_type]: expected type Bool, found Int
           ╭▸ :1:14
@@ -182,13 +188,13 @@ fn type_resolution() {
     .assert_eq(&dump("var b Bool = 0"));
 
     expect![[r#"
-        (program (global s = (string "string"):Str) (function $entrypoint (sig () -> Unit) (block)) entry (function 0))
+        (program (global:Str s) (function $entrypoint (sig () -> Unit) (block (assign (global 0) = (string "string"):Str))) entry (function 0))
         ---
     "#]]
     .assert_eq(&dump(r#"var s Str = "string""#));
 
     expect![[r#"
-        (program (global s = (integer 1):Int) (function $entrypoint (sig () -> Unit) (block)) entry (function 0))
+        (program (global:Str s) (function $entrypoint (sig () -> Unit) (block (assign (global 0) = (integer 1):Int))) entry (function 0))
         ---
         error[unexpected_type]: expected type Str, found Int
           ╭▸ :1:13
@@ -199,7 +205,7 @@ fn type_resolution() {
     .assert_eq(&dump("var s Str = 1"));
 
     expect![[r#"
-        (program (global u = (integer 0):Int) (function $entrypoint (sig () -> Unit) (block)) entry (function 0))
+        (program (global:{Error} u) (function $entrypoint (sig () -> Unit) (block (assign (global 0) = (integer 0):Int))) entry (function 0))
         ---
         error[unknown_type]: unknown type `Unit`
           ╭▸ :1:7
@@ -210,7 +216,7 @@ fn type_resolution() {
     .assert_eq(&dump("var u Unit = 0"));
 
     expect![[r#"
-        (program (global n = (integer 0):Int) (function $entrypoint (sig () -> Unit) (block)) entry (function 0))
+        (program (global:{Error} n) (function $entrypoint (sig () -> Unit) (block (assign (global 0) = (integer 0):Int))) entry (function 0))
         ---
         error[unknown_type]: unknown type `Never`
           ╭▸ :1:7
@@ -343,7 +349,7 @@ fn branching() {
     .assert_eq(&dump("if true { return } else { return }"));
 
     expect![[r#"
-        (program (global i = (if (branch if (bool true) then (block (string "1"):Str)) else (block (integer 1):Int)):Int) (function $entrypoint (sig () -> Unit) (block)) entry (function 0))
+        (program (global:Int i) (function $entrypoint (sig () -> Unit) (block (assign (global 0) = (if (branch if (bool true) then (block (string "1"):Str)) else (block (integer 1):Int)):Int))) entry (function 0))
         ---
         error[unexpected_type]: expected type Str, found Int
           ╭▸ :1:34
@@ -573,7 +579,7 @@ fn negation() {
     .assert_eq(&dump("-1"));
 
     expect![[r#"
-        (program (global i = (integer 1):Int) (function $entrypoint (sig () -> Unit) (block (negate (global 0)):Int)) entry (function 0))
+        (program (global:Int i) (function $entrypoint (sig () -> Unit) (block (assign (global 0) = (integer 1):Int) (negate (global 0)):Int)) entry (function 0))
         ---
     "#]]
     .assert_eq(&dump("var i Int = 1; -i"));

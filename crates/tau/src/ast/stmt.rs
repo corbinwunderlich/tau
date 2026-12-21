@@ -4,7 +4,7 @@ use tau_macros::Spanned;
 
 use crate::{
     ast::{Dump, Expr, Ident, Type},
-    source::Spanned,
+    source::{HasSpan, Spanned},
 };
 
 #[derive(Debug, PartialEq, Eq, Spanned)]
@@ -33,6 +33,14 @@ pub struct VarDecl<'a> {
     pub ident: Spanned<Ident>,
     pub ty: Spanned<Type>,
     pub definition: Option<&'a Spanned<Expr<'a>>>,
+}
+
+impl HasSpan for VarDecl<'_> {
+    fn span(&self) -> crate::source::Span {
+        self.ident.span().to(self
+            .definition
+            .map_or_else(|| self.ty.span(), Spanned::span))
+    }
 }
 
 impl fmt::Display for Dump<'_, VarDecl<'_>> {

@@ -2,7 +2,7 @@ use core::fmt;
 
 use crate::{
     ast::Dump,
-    hir::{Block, Expr, Ty, Type, Typed},
+    hir::{Block, Ty, Type},
     lexer::pool,
 };
 
@@ -64,7 +64,7 @@ impl fmt::Display for Dump<'_, FunctionId> {
 }
 
 pub struct Program<'a> {
-    pub globals: &'a [Global<'a>],
+    pub globals: &'a [Global],
 
     pub functions: &'a [Function<'a>],
     pub entry: FunctionId,
@@ -72,7 +72,7 @@ pub struct Program<'a> {
 
 impl<'a> Program<'a> {
     #[must_use]
-    pub const fn global(&self, id: GlobalId) -> Global<'a> {
+    pub const fn global(&self, id: GlobalId) -> Global {
         self.globals[id.index()]
     }
 
@@ -141,24 +141,24 @@ impl fmt::Display for Dump<'_, FnSig<'_>> {
 }
 
 #[derive(Clone, Copy)]
-pub struct Global<'a> {
+pub struct Global {
     pub name: pool::Index,
-    pub init: &'a Typed<Expr<'a>>,
+    pub ty: Type,
 }
 
-impl Ty for Global<'_> {
+impl Ty for Global {
     fn ty(&self) -> Type {
-        self.init.ty()
+        self.ty
     }
 }
 
-impl fmt::Display for Dump<'_, Global<'_>> {
+impl fmt::Display for Dump<'_, Global> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "(global {} = {})",
+            "(global:{} {})",
+            self.node.ty(),
             self.pool.resolve(self.node.name),
-            Dump::new(self.node.init, self.pool)
         )
     }
 }
