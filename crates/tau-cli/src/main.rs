@@ -70,9 +70,7 @@ fn main() -> ExitCode {
                     &diagnostics_renderer,
                 ));
 
-                if diagnostics.count() != 0 {
-                    errors += 1;
-                }
+                errors += diagnostics.count();
             }
 
             for render in rendered_diagnostics {
