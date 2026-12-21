@@ -3,7 +3,7 @@ use core::{fmt, ops::Deref};
 use crate::{
     ast::Dump,
     hir::FunctionId,
-    source::{self, Spanned},
+    source::{self, HasSpan, Spanned},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -72,10 +72,6 @@ impl<T> Typed<T> {
     pub fn into_spanned(self) -> Spanned<T> {
         Spanned(self.0, self.2)
     }
-
-    pub const fn span(&self) -> source::Span {
-        self.2
-    }
 }
 
 impl<T> From<Typed<T>> for Spanned<T> {
@@ -87,6 +83,12 @@ impl<T> From<Typed<T>> for Spanned<T> {
 impl<T> Ty for Typed<T> {
     fn ty(&self) -> Type {
         self.1
+    }
+}
+
+impl<T> HasSpan for Typed<T> {
+    fn span(&self) -> source::Span {
+        self.2
     }
 }
 

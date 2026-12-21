@@ -6,7 +6,7 @@ use crate::{
         pool::{self, Pool},
         token::Token,
     },
-    source::{self, Spanned},
+    source::{self, HasSpan as _, Spanned},
 };
 
 pub struct Cursor<'arena, L: Lex<'arena>> {

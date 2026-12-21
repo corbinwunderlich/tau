@@ -53,6 +53,10 @@ impl Span {
     }
 }
 
+pub trait HasSpan {
+    fn span(&self) -> Span;
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Spanned<T>(pub T, pub Span);
 
@@ -75,12 +79,14 @@ impl<T> Spanned<T> {
         self.0
     }
 
-    pub const fn span(&self) -> Span {
-        self.1
-    }
-
     pub fn typed(self, ty: hir::Type) -> hir::Typed<T> {
         hir::Typed(self.0, ty, self.1)
+    }
+}
+
+impl<T> HasSpan for Spanned<T> {
+    fn span(&self) -> Span {
+        self.1
     }
 }
 

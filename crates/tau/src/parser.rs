@@ -14,7 +14,7 @@ use crate::{
             MAX_DEPTH, MaxDepthExceeded, UnexpectedToken,
         },
     },
-    source::Spanned,
+    source::{HasSpan as _, Spanned},
 };
 
 mod cursor;

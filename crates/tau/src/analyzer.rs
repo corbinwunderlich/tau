@@ -13,7 +13,7 @@ use crate::{
     diagnostics::{DiagnosticEngine, UnspannedDiagnostic},
     hir::{self, FunctionId, GlobalId, LocalId, Ty as _, op},
     lexer::pool::{self, builtin},
-    source::Spanned,
+    source::{HasSpan as _, Spanned},
 };
 
 mod diagnostics;
