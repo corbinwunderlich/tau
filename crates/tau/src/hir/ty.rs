@@ -105,3 +105,9 @@ where
         )
     }
 }
+
+impl<T> Spanned<T> {
+    pub fn typed(self, ty: Type) -> Typed<T> {
+        Typed(self.0, ty, self.1)
+    }
+}

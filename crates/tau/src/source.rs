@@ -1,8 +1,5 @@
-use core::ops::{Deref, Range};
-
 use alloc::{borrow::Cow, vec::Vec};
-
-use crate::hir;
+use core::ops::{Deref, Range};
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct Pos {
@@ -77,10 +74,6 @@ impl<T> AsRef<T> for Spanned<T> {
 impl<T> Spanned<T> {
     pub fn into_inner(self) -> T {
         self.0
-    }
-
-    pub fn typed(self, ty: hir::Type) -> hir::Typed<T> {
-        hir::Typed(self.0, ty, self.1)
     }
 }
 
