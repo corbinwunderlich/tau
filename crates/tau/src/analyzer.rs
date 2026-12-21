@@ -13,7 +13,7 @@ use crate::{
     diagnostics::{DiagnosticEngine, UnspannedDiagnostic},
     hir::{self, FunctionId, GlobalId, LocalId, Ty as _, op},
     lexer::pool::{self, builtin},
-    source::{HasSpan as _, Spanned},
+    source::{self, HasSpan as _, Spanned},
 };
 
 mod diagnostics;
@@ -138,6 +138,10 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
             Spanned(ast::Item::FunctionDecl(decl), _) => Some(decl),
             _ => None,
         }) {
+            if self.diags.is_fatal() {
+                break;
+            }
+
             for &(name, _) in &self.sigs {
                 if name != function.ident.index() {
                     continue;
@@ -170,6 +174,10 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
             Spanned(ast::Item::Stmt(Spanned(ast::Stmt::VarDecl(decl), _)), _) => Some(decl),
             _ => None,
         }) {
+            if self.diags.is_fatal() {
+                break;
+            }
+
             if var.definition.is_none() {
                 let _ = self
                     .diags
@@ -223,6 +231,10 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
         let mut functions = BumpVec::with_capacity_in(self.sigs.len() + 1, self.arena);
 
         for (index, decl) in decls.iter().copied().enumerate().take(self.sigs.len()) {
+            if self.diags.is_fatal() {
+                break;
+            }
+
             let (_, signature) = self.sigs[index];
 
             self.body = Body::new(signature.ret);
@@ -275,6 +287,18 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
         stmts.extend(self.ast.nodes.iter().filter_map(|item| match item {
             Spanned(ast::Item::Stmt(Spanned(ast::Stmt::VarDecl(decl), _)), _) => {
                 decl.definition.map(|value| {
+                    if self.diags.is_fatal() {
+                        return hir::Stmt::Assign(hir::Assign {
+                            target: hir::Location::Error.spanned(source::Span::default()),
+                            value: self.arena.alloc(
+                                hir::Expr::Error
+                                    .spanned(source::Span::default())
+                                    .typed(hir::Type::Error),
+                            ),
+                        })
+                        .spanned(decl.span());
+                    }
+
                     let (location, ty) = self
                         .globals
                         .iter()
