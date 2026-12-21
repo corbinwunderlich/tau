@@ -87,13 +87,17 @@ impl<T> Spanned<T> {
 #[derive(Clone)]
 pub struct Entry<'src> {
     pub name: Cow<'src, str>,
-    pub text: &'src str,
+    pub text: Cow<'src, str>,
 
     pub(crate) start_offset: u32,
 }
 
 impl<'src> Entry<'src> {
-    fn new(name: impl Into<Cow<'src, str>>, text: impl Into<&'src str>, start_offset: u32) -> Self {
+    fn new(
+        name: impl Into<Cow<'src, str>>,
+        text: impl Into<Cow<'src, str>>,
+        start_offset: u32,
+    ) -> Self {
         let text = text.into();
 
         Self {
@@ -105,7 +109,7 @@ impl<'src> Entry<'src> {
     }
 
     #[cfg(test)]
-    pub fn new_test(text: impl Into<&'src str>) -> Self {
+    pub fn new_test(text: impl Into<Cow<'src, str>>) -> Self {
         Self::new("", text, 0)
     }
 
@@ -129,7 +133,7 @@ impl<'src> Map<'src> {
         Self::default()
     }
 
-    pub fn add(&mut self, name: impl Into<Cow<'src, str>>, text: impl Into<&'src str>) -> Id {
+    pub fn add(&mut self, name: impl Into<Cow<'src, str>>, text: impl Into<Cow<'src, str>>) -> Id {
         let start_offset = self
             .entries
             .last()

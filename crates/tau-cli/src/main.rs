@@ -22,18 +22,14 @@ fn main() -> ExitCode {
             let ids: Box<[Result<_, Box<_>>]> = paths
                 .iter()
                 .map(|path| {
-                    let text = Box::leak(
-                        fs::read_to_string(path)
-                            .map_err(|err| {
-                                Box::new(Group::with_title(Level::ERROR.primary_title(format!(
-                                    "couldn't read `{}`: {err}",
-                                    path.display(),
-                                ))))
-                            })?
-                            .into_boxed_str(),
-                    );
+                    let text = fs::read_to_string(path).map_err(|err| {
+                        Box::new(Group::with_title(Level::ERROR.primary_title(format!(
+                            "couldn't read `{}`: {err}",
+                            path.display(),
+                        ))))
+                    })?;
 
-                    Ok(map.add(path.to_string_lossy(), &*text))
+                    Ok(map.add(path.to_string_lossy(), text))
                 })
                 .collect();
 
