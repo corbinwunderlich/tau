@@ -23,3 +23,5 @@ jobs:
         run: cargo check -p tau
       - name: Check Clippy lints
         run: cargo clippy -p tau
+      - name: Run tests
+        run: cargo test -p tau
