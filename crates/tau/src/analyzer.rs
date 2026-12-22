@@ -5,9 +5,8 @@ use bumpalo::{Bump, collections::Vec as BumpVec};
 use crate::{
     analyzer::diagnostics::{
         CannotCompareType, CannotShadowInSameScope, CannotUseRelationalOperatorsHere,
-        DuplicateFunctionName, GlobalVarMustBeInitialized, InvalidAssignment, NonCallableType,
-        StringsCannotBeSubtracted, UndeclaredVariable, UnexpectedType, UnknownType,
-        ValueIsNotAssignable, WrongNumberOfArgs,
+        DuplicateFunctionName, InvalidAssignment, NonCallableType, StringsCannotBeSubtracted,
+        UndeclaredVariable, UnexpectedType, UnknownType, ValueIsNotAssignable, WrongNumberOfArgs,
     },
     ast::{self, Ast},
     diagnostics::{DiagnosticEngine, UnspannedDiagnostic},
@@ -178,15 +177,6 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
                 break;
             }
 
-            if var.definition.is_none() {
-                let _ = self
-                    .diags
-                    .create_and_emit(GlobalVarMustBeInitialized::new_spanned(
-                        var.ident.index(),
-                        var.ident.span(),
-                    ));
-            }
-
             for global in &self.globals {
                 if global.name != var.ident.index() {
                     continue;
@@ -284,9 +274,9 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
 
         stmts.extend(self.ast.nodes.iter().filter_map(|item| match item {
             Spanned(ast::Item::Stmt(Spanned(ast::Stmt::VarDecl(decl), _)), _) => {
-                decl.definition.map(|value| {
-                    if self.diags.is_fatal() {
-                        return hir::Stmt::Assign(hir::Assign {
+                if self.diags.is_fatal() {
+                    return Some(
+                        hir::Stmt::Assign(hir::Assign {
                             target: hir::Location::Error.spanned(source::Span::default()),
                             value: self.arena.alloc(
                                 hir::Expr::Error
@@ -294,32 +284,34 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
                                     .typed(hir::Type::Error),
                             ),
                         })
-                        .spanned(decl.span());
-                    }
+                        .spanned(decl.span()),
+                    );
+                }
 
-                    let (location, ty) = self
-                        .globals
-                        .iter()
-                        .enumerate()
-                        .find_map(|(id, global)| {
-                            (global.name == decl.ident.index()).then_some((
-                                hir::Location::Global(GlobalId::new(id as u32)),
-                                global.ty(),
-                            ))
-                        })
-                        .unwrap_or((hir::Location::Error, hir::Type::Error));
+                let (location, ty) = self
+                    .globals
+                    .iter()
+                    .enumerate()
+                    .find_map(|(id, global)| {
+                        (global.name == decl.ident.index()).then_some((
+                            hir::Location::Global(GlobalId::new(id as u32)),
+                            global.ty(),
+                        ))
+                    })
+                    .unwrap_or((hir::Location::Error, hir::Type::Error));
 
-                    let value = self.arena.alloc(self.analyze_expr(value));
-                    self.expect_ty(ty, value);
+                let value = self.arena.alloc(self.analyze_expr(decl.init));
+                self.expect_ty(ty, value);
 
-                    self.visible_globals += 1;
+                self.visible_globals += 1;
 
+                Some(
                     hir::Stmt::Assign(hir::Assign {
                         target: location.spanned(decl.ident.span()),
                         value,
                     })
-                    .spanned(decl.span())
-                })
+                    .spanned(decl.span()),
+                )
             }
             Spanned(ast::Item::Stmt(stmt), _) => self.analyze_stmt(stmt),
             _ => None,
@@ -434,12 +426,12 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
     fn analyze_var_decl(&mut self, var: &ast::VarDecl<'ast>) -> hir::VarDecl<'arena> {
         let ty = self.resolve_ty(var.ty);
 
-        let init = var.definition.map(|expr| {
-            let expr = self.analyze_expr(expr);
-            self.expect_ty(ty, &expr);
+        let init = {
+            let expr = &*self.arena.alloc(self.analyze_expr(var.init));
+            self.expect_ty(ty, expr);
 
-            &*self.arena.alloc(expr)
-        });
+            expr
+        };
 
         let id = match self.body.declare_local(self.diags, var.ident.index(), ty) {
             Ok(id) => id,

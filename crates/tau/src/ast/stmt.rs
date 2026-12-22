@@ -32,14 +32,12 @@ impl fmt::Display for Dump<'_, Stmt<'_>> {
 pub struct VarDecl<'a> {
     pub ident: Spanned<Ident>,
     pub ty: Spanned<Type>,
-    pub definition: Option<&'a Spanned<Expr<'a>>>,
+    pub init: &'a Spanned<Expr<'a>>,
 }
 
 impl HasSpan for VarDecl<'_> {
     fn span(&self) -> crate::source::Span {
-        self.ident.span().to(self
-            .definition
-            .map_or_else(|| self.ty.span(), Spanned::span))
+        self.ident.span().to(self.init.span())
     }
 }
 
@@ -47,16 +45,11 @@ impl fmt::Display for Dump<'_, VarDecl<'_>> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "(var {} {}",
+            "(var {} {} = {})",
             Dump::new(&self.node.ident, self.pool),
-            Dump::new(&self.node.ty, self.pool)
-        )?;
-
-        if let Some(definition) = self.node.definition {
-            write!(f, " = {}", Dump::new(definition, self.pool))?;
-        }
-
-        f.write_str(")")
+            Dump::new(&self.node.ty, self.pool),
+            Dump::new(self.node.init, self.pool)
+        )
     }
 }
 

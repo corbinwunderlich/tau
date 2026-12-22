@@ -18,19 +18,6 @@ pub struct CannotShadowInSameScope {
 #[derive(Diagnostic)]
 #[diag(
     severity = Error,
-    code = "global_var_must_be_initialized",
-    msg = "global variable `{name}` must be initialized",
-    note = "global variables cannot be left uninitialized"
-)]
-pub struct GlobalVarMustBeInitialized {
-    span: source::Span,
-
-    name: pool::Index,
-}
-
-#[derive(Diagnostic)]
-#[diag(
-    severity = Error,
     code = "duplicate_function_name",
     msg = "function `{name}` is declared more than once",
 )]

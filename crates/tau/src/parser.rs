@@ -259,20 +259,11 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
         let ident = self.expect_ident()?;
         let ty = self.expect_type()?;
 
-        let definition = match *self.cursor.peek() {
-            Token::Equals => {
-                self.cursor.next();
+        self.expect(Token::Equals)?;
 
-                Some(&*self.arena.alloc(self.parse_expr()?))
-            }
-            _ => None,
-        };
+        let init = &*self.arena.alloc(self.parse_expr()?);
 
-        Ok(VarDecl {
-            ident,
-            ty,
-            definition,
-        })
+        Ok(VarDecl { ident, ty, init })
     }
 
     fn parse_assignment(

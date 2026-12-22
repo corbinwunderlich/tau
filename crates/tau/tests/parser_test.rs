@@ -27,18 +27,18 @@ fn dump<'src>(text: impl Into<&'src str>) -> String {
 #[test]
 fn invalid() {
     expect![[r#"
-        (ast (var i Number))
+        (ast (var i Number = (integer 0)))
         ---
         error[unexpected_token]: expected expression, found `}`
           ╭▸ :1:1
           │
-        1 │ } var i Number
+        1 │ } var i Number = 0
           ╰╴━
     "#]]
-    .assert_eq(&dump("} var i Number"));
+    .assert_eq(&dump("} var i Number = 0"));
 
     expect![[r#"
-        (ast (var i Number))
+        (ast)
         ---
         error[unexpected_token]: expected expression, found `}`
           ╭▸ :1:1
@@ -50,6 +50,11 @@ fn invalid() {
           │
         1 │ }} var i Number
           ╰╴ ━
+        error[unexpected_token]: expected `=`, found the end of the file
+          ╭▸ :1:16
+          │
+        1 │ }} var i Number
+          ╰╴               ━
     "#]]
     .assert_eq(&dump("}} var i Number"));
 
@@ -215,15 +220,15 @@ fn branching() {
     .assert_eq(&dump("if 1 {} else if false {} else if 2 {} else {}"));
 
     expect![[r#"
-        (ast (var i Int))
+        (ast (var i Int = (integer 0)))
         ---
         error[unexpected_token]: expected expression, found `{`
           ╭▸ :1:4
           │
-        1 │ if { } var i Int
+        1 │ if { } var i Int = 0
           ╰╴   ━
     "#]]
-    .assert_eq(&dump("if { } var i Int"));
+    .assert_eq(&dump("if { } var i Int = 0"));
 }
 
 #[test]
@@ -264,15 +269,15 @@ fn while_loop() {
     .assert_eq(&dump("whlie true { }"));
 
     expect![[r#"
-        (ast (var i Int))
+        (ast (var i Int = (integer 0)))
         ---
         error[unexpected_token]: expected expression, found `{`
           ╭▸ :1:7
           │
-        1 │ while { } var i Int
+        1 │ while { } var i Int = 0
           ╰╴      ━
     "#]]
-    .assert_eq(&dump("while { } var i Int"));
+    .assert_eq(&dump("while { } var i Int = 0"));
 }
 
 #[test]
@@ -327,33 +332,38 @@ fn function_decl() {
     .assert_eq(&dump("func add(a number, b Number) Number {}"));
 
     expect![[r#"
-        (ast (func f (block)) (var y Int) (var z Int))
+        (ast (func f (block)) (var y Int = (integer 0)) (var z Int = (integer 0)))
         ---
         error[unexpected_token]: expected a type, found `}`
           ╭▸ :1:18
           │
-        1 │ func f() { var x } var y Int var z Int
+        1 │ func f() { var x } var y Int = 0 var z Int = 0
           ╰╴                 ━
     "#]]
-    .assert_eq(&dump("func f() { var x } var y Int var z Int"));
+    .assert_eq(&dump("func f() { var x } var y Int = 0 var z Int = 0"));
 
     expect![[r#"
-        (ast (func f (block)) (var i Int))
+        (ast (func f (block)) (var i Int = (integer 0)))
         ---
         error[unexpected_token]: expected expression, found `}`
           ╭▸ :1:24
           │
-        1 │ func f() { var i Int = } var i Int
+        1 │ func f() { var i Int = } var i Int = 0
           ╰╴                       ━
     "#]]
-    .assert_eq(&dump("func f() { var i Int = } var i Int"));
+    .assert_eq(&dump("func f() { var i Int = } var i Int = 0"));
 }
 
 #[test]
 fn var_decl() {
     expect![[r#"
-        (ast (var i Number))
+        (ast)
         ---
+        error[unexpected_token]: expected `=`, found the end of the file
+          ╭▸ :1:13
+          │
+        1 │ var i Number
+          ╰╴            ━
     "#]]
     .assert_eq(&dump("var i Number"));
 

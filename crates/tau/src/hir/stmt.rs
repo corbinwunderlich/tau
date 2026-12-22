@@ -39,7 +39,7 @@ impl fmt::Display for Dump<'_, Stmt<'_>> {
 
 pub struct VarDecl<'a> {
     pub id: LocalId,
-    pub init: Option<&'a Typed<Expr<'a>>>,
+    pub init: &'a Typed<Expr<'a>>,
 }
 
 impl Ty for VarDecl<'_> {
@@ -50,13 +50,12 @@ impl Ty for VarDecl<'_> {
 
 impl fmt::Display for Dump<'_, VarDecl<'_>> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "(var {}", Dump::new(&self.node.id, self.pool))?;
-
-        if let Some(init) = self.node.init {
-            write!(f, " = {}", Dump::new(init, self.pool))?;
-        }
-
-        f.write_str(")")
+        write!(
+            f,
+            "(var {} = {})",
+            Dump::new(&self.node.id, self.pool),
+            Dump::new(self.node.init, self.pool)
+        )
     }
 }
 

@@ -27,15 +27,13 @@ fn dump<'src>(text: impl Into<&'src str>) -> String {
 #[test]
 fn globals() {
     expect![[r#"
-        (program (global:Int i) (function $entrypoint (sig () -> Unit) (block)) entry (function 0))
+        (program (function $entrypoint (sig () -> Unit) (block)) entry (function 0))
         ---
-        error[global_var_must_be_initialized]: global variable `i` must be initialized
-          ╭▸ :1:5
+        error[unexpected_token]: expected `=`, found the end of the file
+          ╭▸ :1:10
           │
         1 │ var i Int
-          │     ━
-          │
-          ╰ note: global variables cannot be left uninitialized
+          ╰╴         ━
     "#]]
     .assert_eq(&dump("var i Int"));
 
@@ -91,16 +89,16 @@ fn globals() {
 #[test]
 fn shadowing() {
     expect![[r#"
-        (program (function $entrypoint (sig () -> Unit) (local:Int i) (local:Int i) (block (block (var (local 0)) (block (var (local 1))):Unit):Unit)) entry (function 0))
+        (program (function $entrypoint (sig () -> Unit) (local:Int i) (local:Int i) (block (block (var (local 0) = (integer 0):Int) (block (var (local 1) = (integer 1):Int)):Unit):Unit)) entry (function 0))
         ---
     "#]]
-    .assert_eq(&dump("{ var i Int; { var i Int; } }"));
+    .assert_eq(&dump("{ var i Int = 0; { var i Int = 1 ; } }"));
 
     expect![[r#"
-        (program (function $entrypoint (sig () -> Unit) (local:Int i) (local:Int i) (block (block (var (local 0)) (block (var (local 1) = (+ (local 0) (integer 1)):Int)):Unit):Unit)) entry (function 0))
+        (program (function $entrypoint (sig () -> Unit) (local:Int i) (local:Int i) (block (block (var (local 0) = (integer 0):Int) (block (var (local 1) = (+ (local 0) (integer 1)):Int)):Unit):Unit)) entry (function 0))
         ---
     "#]]
-    .assert_eq(&dump("{ var i Int; { var i Int = i + 1; } }"));
+    .assert_eq(&dump("{ var i Int = 0; { var i Int = i + 1; } }"));
 
     expect![[r#"
         (program (function f (sig (Int,) -> Unit) (local:Int a) (local:Int a) (block (var (local 1) = (+ (local 0) (integer 1)):Int))) (function $entrypoint (sig () -> Unit) (block)) entry (function 1))
@@ -113,17 +111,17 @@ fn shadowing() {
     "}));
 
     expect![[r#"
-        (program (function $entrypoint (sig () -> Unit) (local:Int i) (block (block (var (local 0)) (var (local 0))):Unit)) entry (function 0))
+        (program (function $entrypoint (sig () -> Unit) (local:Int i) (block (block (var (local 0) = (integer 0):Int) (var (local 0) = (integer 0):Int)):Unit)) entry (function 0))
         ---
         error[cannot_shadow_in_same_scope]: variable `i` is declared more than once in this scope
-          ╭▸ :1:18
+          ╭▸ :1:22
           │
-        1 │ { var i Int; var i Int }
-          │                  ━
+        1 │ { var i Int = 0; var i Int = 0 }
+          │                      ━
           │
           ╰ note: variables cannot be shadowed in the same scope
     "#]]
-    .assert_eq(&dump("{ var i Int; var i Int }"));
+    .assert_eq(&dump("{ var i Int = 0; var i Int = 0 }"));
 
     expect![[r#"
         (program (function f (sig (Int,) -> Unit) (local:Int a) (block)) (function f (sig (Int,) -> Unit) (local:Int b) (block)) (function $entrypoint (sig () -> Unit) (block)) entry (function 2))
@@ -140,15 +138,15 @@ fn shadowing() {
 #[test]
 fn scoping() {
     expect![[r#"
-        (program (function f (sig (Int,) -> Unit) (local:Int a) (block)) (function $entrypoint (sig () -> Unit) (local:Int i) (block (block (var (local 0))):Unit (call (function 0) ((error))):Unit)) entry (function 1))
+        (program (function f (sig (Int,) -> Unit) (local:Int a) (block)) (function $entrypoint (sig () -> Unit) (local:Int i) (block (block (var (local 0) = (integer 0):Int)):Unit (call (function 0) ((error))):Unit)) entry (function 1))
         ---
         error[undeclared_variable]: variable `i` has not been declared
-          ╭▸ :1:36
+          ╭▸ :1:40
           │
-        1 │ func f(a Int) {}; { var i Int }; f(i)
-          ╰╴                                   ━
+        1 │ func f(a Int) {}; { var i Int = 0 }; f(i)
+          ╰╴                                       ━
     "#]]
-    .assert_eq(&dump("func f(a Int) {}; { var i Int }; f(i)"));
+    .assert_eq(&dump("func f(a Int) {}; { var i Int = 0 }; f(i)"));
 }
 
 #[test]
@@ -261,10 +259,10 @@ fn functions() {
 #[test]
 fn assign() {
     expect![[r#"
-        (program (function $entrypoint (sig () -> Unit) (local:Int i) (block (block (var (local 0)) (assign (local 0) = (integer 0):Int)):Unit)) entry (function 0))
+        (program (function $entrypoint (sig () -> Unit) (local:Int i) (block (block (var (local 0) = (integer 0):Int) (assign (local 0) = (integer 1):Int)):Unit)) entry (function 0))
         ---
     "#]]
-    .assert_eq(&dump("{ var i Int; i = 0; }"));
+    .assert_eq(&dump("{ var i Int = 0; i = 1; }"));
 
     expect![[r#"
         (program (function f (sig () -> Unit) (block)) (function $entrypoint (sig () -> Unit) (block (assign (error) = (integer 2):Int))) entry (function 1))
@@ -300,15 +298,15 @@ fn assign() {
     .assert_eq(&dump("i = 0"));
 
     expect![[r#"
-        (program (function $entrypoint (sig () -> Unit) (local:Int i) (block (block (var (local 0)) (assign (local 0) = (bool true):Bool)):Unit)) entry (function 0))
+        (program (function $entrypoint (sig () -> Unit) (local:Int i) (block (block (var (local 0) = (integer 0):Int) (assign (local 0) = (bool true):Bool)):Unit)) entry (function 0))
         ---
         error[unexpected_type]: expected type Int, found Bool
-          ╭▸ :1:18
+          ╭▸ :1:22
           │
-        1 │ { var i Int; i = true }
-          ╰╴                 ━━━━
+        1 │ { var i Int = 0; i = true }
+          ╰╴                     ━━━━
     "#]]
-    .assert_eq(&dump("{ var i Int; i = true }"));
+    .assert_eq(&dump("{ var i Int = 0; i = true }"));
 }
 
 #[test]
