@@ -11,11 +11,16 @@ use tau::{
 };
 
 mod cli;
+mod repl;
+
+static RENDERER: Renderer = Renderer::styled().decor_style(DecorStyle::Unicode);
+static DIAGNOSTICS_RENDERER: AnnotateSnippetsRenderer = AnnotateSnippetsRenderer::new(&RENDERER);
 
 fn main() -> ExitCode {
     let args = cli::parse_args();
 
     match args.command {
+        cli::Command::Repl => repl::run(),
         cli::Command::Check { paths } => {
             let mut map = source::Map::new();
 
@@ -33,8 +38,6 @@ fn main() -> ExitCode {
                 })
                 .collect();
 
-            let renderer = Renderer::styled().decor_style(DecorStyle::Unicode);
-            let diagnostics_renderer = AnnotateSnippetsRenderer::new(&renderer);
             let mut rendered_diagnostics = Vec::new();
 
             let mut errors = 0;
@@ -45,7 +48,7 @@ fn main() -> ExitCode {
                     Err(err) => {
                         errors += 1;
 
-                        anstream::eprintln!("{}\n", renderer.render(&[*err]));
+                        anstream::eprintln!("{}\n", RENDERER.render(&[*err]));
 
                         continue;
                     }
@@ -59,7 +62,7 @@ fn main() -> ExitCode {
 
                 let ast = parser.parse();
 
-                if diagnostics.count() == 0 {
+                if !diagnostics.is_err() {
                     let analyzer = Analyzer::new(&arena, &diagnostics, &ast);
                     let _ = analyzer.analyze();
                 }
@@ -67,7 +70,7 @@ fn main() -> ExitCode {
                 rendered_diagnostics.extend_from_slice(&diagnostics.render(
                     &map,
                     &ast.pool,
-                    &diagnostics_renderer,
+                    &DIAGNOSTICS_RENDERER,
                 ));
 
                 errors += diagnostics.count();
@@ -83,7 +86,7 @@ fn main() -> ExitCode {
 
             anstream::eprintln!(
                 "{}\n",
-                renderer.render(&[Group::with_title(Level::ERROR.primary_title(format!(
+                RENDERER.render(&[Group::with_title(Level::ERROR.primary_title(format!(
                     "aborting due to {errors} previous error{}",
                     if errors > 1 { "s" } else { "" }
                 )))])

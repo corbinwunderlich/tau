@@ -11,6 +11,8 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Command {
+    /// Starts an interactive environment
+    Repl,
     /// Checks files for errors
     Check {
         #[arg(required = true)]
