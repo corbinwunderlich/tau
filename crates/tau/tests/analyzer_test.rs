@@ -496,6 +496,30 @@ fn comparison() {
           ╰╴                  ━━━━
     "#]]
     .assert_eq(&dump("func f() {}; f == true"));
+
+    expect![[r#"
+        (program (function f (sig () -> Unit) (block)) (function $entrypoint (sig () -> Unit) (block (== (call (function 0) ()) (call (function 0) ())):Bool)) entry (function 1))
+        ---
+        error[cannot_compare_type]: type `Unit` cannot be compared
+          ╭▸ :1:14
+          │
+        1 │ func f() {}; f() == f()
+          ╰╴             ━━━
+    "#]]
+    .assert_eq(&dump("func f() {}; f() == f()"));
+
+    expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block (== (if (branch if (bool true) then (block (return))) else (block (return))) (if (branch if (bool true) then (block (return))) else (block (return)))):Bool)) entry (function 0))
+        ---
+        error[cannot_compare_type]: type `Never` cannot be compared
+          ╭▸ :1:2
+          │
+        1 │ (if true { return } else { return }) == (if true { return } else { return })
+          ╰╴ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    "#]]
+    .assert_eq(&dump(
+        "(if true { return } else { return }) == (if true { return } else { return })",
+    ));
 }
 
 #[test]
