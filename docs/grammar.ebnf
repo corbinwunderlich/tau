@@ -27,7 +27,7 @@ Sum         ::= Product (("+" | "-") Product)*
 Product     ::= Negation (("*" | "/" | "%") Negation)*
 Negation    ::= "-" Factor
               | Power
-Power       ::= Factor ("**" Factor)*
+Power       ::= Factor ("**" Factor)* /* right associative */
 Factor      ::= Primary Call*
 Call        ::= "(" (Expr ("," Expr)*)? ")"
 Primary     ::= IDENT
@@ -49,7 +49,7 @@ IDENT ::= IdentStart IdentContinue*
 
 UpperStart    ::= /* char::is_uppercase() (unicode uppercase) */
 IdentStart    ::= /* char::is_alphabetic() && !char::is_uppercase() */
-IdentContinue ::= /* char::is_alphabetic() || char::is_ascii_digit || c == '_' */
+IdentContinue ::= /* char::is_alphabetic() || char::is_ascii_digit() || c == '_' */
 
 STRING_LITERAL ::= '"' (Char - ('"' | "\") | Escape | Newline)* '"'
 
@@ -67,7 +67,6 @@ Escape ::= "\" ("0" | "n" | "t" | "r" | "\" | '"')
 
 /* Trivia */
 
-Whitespace ::= " "
-             | [#x9-#xD] | #x20 | #x85 | #xA0 | #x1680 | [#x2000-#x200A]
+Whitespace ::= [#x9-#xD] | #x20 | #x85 | #xA0 | #x1680 | [#x2000-#x200A]
              | #x2028 | #x2029 | #x202F | #x205F | #x3000
 Comment    ::= "#" (Char - Newline)* Newline?
