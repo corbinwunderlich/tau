@@ -14,7 +14,7 @@ impl Ident {
     }
 
     #[must_use]
-    pub(crate) const fn index(self) -> pool::Index {
+    pub(crate) const fn name(self) -> pool::Index {
         self.0
     }
 }
@@ -35,7 +35,7 @@ impl Type {
     }
 
     #[must_use]
-    pub(crate) const fn index(self) -> pool::Index {
+    pub(crate) const fn name(self) -> pool::Index {
         self.0
     }
 }

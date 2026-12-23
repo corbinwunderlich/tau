@@ -56,7 +56,7 @@ fn globals() {
     .assert_eq(&dump("var i Int = 1; { i = 2 }"));
 
     expect![[r#"
-        (program (global:Int i) (global:Int i) (function $entrypoint (sig () -> Unit) (block (assign (global 0) = (integer 1):Int) (assign (global 0) = (integer 2):Int))) entry (function 0))
+        (program (global:Int i) (global:Int i) (function $entrypoint (sig () -> Unit) (block (assign (global 1) = (integer 1):Int) (assign (global 1) = (integer 2):Int))) entry (function 0))
         ---
         error[cannot_shadow_in_same_scope]: variable `i` is declared more than once in this scope
           ╭▸ :1:20

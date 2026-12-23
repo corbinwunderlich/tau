@@ -16,6 +16,10 @@ impl Index {
     const fn get(self) -> u32 {
         self.0.get()
     }
+
+    pub(crate) const fn index(self) -> usize {
+        self.get() as usize - 1
+    }
 }
 
 impl DiagnosticFmt for Index {
@@ -111,5 +115,10 @@ impl<'a> Pool<Resolved<'a>> {
     #[must_use]
     pub const fn resolve(&self, index: Index) -> &'a str {
         self.0.vec[index.get() as usize - 1]
+    }
+
+    #[must_use]
+    pub const fn len(&self) -> usize {
+        self.0.vec.len()
     }
 }
