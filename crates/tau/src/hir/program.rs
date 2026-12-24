@@ -100,7 +100,7 @@ impl fmt::Display for Dump<'_, Program<'_>> {
 
 pub struct Function<'a> {
     pub name: pool::Index,
-    pub signature: FnSig<'a>,
+    pub signature: FunctionSignature<'a>,
     pub locals: &'a [Local],
     pub body: Block<'a>,
 }
@@ -123,12 +123,12 @@ impl fmt::Display for Dump<'_, Function<'_>> {
 }
 
 #[derive(Clone, Copy)]
-pub struct FnSig<'a> {
+pub struct FunctionSignature<'a> {
     pub params: &'a [Type],
     pub ret: Type,
 }
 
-impl fmt::Display for Dump<'_, FnSig<'_>> {
+impl fmt::Display for Dump<'_, FunctionSignature<'_>> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "(sig (")?;
 

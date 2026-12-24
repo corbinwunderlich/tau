@@ -121,4 +121,9 @@ impl<'a> Pool<Resolved<'a>> {
     pub const fn len(&self) -> usize {
         self.0.vec.len()
     }
+
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
+        self.0.vec.is_empty()
+    }
 }

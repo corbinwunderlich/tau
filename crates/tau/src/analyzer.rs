@@ -1,28 +1,26 @@
-use alloc::{boxed::Box, vec, vec::Vec};
+use alloc::vec::Vec;
 
 use bumpalo::{Bump, collections::Vec as BumpVec};
 
 use crate::{
-    analyzer::diagnostics::{
-        CannotCompareType, CannotShadowInSameScope, CannotUseRelationalOperatorsHere,
-        DuplicateFunctionName, InvalidAssignment, NonCallableType, StringsCannotBeSubtracted,
-        UndeclaredVariable, UnexpectedType, UnknownType, ValueIsNotAssignable, WrongNumberOfArgs,
+    analyzer::{
+        diagnostics::{
+            CannotCompareType, CannotShadowInSameScope, CannotUseRelationalOperatorsHere,
+            DuplicateFunctionName, InvalidAssignment, NonCallableType, StringsCannotBeSubtracted,
+            UndeclaredVariable, UnexpectedType, UnknownType, ValueIsNotAssignable,
+            WrongNumberOfArgs,
+        },
+        symbols::Binding,
     },
     ast::{self, Ast},
-    diagnostics::{DiagnosticEngine, UnspannedDiagnostic},
-    hir::{self, FunctionId, GlobalId, LocalId, Ty as _, op},
+    diagnostics::DiagnosticEngine,
+    hir::{self, FunctionId, LocalId, Ty as _, op},
     lexer::pool::{self, builtin},
     source::{self, HasSpan as _, Spanned},
 };
 
 mod diagnostics;
-
-#[derive(Clone, Copy)]
-enum Binding {
-    Local(LocalId),
-    Global(GlobalId),
-    Function(FunctionId),
-}
+mod symbols;
 
 pub struct Analyzer<'arena, 'ast, 'd, 'diag> {
     arena: &'arena Bump,
@@ -30,84 +28,12 @@ pub struct Analyzer<'arena, 'ast, 'd, 'diag> {
 
     ast: &'ast Ast<'ast>,
 
-    sigs: Vec<hir::FnSig<'arena>>,
-    globals: BumpVec<'arena, hir::Global>,
-    visible_globals: u32,
-    bindings: Box<[Option<Binding>]>,
-
+    symbols: symbols::Table<'arena>,
     body: Body,
 }
 
-type Result<'diag, T> = core::result::Result<T, &'diag mut dyn UnspannedDiagnostic>;
-
 struct Body {
-    locals: Vec<hir::Local>,
-    scope: Vec<LocalId>,
-    scope_starts: Vec<u32>,
-    is_entrypoint: bool,
     ret: hir::Type,
-}
-
-impl Body {
-    const fn new(ret: hir::Type) -> Self {
-        Self {
-            locals: Vec::new(),
-            scope: Vec::new(),
-            scope_starts: Vec::new(),
-            is_entrypoint: false,
-            ret,
-        }
-    }
-
-    fn new_entrypoint() -> Self {
-        Self {
-            is_entrypoint: true,
-            ..Self::new(hir::Type::Unit)
-        }
-    }
-
-    fn enter_scope(&mut self) {
-        self.scope_starts.push(self.scope.len() as u32);
-    }
-
-    fn exit_scope(&mut self) {
-        let Some(start) = self.scope_starts.pop() else {
-            return;
-        };
-
-        self.scope.truncate(start as usize);
-    }
-
-    fn declare_local<'diag>(
-        &mut self,
-        diagnostics: &DiagnosticEngine<'diag>,
-        name: pool::Index,
-        ty: hir::Type,
-    ) -> Result<'diag, LocalId> {
-        let scope_start = self.scope_starts.last().copied().unwrap_or(0);
-
-        if self.scope[scope_start as usize..]
-            .iter()
-            .any(|id| self.locals[id.index()].name == name)
-        {
-            return Err(diagnostics.create(CannotShadowInSameScope::new(name)));
-        }
-
-        let id = LocalId::new(self.locals.len() as u32);
-
-        self.locals.push(hir::Local { name, ty });
-        self.scope.push(id);
-
-        Ok(id)
-    }
-
-    fn lookup_local(&self, name: pool::Index) -> Option<LocalId> {
-        self.scope
-            .iter()
-            .rev()
-            .copied()
-            .find(|id| self.locals[id.index()].name == name)
-    }
 }
 
 impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
@@ -122,12 +48,10 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
 
             ast,
 
-            sigs: Vec::new(),
-            globals: BumpVec::new_in(arena),
-            visible_globals: 0,
-            bindings: vec![None; ast.pool.len()].into_boxed_slice(),
-
-            body: Body::new(hir::Type::Unit),
+            symbols: symbols::Table::new(arena, &ast.pool),
+            body: Body {
+                ret: hir::Type::Unit,
+            },
         }
     }
 
@@ -140,26 +64,30 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
                 break;
             }
 
-            if self.bindings[function.ident.name().index()].is_some() {
-                let _ = self
-                    .diags
-                    .create_and_emit(DuplicateFunctionName::new_spanned(
-                        function.ident.name(),
-                        function.ident.span(),
-                    ));
+            if self
+                .symbols
+                .declare_function(
+                    function.ident.name(),
+                    hir::FunctionSignature {
+                        params: self.arena.alloc_slice_fill_iter(
+                            function.params.iter().map(|&(_, ty)| self.resolve_ty(ty)),
+                        ),
+                        ret: function
+                            .ret
+                            .map_or(hir::Type::Unit, |ty| self.resolve_ty(ty)),
+                    },
+                )
+                .is_ok()
+            {
+                continue;
             }
 
-            self.bindings[function.ident.name().index()] =
-                Some(Binding::Function(FunctionId::new(self.sigs.len() as u32)));
-
-            self.sigs.push(hir::FnSig {
-                params: self.arena.alloc_slice_fill_iter(
-                    function.params.iter().map(|&(_, ty)| self.resolve_ty(ty)),
-                ),
-                ret: function
-                    .ret
-                    .map_or(hir::Type::Unit, |ty| self.resolve_ty(ty)),
-            });
+            let _ = self
+                .diags
+                .create_and_emit(DuplicateFunctionName::new_spanned(
+                    function.ident.name(),
+                    function.ident.span(),
+                ));
         }
     }
 
@@ -172,7 +100,11 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
                 break;
             }
 
-            if self.bindings[var.ident.name().index()].is_some() {
+            if self
+                .symbols
+                .declare_global(var.ident.name(), self.resolve_ty(var.ty))
+                .is_err()
+            {
                 let _ = self
                     .diags
                     .create_and_emit(CannotShadowInSameScope::new_spanned(
@@ -180,14 +112,6 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
                         var.ident.span(),
                     ));
             }
-
-            self.bindings[var.ident.name().index()] =
-                Some(Binding::Global(GlobalId::new(self.globals.len() as u32)));
-
-            self.globals.push(hir::Global {
-                name: var.ident.name(),
-                ty: self.resolve_ty(var.ty),
-            });
         }
     }
 
@@ -202,27 +126,36 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
             })
             .collect();
 
-        let mut functions = BumpVec::with_capacity_in(self.sigs.len() + 1, self.arena);
+        let mut functions =
+            BumpVec::with_capacity_in(self.symbols.function_count() + 1, self.arena);
 
-        for (index, decl) in decls.iter().copied().enumerate().take(self.sigs.len()) {
+        for (id, decl) in decls
+            .iter()
+            .copied()
+            .enumerate()
+            .take(self.symbols.function_count())
+            .map(|(index, decl)| (FunctionId::new(index as u32), decl))
+        {
             if self.diags.is_fatal() {
                 break;
             }
 
-            let signature = self.sigs[index];
+            let signature = self.symbols.signature(id);
 
-            self.body = Body::new(signature.ret);
-            self.body.enter_scope();
+            self.body = Body { ret: signature.ret };
+            self.symbols.scope.enter();
 
             for i in 0..signature.params.len() {
                 let ident = decl.params[i].0;
                 let ty = signature.params[i];
 
-                if let Err(diagnostic) = self.body.declare_local(self.diags, ident.name(), ty) {
-                    diagnostic.attach_span(ident.span());
-                    let _ = self.diags.emit(diagnostic);
-
-                    break;
+                if self.symbols.declare_local(ident.name(), ty).is_err() {
+                    let _ = self
+                        .diags
+                        .create_and_emit(CannotShadowInSameScope::new_spanned(
+                            ident.name(),
+                            ident.span(),
+                        ));
                 }
             }
 
@@ -236,9 +169,9 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
                 ));
             }
 
-            let locals = self.arena.alloc_slice_copy(&self.body.locals);
+            let locals = self.symbols.finish_body(self.arena);
 
-            self.body.exit_scope();
+            self.symbols.scope.exit();
 
             functions.push(hir::Function {
                 name: decl.ident.name(),
@@ -252,7 +185,9 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
     }
 
     fn create_entrypoint(&mut self) -> hir::Function<'arena> {
-        self.body = Body::new_entrypoint();
+        self.body = Body {
+            ret: hir::Type::Unit,
+        };
 
         let mut stmts = BumpVec::new_in(self.arena);
 
@@ -272,24 +207,15 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
                     );
                 }
 
-                let (location, ty) = self.bindings[decl.ident.name().index()]
-                    .and_then(|binding| {
-                        let Binding::Global(id) = binding else {
-                            return None;
-                        };
-
-                        Some((hir::Location::Global(id), self.globals[id.index()].ty()))
-                    })
-                    .unwrap_or((hir::Location::Error, hir::Type::Error));
-
                 let value = self.arena.alloc(self.analyze_expr(decl.init));
-                self.expect_ty(ty, value);
+                let id = self.symbols.initialize_next_global();
 
-                self.visible_globals += 1;
+                let ty = self.symbols.global_type(id);
+                self.expect_ty(ty, value);
 
                 Some(
                     hir::Stmt::Assign(hir::Assign {
-                        target: location.spanned(decl.ident.span()),
+                        target: hir::Location::Global(id).spanned(decl.ident.span()),
                         value,
                     })
                     .spanned(decl.span()),
@@ -301,11 +227,11 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
 
         hir::Function {
             name: builtin::ENTRYPOINT_FUNC,
-            signature: hir::FnSig {
+            signature: hir::FunctionSignature {
                 params: &[],
                 ret: hir::Type::Unit,
             },
-            locals: self.arena.alloc_slice_copy(&self.body.locals),
+            locals: self.symbols.finish_body(self.arena),
             body: hir::Block {
                 stmts: stmts.into_bump_slice(),
                 ret: None,
@@ -317,30 +243,16 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
     pub fn analyze(mut self) -> hir::Program<'arena> {
         self.collect_sigs();
         self.collect_globals();
+        let entrypoint = self.create_entrypoint();
         let mut functions = self.collect_bodies();
-        functions.push(self.create_entrypoint());
+        functions.push(entrypoint);
 
         let functions = functions.into_bump_slice();
 
         hir::Program {
-            globals: self.globals.into_bump_slice(),
+            globals: self.symbols.into_globals(),
             functions,
             entry: FunctionId::new(functions.len() as u32 - 1),
-        }
-    }
-
-    fn resolve_binding(&self, name: pool::Index) -> Option<Binding> {
-        if let Some(id) = self.body.lookup_local(name) {
-            return Some(Binding::Local(id));
-        }
-
-        match self.bindings[name.index()] {
-            Some(Binding::Global(id))
-                if self.body.is_entrypoint && (id.index() as u32) >= self.visible_globals =>
-            {
-                None
-            }
-            binding => binding,
         }
     }
 
@@ -400,29 +312,29 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
             expr
         };
 
-        let id = match self.body.declare_local(self.diags, var.ident.name(), ty) {
-            Ok(id) => id,
-            Err(diagnostic) => {
-                diagnostic.attach_span(var.ident.span());
-                let _ = self.diags.emit(diagnostic);
+        let id = self
+            .symbols
+            .declare_local(var.ident.name(), ty)
+            .unwrap_or_else(|_| {
+                let _ = self
+                    .diags
+                    .create_and_emit(CannotShadowInSameScope::new_spanned(
+                        var.ident.name(),
+                        var.ident.span(),
+                    ));
 
-                LocalId::new(self.body.locals.len().saturating_sub(1) as u32)
-            }
-        };
+                LocalId::new(0)
+            });
 
         hir::VarDecl { id, init }
     }
 
     fn analyze_assignment(&mut self, assignment: &ast::Assignment<'ast>) -> hir::Assign<'arena> {
         let (location, ty) = if let ast::Expr::Ident(ident) = assignment.target.as_ref() {
-            match self.resolve_binding(ident.name()) {
-                Some(Binding::Local(id)) => {
-                    (hir::Location::Local(id), self.body.locals[id.index()].ty())
-                }
-                Some(Binding::Global(id)) => {
-                    (hir::Location::Global(id), self.globals[id.index()].ty())
-                }
-                Some(Binding::Function(id)) => {
+            match self.symbols.lookup(ident.name()) {
+                Some((Binding::Local(id), ty)) => (hir::Location::Local(id), ty),
+                Some((Binding::Global(id), ty)) => (hir::Location::Global(id), ty),
+                Some((Binding::Function(id), _)) => {
                     let _ = self
                         .diags
                         .create_and_emit(ValueIsNotAssignable::new_spanned(
@@ -591,7 +503,7 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
     }
 
     fn analyze_block(&mut self, block: &ast::Block<'ast>) -> hir::Block<'arena> {
-        self.body.enter_scope();
+        self.symbols.scope.enter();
 
         let mut stmts = BumpVec::new_in(self.arena);
         stmts.extend(
@@ -611,7 +523,7 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
             }),
         });
 
-        self.body.exit_scope();
+        self.symbols.scope.exit();
 
         hir::Block { stmts, ret }
     }
@@ -800,7 +712,7 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
                     }
                 };
 
-                let signature = &self.sigs[id.index()];
+                let signature = self.symbols.signature(id);
                 ty = signature.ret;
 
                 if args.len() != signature.params.len() {
@@ -832,18 +744,25 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
     }
 
     fn analyze_ident(&self, ident: Spanned<ast::Ident>) -> (hir::Expr<'arena>, hir::Type) {
-        match self.resolve_binding(ident.name()) {
-            Some(Binding::Local(id)) => (hir::Expr::Local(id), self.body.locals[id.index()].ty()),
-            Some(Binding::Global(id)) => (hir::Expr::Global(id), self.globals[id.index()].ty()),
-            Some(Binding::Function(id)) => (hir::Expr::Function(id), hir::Type::Fn(id)),
-            None => {
+        self.symbols.lookup(ident.name()).map_or_else(
+            || {
                 let _ = self
                     .diags
                     .create_and_emit(UndeclaredVariable::new_spanned(ident.name(), ident.span()));
 
                 (hir::Expr::Error, hir::Type::Error)
-            }
-        }
+            },
+            |(binding, ty)| {
+                (
+                    match binding {
+                        Binding::Local(id) => hir::Expr::Local(id),
+                        Binding::Global(id) => hir::Expr::Global(id),
+                        Binding::Function(id) => hir::Expr::Function(id),
+                    },
+                    ty,
+                )
+            },
+        )
     }
 
     const fn analyze_string(index: pool::Index) -> hir::Expr<'arena> {
