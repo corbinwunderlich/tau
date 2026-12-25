@@ -16,7 +16,9 @@ pub enum Expr<'a> {
     Block(Block<'a>),
     Logical(op::Logical, &'a [Spanned<Self>]),
     Unary(op::Unary, &'a Self),
-    Comparison(Chain<'a, op::Comparison>),
+    IntComparison(Chain<'a, op::IntComparison>),
+    BoolComparison(Chain<'a, op::BoolComparison>),
+    StrComparison(Chain<'a, op::StrComparison>),
     Sum(Chain<'a, op::Sum>),
     Concat(&'a [Self]),
     Product(Chain<'a, op::Product>),
@@ -54,7 +56,9 @@ impl fmt::Display for Dump<'_, Expr<'_>> {
                 Dump::new(op, self.pool),
                 Dump::new(*expr, self.pool)
             ),
-            Expr::Comparison(chain) => Dump::new(chain, self.pool).fmt(f),
+            Expr::IntComparison(chain) => Dump::new(chain, self.pool).fmt(f),
+            Expr::BoolComparison(chain) => Dump::new(chain, self.pool).fmt(f),
+            Expr::StrComparison(chain) => Dump::new(chain, self.pool).fmt(f),
             Expr::Sum(chain) => Dump::new(chain, self.pool).fmt(f),
             &Expr::Concat(strings) => {
                 f.write_str("(concat")?;

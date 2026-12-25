@@ -396,11 +396,10 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
             &Spanned(ast::Expr::Not(expr), span) => {
                 self.analyze_not(expr).spanned(span).typed(hir::Type::Bool)
             }
-            Spanned(ast::Expr::Comparison(chain), span) => {
-                hir::Expr::Comparison(self.analyze_comparison(chain))
-                    .spanned(*span)
-                    .typed(hir::Type::Bool)
-            }
+            Spanned(ast::Expr::Comparison(chain), span) => self
+                .analyze_comparison(chain)
+                .spanned(*span)
+                .typed(hir::Type::Bool),
             Spanned(ast::Expr::Sum(chain), span) => {
                 let (sum, ty) = self.analyze_sum(chain);
 
@@ -555,43 +554,101 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
     fn analyze_comparison(
         &mut self,
         comparison: &ast::Chain<'ast, ast::op::Comparison>,
-    ) -> hir::Chain<'arena, hir::op::Comparison> {
+    ) -> hir::Expr<'arena> {
         let first = self.analyze_expr(comparison.first);
 
-        let allow_relational_ops = match first.ty() {
-            hir::Type::Int | hir::Type::Error => true,
+        match first.ty() {
+            hir::Type::Int => {
+                let rest =
+                    self.arena
+                        .alloc_slice_fill_iter(comparison.rest.iter().map(|(op, expr)| {
+                            let expr = self.analyze_expr(expr);
+                            self.expect_ty(hir::Type::Int, &expr);
+
+                            (*op, expr.into_spanned())
+                        }));
+
+                hir::Expr::IntComparison(hir::Chain {
+                    first: self.arena.alloc(first.into_spanned()),
+                    rest,
+                })
+            }
+            hir::Type::Bool => {
+                let rest =
+                    self.arena
+                        .alloc_slice_fill_iter(comparison.rest.iter().map(|(op, expr)| {
+                            let expr = self.analyze_expr(expr);
+                            self.expect_ty(hir::Type::Bool, &expr);
+
+                            let op = {
+                                use ast::op::Comparison as Cmp;
+                                use hir::op::BoolComparison as BoolCmp;
+
+                                match op {
+                                    Cmp::Eq => BoolCmp::Eq,
+                                    Cmp::Ne => BoolCmp::Ne,
+                                    _ => {
+                                        let _ = self.diags.create_and_emit(
+                                            CannotUseRelationalOperatorsHere::new_spanned(
+                                                expr.span(),
+                                            ),
+                                        );
+
+                                        BoolCmp::Eq
+                                    }
+                                }
+                            };
+
+                            (op, expr.into_spanned())
+                        }));
+
+                hir::Expr::BoolComparison(hir::Chain {
+                    first: self.arena.alloc(first.into_spanned()),
+                    rest,
+                })
+            }
+            hir::Type::Str => {
+                let rest =
+                    self.arena
+                        .alloc_slice_fill_iter(comparison.rest.iter().map(|(op, expr)| {
+                            let expr = self.analyze_expr(expr);
+                            self.expect_ty(hir::Type::Str, &expr);
+
+                            let op = {
+                                use ast::op::Comparison as Cmp;
+                                use hir::op::StrComparison as StrCmp;
+
+                                match op {
+                                    Cmp::Eq => StrCmp::Eq,
+                                    Cmp::Ne => StrCmp::Ne,
+                                    _ => {
+                                        let _ = self.diags.create_and_emit(
+                                            CannotUseRelationalOperatorsHere::new_spanned(
+                                                expr.span(),
+                                            ),
+                                        );
+
+                                        StrCmp::Eq
+                                    }
+                                }
+                            };
+
+                            (op, expr.into_spanned())
+                        }));
+
+                hir::Expr::StrComparison(hir::Chain {
+                    first: self.arena.alloc(first.into_spanned()),
+                    rest,
+                })
+            }
             ty @ (hir::Type::Unit | hir::Type::Never | hir::Type::Fn(_)) => {
                 let _ = self
                     .diags
                     .create_and_emit(CannotCompareType::new_spanned(ty, first.span()));
 
-                false
+                hir::Expr::Error
             }
-            _ => false,
-        };
-
-        let rest =
-            self.arena
-                .alloc_slice_fill_iter(comparison.rest.iter().map(|(op, expr)| {
-                    if !allow_relational_ops && {
-                        use ast::op::Comparison as Cmp;
-
-                        matches!(op, Cmp::Lt | Cmp::Gt | Cmp::Le | Cmp::Ge)
-                    } {
-                        let _ = self.diags.create_and_emit(
-                            CannotUseRelationalOperatorsHere::new_spanned(expr.span()),
-                        );
-                    }
-
-                    let expr = self.analyze_expr(expr);
-                    self.expect_ty(first.ty(), &expr);
-
-                    (*op, expr.into_spanned())
-                }));
-
-        hir::Chain {
-            first: self.arena.alloc(first.into_spanned()),
-            rest,
+            hir::Type::Error => hir::Expr::Error,
         }
     }
 

@@ -439,7 +439,7 @@ fn comparison() {
     .assert_eq(&dump("true == false"));
 
     expect![[r#"
-        (program (function $entrypoint (sig () -> Unit) (block (< (bool true) (bool false)):Bool)) entry (function 0))
+        (program (function $entrypoint (sig () -> Unit) (block (== (bool true) (bool false)):Bool)) entry (function 0))
         ---
         error[cannot_use_relational_ops_here]: relational operators such as `<` and `>=` cannot be used here
           ╭▸ :1:8
@@ -452,7 +452,7 @@ fn comparison() {
     .assert_eq(&dump("true < false"));
 
     expect![[r#"
-        (program (function $entrypoint (sig () -> Unit) (block (< (error) (integer 1)):Bool)) entry (function 0))
+        (program (function $entrypoint (sig () -> Unit) (block (error):Bool)) entry (function 0))
         ---
         error[undeclared_variable]: variable `x` has not been declared
           ╭▸ :1:1
@@ -469,7 +469,7 @@ fn comparison() {
     .assert_eq(&dump(r#""first" == "second""#));
 
     expect![[r#"
-        (program (function $entrypoint (sig () -> Unit) (block (<= (string "first") (string "second")):Bool)) entry (function 0))
+        (program (function $entrypoint (sig () -> Unit) (block (== (string "first") (string "second")):Bool)) entry (function 0))
         ---
         error[cannot_use_relational_ops_here]: relational operators such as `<` and `>=` cannot be used here
           ╭▸ :1:12
@@ -482,23 +482,18 @@ fn comparison() {
     .assert_eq(&dump(r#""first" <= "second""#));
 
     expect![[r#"
-        (program (function f (sig () -> Unit) (block)) (function $entrypoint (sig () -> Unit) (block (== (function 0) (bool true)):Bool)) entry (function 1))
+        (program (function f (sig () -> Unit) (block)) (function $entrypoint (sig () -> Unit) (block (error):Bool)) entry (function 1))
         ---
         error[cannot_compare_type]: type `Fn` cannot be compared
           ╭▸ :1:14
           │
         1 │ func f() {}; f == true
           ╰╴             ━
-        error[unexpected_type]: expected type Fn, found Bool
-          ╭▸ :1:19
-          │
-        1 │ func f() {}; f == true
-          ╰╴                  ━━━━
     "#]]
     .assert_eq(&dump("func f() {}; f == true"));
 
     expect![[r#"
-        (program (function f (sig () -> Unit) (block)) (function $entrypoint (sig () -> Unit) (block (== (call (function 0) ()) (call (function 0) ())):Bool)) entry (function 1))
+        (program (function f (sig () -> Unit) (block)) (function $entrypoint (sig () -> Unit) (block (error):Bool)) entry (function 1))
         ---
         error[cannot_compare_type]: type `Unit` cannot be compared
           ╭▸ :1:14
@@ -509,7 +504,7 @@ fn comparison() {
     .assert_eq(&dump("func f() {}; f() == f()"));
 
     expect![[r#"
-        (program (function $entrypoint (sig () -> Unit) (block (== (if (branch if (bool true) then (block (return))) else (block (return))) (if (branch if (bool true) then (block (return))) else (block (return)))):Bool)) entry (function 0))
+        (program (function $entrypoint (sig () -> Unit) (block (error):Bool)) entry (function 0))
         ---
         error[cannot_compare_type]: type `Never` cannot be compared
           ╭▸ :1:2
