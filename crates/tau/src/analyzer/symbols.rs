@@ -1,4 +1,6 @@
 use alloc::{boxed::Box, vec, vec::Vec};
+use core::mem;
+
 use bumpalo::{Bump, collections::Vec as BumpVec};
 
 use crate::{
@@ -80,7 +82,7 @@ pub struct Table<'arena> {
     functions: Vec<hir::FunctionSignature<'arena>>,
     globals: BumpVec<'arena, hir::Global>,
     initialized_globals: usize,
-    locals: Vec<hir::Local>,
+    locals: BumpVec<'arena, hir::Local>,
 
     pub scope: Scope,
 }
@@ -91,7 +93,7 @@ impl<'arena> Table<'arena> {
             functions: Vec::new(),
             globals: BumpVec::new_in(arena),
             initialized_globals: 0,
-            locals: Vec::new(),
+            locals: BumpVec::new_in(arena),
 
             scope: Scope::new(pool.len()),
         }
@@ -182,10 +184,7 @@ impl<'arena> Table<'arena> {
 
     #[must_use]
     pub fn finish_body(&mut self, arena: &'arena Bump) -> &'arena [hir::Local] {
-        let locals = arena.alloc_slice_copy(&self.locals);
-        self.locals.clear();
-
-        locals
+        mem::replace(&mut self.locals, BumpVec::new_in(arena)).into_bump_slice()
     }
 
     #[must_use]
