@@ -18,8 +18,7 @@ fn basic() {
         consts:
         	c0 = Int 0
         	c1 = Int 1
-        	c2 = Int 0
-        	c3 = Int 2
+        	c2 = Int 2
 
         func f0 min(r0 Int,r1 Int,) Int
         	regs:
@@ -50,9 +49,9 @@ fn basic() {
         	6: r6 = call r3(r4,r5,)
         	7: r1 = copy r6
         	8: r3 = load_func f0
-        	9: r6 = load_const c2
+        	9: r6 = load_const c0
         	10: r5 = copy r6
-        	11: r6 = load_const c3
+        	11: r6 = load_const c2
         	12: r4 = copy r6
         	13: r6 = call r3(r4,r5,)
         	14: r2 = copy r6
@@ -135,7 +134,6 @@ fn never() {
     expect![[r#"
         consts:
         	c0 = Int 0
-        	c1 = Int 0
 
         globals:
         	 g0: Int
@@ -149,7 +147,7 @@ fn never() {
         	1: r1 = get_global g0
         	2: r1 = copy r0
         	3: store_global g0, r1
-        	4: r0 = load_const c1
+        	4: r0 = load_const c0
         	5: return r0
         	6: r0 = get_global g0
         	7: r0 = copy r2

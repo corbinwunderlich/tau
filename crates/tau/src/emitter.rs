@@ -97,6 +97,19 @@ impl<'a> Emitter<'a> {
         InstructionIndex::new(self.instructions.len() as u32)
     }
 
+    fn alloc_const(&mut self, constant: Const) -> ConstId {
+        self.consts
+            .iter()
+            .enumerate()
+            .find_map(|(i, duplicate)| (*duplicate == constant).then_some(ConstId::new(i as u32)))
+            .unwrap_or_else(|| {
+                let id = ConstId::new(self.consts.len() as u32);
+                self.consts.push(constant);
+
+                id
+            })
+    }
+
     fn alloc_reg(&mut self, ty: bytecode::Type) -> Reg {
         if let Some(i) = self
             .free
@@ -798,9 +811,7 @@ impl<'a> Emitter<'a> {
     fn emit_string(&mut self, index: pool::Index) -> Reg {
         let dst = self.alloc_reg(bytecode::Type::Str);
 
-        let id = ConstId::new(self.consts.len() as u32);
-        self.consts
-            .push(Const::String(self.pool.resolve(index).into()));
+        let id = self.alloc_const(Const::String(self.pool.resolve(index).into()));
         self.instructions.push(Instruction::LoadConst { id, dst });
 
         dst
@@ -809,8 +820,7 @@ impl<'a> Emitter<'a> {
     fn emit_integer(&mut self, value: i64) -> Reg {
         let dst = self.alloc_reg(bytecode::Type::Int);
 
-        let id = ConstId::new(self.consts.len() as u32);
-        self.consts.push(Const::Integer(value));
+        let id = self.alloc_const(Const::Integer(value));
         self.instructions.push(Instruction::LoadConst { id, dst });
 
         dst
