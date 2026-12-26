@@ -15,10 +15,6 @@ fn dump<'src>(text: impl Into<&'src str>) -> String {
 #[test]
 fn basic() {
     expect![[r#"
-        consts:
-
-        globals:
-
         func f0 min(r0 Int,r1 Int,) Int
         	regs:
         		r2 Int
@@ -28,9 +24,11 @@ fn basic() {
         	2: r2 = copy r0
         	3: jump @5
         	4: r2 = copy r1
+        	5: return r2
 
         func f1 $entrypoint() Unit
         	regs:
+        	0: return_unit
 
     "#]]
     .assert_eq(&dump(indoc! {"

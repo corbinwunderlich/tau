@@ -39,19 +39,25 @@ pub struct Program {
 
 impl fmt::Display for Dump<'_, Program> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        writeln!(f, "consts:")?;
+        if !self.node.consts.is_empty() {
+            writeln!(f, "consts:")?;
 
-        for (id, constant) in self.node.consts.iter().enumerate() {
-            writeln!(f, "\tc{id} = {}", Dump::new(constant, self.pool))?;
+            for (id, constant) in self.node.consts.iter().enumerate() {
+                writeln!(f, "\tc{id} = {}", Dump::new(constant, self.pool))?;
+            }
+
+            writeln!(f)?;
         }
 
-        writeln!(f, "\nglobals:")?;
+        if !self.node.globals.is_empty() {
+            writeln!(f, "\nglobals:")?;
 
-        for (id, global) in self.node.globals.iter().enumerate() {
-            writeln!(f, "\t g{id}: {global}")?;
+            for (id, global) in self.node.globals.iter().enumerate() {
+                writeln!(f, "\t g{id}: {global}")?;
+            }
+
+            writeln!(f)?;
         }
-
-        writeln!(f)?;
 
         for (id, function) in self.node.functions.iter().enumerate() {
             writeln!(f, "func f{id} {}", Dump::new(function, self.pool))?;

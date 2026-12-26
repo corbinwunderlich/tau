@@ -55,7 +55,17 @@ impl<'hir> Emitter<'hir> {
                             .map(|local| Self::emit_ty(local.ty())),
                     );
 
-                    self.emit_block(&function.body);
+                    let value = self.emit_block(&function.body);
+
+                    match (function.body.ty(), value) {
+                        (hir::Type::Never, _) => {}
+                        (_, Some(src)) if function.signature.ret != hir::Type::Unit => {
+                            self.instructions.push(Instruction::Return { src });
+                        }
+                        _ => {
+                            self.instructions.push(Instruction::ReturnUnit);
+                        }
+                    }
 
                     bytecode::Function {
                         name: function.name,
