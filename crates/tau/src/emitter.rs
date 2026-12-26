@@ -476,39 +476,21 @@ impl<'a> Emitter<'a> {
                     b: rhs,
                     dst,
                 }),
-                hir::op::IntComparison::Gt => {
-                    let tmp = self.alloc_reg(bytecode::Type::Bool);
-
-                    self.instructions.extend([
-                        Instruction::LeInt {
-                            a: lhs,
-                            b: rhs,
-                            dst: tmp,
-                        },
-                        Instruction::NotBool { src: tmp, dst },
-                    ]);
-
-                    self.free_reg(tmp);
-                }
+                hir::op::IntComparison::Gt => self.instructions.push(Instruction::LtInt {
+                    a: rhs,
+                    b: lhs,
+                    dst,
+                }),
                 hir::op::IntComparison::Le => self.instructions.push(Instruction::LeInt {
                     a: lhs,
                     b: rhs,
                     dst,
                 }),
-                hir::op::IntComparison::Ge => {
-                    let tmp = self.alloc_reg(bytecode::Type::Bool);
-
-                    self.instructions.extend([
-                        Instruction::LtInt {
-                            a: lhs,
-                            b: rhs,
-                            dst: tmp,
-                        },
-                        Instruction::NotBool { src: tmp, dst },
-                    ]);
-
-                    self.free_reg(tmp);
-                }
+                hir::op::IntComparison::Ge => self.instructions.push(Instruction::LeInt {
+                    a: rhs,
+                    b: lhs,
+                    dst,
+                }),
             }
 
             self.free_reg(lhs);

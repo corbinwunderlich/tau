@@ -244,3 +244,38 @@ fn associativity() {
         a() ** b()
     "}));
 }
+
+#[test]
+fn comparison() {
+    expect![[r#"
+        func f0 $entrypoint() Unit
+        	regs:
+        		r0 Bool
+        		r1 Int
+        		r2 Int
+        	0: r1 = load_int 1
+        	1: r2 = load_int 2
+        	2: r0 = lt.int r1, r2
+        	3: return_unit
+
+    "#]]
+    .assert_eq(&dump(indoc! {"
+        1 < 2
+    "}));
+
+    expect![[r#"
+        func f0 $entrypoint() Unit
+        	regs:
+        		r0 Bool
+        		r1 Int
+        		r2 Int
+        	0: r1 = load_int 1
+        	1: r2 = load_int 2
+        	2: r0 = lt.int r2, r1
+        	3: return_unit
+
+    "#]]
+    .assert_eq(&dump(indoc! {"
+        1 > 2
+    "}));
+}
