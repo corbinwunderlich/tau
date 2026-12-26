@@ -2,8 +2,10 @@ use bumpalo::Bump;
 use tau::{
     analyzer::Analyzer,
     ast::Ast,
+    bytecode,
     diagnostics::DiagnosticEngine,
-    hir::Program,
+    emitter::Emitter,
+    hir,
     lexer::{
         Lex, Lexer,
         pool::{self, Pool},
@@ -88,7 +90,7 @@ pub fn analyze<'src>(
     text: impl Into<&'src str>,
 ) -> (
     &'static Bump,
-    Program<'static>,
+    hir::Program<'static>,
     Pool<pool::Resolved<'static>>,
     &'src source::Map<'src>,
     &'static mut DiagnosticEngine<'static>,
@@ -102,4 +104,20 @@ pub fn analyze<'src>(
     let program = analyzer.analyze();
 
     (arena, program, ast.pool, map, diagnostics)
+}
+
+pub fn emit<'src>(
+    text: impl Into<&'src str>,
+) -> (bytecode::Program, Pool<pool::Resolved<'static>>) {
+    let (arena, _, entry, diagnostics) = new_entry_and_diagnostics(text);
+
+    let lexer = Lexer::new(entry, arena, diagnostics);
+    let parser = Parser::new(lexer, arena, diagnostics);
+    let ast = parser.parse();
+    let analyzer = Analyzer::new(arena, diagnostics, &ast);
+    let hir = analyzer.analyze();
+    let emitter = Emitter::new(&hir);
+    let program = emitter.emit();
+
+    (program, ast.pool)
 }

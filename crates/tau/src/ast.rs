@@ -51,6 +51,12 @@ impl<'a, T> Dump<'a, T> {
     }
 }
 
+impl<T: fmt::Display> fmt::Display for Dump<'_, T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.node)
+    }
+}
+
 impl<'a, T> fmt::Display for Dump<'a, Spanned<T>>
 where
     Dump<'a, T>: fmt::Display,

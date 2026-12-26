@@ -1,0 +1,257 @@
+use core::fmt;
+
+use alloc::boxed::Box;
+
+use crate::{
+    ast::Dump,
+    hir::{FunctionId, GlobalId, LocalId},
+    lexer::pool,
+};
+
+#[derive(Clone, Copy)]
+pub enum Type {
+    Unit,
+    Int,
+    Bool,
+    Str,
+    Fn(FunctionId),
+}
+
+impl fmt::Display for Type {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Unit => write!(f, "Unit"),
+            Self::Int => write!(f, "Int"),
+            Self::Bool => write!(f, "Bool"),
+            Self::Str => write!(f, "Str"),
+            Self::Fn(id) => write!(f, "Fn#{id}"),
+        }
+    }
+}
+
+pub struct Program {
+    pub consts: Box<[Const]>,
+    pub globals: Box<[Type]>,
+
+    pub functions: Box<[Function]>,
+    pub entry: FunctionId,
+}
+
+impl fmt::Display for Dump<'_, Program> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        writeln!(f, "consts:")?;
+
+        for (id, constant) in self.node.consts.iter().enumerate() {
+            writeln!(f, "\tc{id} = {}", Dump::new(constant, self.pool))?;
+        }
+
+        writeln!(f, "\nglobals:")?;
+
+        for (id, global) in self.node.globals.iter().enumerate() {
+            writeln!(f, "\t g{id}: {global}")?;
+        }
+
+        writeln!(f)?;
+
+        for (id, function) in self.node.functions.iter().enumerate() {
+            writeln!(f, "func f{id} {}", Dump::new(function, self.pool))?;
+        }
+
+        Ok(())
+    }
+}
+
+pub enum Const {
+    Integer(i64),
+    String(pool::Index),
+}
+
+impl fmt::Display for Dump<'_, Const> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.node {
+            Const::Integer(value) => write!(f, "Int {value}"),
+            &Const::String(index) => write!(f, "Str {}", self.pool.resolve(index)),
+        }
+    }
+}
+
+pub struct Function {
+    pub name: pool::Index,
+    pub params: u32,
+    pub ret: Type,
+    pub regs: Box<[Type]>,
+    pub instructions: Box<[Instruction]>,
+}
+
+impl fmt::Display for Dump<'_, Function> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}(", self.pool.resolve(self.node.name))?;
+
+        for (reg, param) in self
+            .node
+            .regs
+            .iter()
+            .enumerate()
+            .take(self.node.params as usize)
+        {
+            write!(f, "r{reg} {param},")?;
+        }
+
+        writeln!(f, ") {}", self.node.ret)?;
+
+        writeln!(f, "\tregs:")?;
+
+        for (reg, ty) in self
+            .node
+            .regs
+            .iter()
+            .enumerate()
+            .skip(self.node.params as usize)
+        {
+            writeln!(f, "\t\tr{reg} {ty}")?;
+        }
+
+        for (index, instruction) in self.node.instructions.iter().enumerate() {
+            writeln!(f, "\t{index}: {instruction}")?;
+        }
+
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Reg(pub u32);
+
+impl From<LocalId> for Reg {
+    fn from(id: LocalId) -> Self {
+        Self(id.index() as u32)
+    }
+}
+
+impl fmt::Display for Reg {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "r{}", self.0)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConstId(u32);
+
+impl ConstId {
+    #[must_use]
+    pub const fn new(id: u32) -> Self {
+        Self(id)
+    }
+}
+
+impl fmt::Display for ConstId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "c{}", self.0)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InstructionIndex(u32);
+
+impl InstructionIndex {
+    pub const PENDING: Self = Self::new(u32::MAX);
+
+    #[must_use]
+    pub const fn new(index: u32) -> Self {
+        Self(index)
+    }
+
+    #[must_use]
+    pub const fn index(&self) -> usize {
+        self.0 as usize
+    }
+}
+
+impl fmt::Display for InstructionIndex {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "@{}", self.0)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Instruction {
+    LoadConst { id: ConstId, dst: Reg },
+    LoadBool { value: bool, dst: Reg },
+    LoadFunc { id: FunctionId, dst: Reg },
+    Copy { src: Reg, dst: Reg },
+
+    AddInt { a: Reg, b: Reg, dst: Reg },
+    SubInt { a: Reg, b: Reg, dst: Reg },
+    MulInt { a: Reg, b: Reg, dst: Reg },
+    DivInt { a: Reg, b: Reg, dst: Reg },
+    ModInt { a: Reg, b: Reg, dst: Reg },
+    PowInt { a: Reg, b: Reg, dst: Reg },
+    NegInt { src: Reg, dst: Reg },
+
+    ConcatStr { a: Reg, b: Reg, dst: Reg },
+
+    EqInt { a: Reg, b: Reg, dst: Reg },
+    LtInt { a: Reg, b: Reg, dst: Reg },
+    LeInt { a: Reg, b: Reg, dst: Reg },
+    EqBool { a: Reg, b: Reg, dst: Reg },
+    EqStr { a: Reg, b: Reg, dst: Reg },
+    NotBool { src: Reg, dst: Reg },
+
+    Call { src: Reg, args: u32, dst: Reg },
+
+    GetGlobal { id: GlobalId, dst: Reg },
+    StoreGlobal { src: Reg, id: GlobalId },
+
+    Jump { target: InstructionIndex },
+    JumpIfTrue { cond: Reg, target: InstructionIndex },
+    JumpIfFalse { cond: Reg, target: InstructionIndex },
+    Return { src: Reg },
+    ReturnUnit,
+}
+
+impl fmt::Display for Instruction {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::LoadConst { id, dst } => write!(f, "{dst} = load_const {id}"),
+            Self::LoadBool { value, dst } => write!(f, "{dst} = load_bool {value}"),
+            Self::LoadFunc { id, dst } => write!(f, "{dst} = load_func {id}"),
+            Self::Copy { src, dst } => write!(f, "{dst} = copy {src}"),
+
+            Self::AddInt { a, b, dst } => write!(f, "{dst} = add.int {a}, {b}"),
+            Self::SubInt { a, b, dst } => write!(f, "{dst} = sub.int {a}, {b}"),
+            Self::MulInt { a, b, dst } => write!(f, "{dst} = mul.int {a}, {b}"),
+            Self::DivInt { a, b, dst } => write!(f, "{dst} = div.int {a}, {b}"),
+            Self::ModInt { a, b, dst } => write!(f, "{dst} = mod.int {a}, {b}"),
+            Self::PowInt { a, b, dst } => write!(f, "{dst} = pow.int {a}, {b}"),
+            Self::NegInt { src, dst } => write!(f, "{dst} = neg.int {src}"),
+
+            Self::ConcatStr { a, b, dst } => write!(f, "{dst} = concat.str {a}, {b}"),
+
+            Self::EqInt { a, b, dst } => write!(f, "{dst} = eq.int {a}, {b}"),
+            Self::LtInt { a, b, dst } => write!(f, "{dst} = lt.int {a}, {b}"),
+            Self::LeInt { a, b, dst } => write!(f, "{dst} = le.int {a}, {b}"),
+            Self::EqBool { a, b, dst } => write!(f, "{dst} = eq.bool {a}, {b}"),
+            Self::EqStr { a, b, dst } => write!(f, "{dst} = eq.str {a}, {b}"),
+            Self::NotBool { src, dst } => write!(f, "{dst} = not.bool {src}"),
+
+            Self::Call { src, args, dst } => {
+                write!(f, "{dst} = call {src}(")?;
+
+                for arg in (1..=*args).map(|reg| Reg(src.0 + reg)) {
+                    write!(f, "{arg},")?;
+                }
+
+                f.write_str(")")
+            }
+
+            Self::GetGlobal { id, dst } => write!(f, "{dst} = get_global {id}"),
+            Self::StoreGlobal { src, id } => write!(f, "store_global {id}, {src}"),
+
+            Self::Jump { target } => write!(f, "jump {target}"),
+            Self::JumpIfTrue { cond, target } => write!(f, "jump_if_true {cond}, {target}"),
+            Self::JumpIfFalse { cond, target } => write!(f, "jump_if_false {cond}, {target}"),
+            Self::Return { src } => write!(f, "return {src}"),
+            Self::ReturnUnit => write!(f, "return_unit"),
+        }
+    }
+}

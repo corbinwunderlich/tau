@@ -28,9 +28,9 @@ impl fmt::Display for Dump<'_, LocalId> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GlobalId(u32);
 
-impl fmt::Display for Dump<'_, GlobalId> {
+impl fmt::Display for GlobalId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "(global {})", self.node.0)
+        write!(f, "(global {})", self.0)
     }
 }
 
@@ -57,9 +57,15 @@ impl FunctionId {
     }
 }
 
-impl fmt::Display for Dump<'_, FunctionId> {
+impl Ty for FunctionId {
+    fn ty(&self) -> Type {
+        Type::Fn(*self)
+    }
+}
+
+impl fmt::Display for FunctionId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "(function {})", self.node.0)
+        write!(f, "(function {})", self.0)
     }
 }
 

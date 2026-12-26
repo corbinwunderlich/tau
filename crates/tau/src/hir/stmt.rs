@@ -81,7 +81,7 @@ impl fmt::Display for Dump<'_, Assign<'_>> {
     }
 }
 
-#[derive(Spanned)]
+#[derive(Spanned, Clone, Copy)]
 pub enum Location {
     Local(LocalId),
     Global(GlobalId),

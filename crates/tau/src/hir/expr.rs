@@ -4,7 +4,7 @@ use tau_macros::Spanned;
 
 use crate::{
     ast::Dump,
-    hir::{Block, FunctionId, GlobalId, LocalId, Ty, Type, op},
+    hir::{Block, FunctionId, GlobalId, LocalId, Ty, Type, Typed, op},
     lexer::pool,
     source::Spanned,
 };
@@ -23,7 +23,7 @@ pub enum Expr<'a> {
     Concat(&'a [Self]),
     Product(Chain<'a, op::Product>),
     Power(&'a [Spanned<Self>]),
-    Call(Call<'a>),
+    Call(&'a Call<'a>),
     Local(LocalId),
     Global(GlobalId),
     Function(FunctionId),
@@ -79,7 +79,7 @@ impl fmt::Display for Dump<'_, Expr<'_>> {
 
                 f.write_str(")")
             }
-            Expr::Call(call) => Dump::new(call, self.pool).fmt(f),
+            &Expr::Call(call) => Dump::new(call, self.pool).fmt(f),
             Expr::Local(id) => Dump::new(id, self.pool).fmt(f),
             Expr::Global(id) => Dump::new(id, self.pool).fmt(f),
             Expr::Function(id) => Dump::new(id, self.pool).fmt(f),
@@ -182,14 +182,20 @@ impl fmt::Display for Dump<'_, While<'_>> {
 
 pub struct Call<'a> {
     pub callee: &'a Expr<'a>,
-    pub calls: &'a [Args<'a>],
+    pub calls: &'a [(Type, Args<'a>)],
+}
+
+impl Ty for Call<'_> {
+    fn ty(&self) -> Type {
+        self.calls.last().map_or(Type::Error, |&(ty, _)| ty)
+    }
 }
 
 impl fmt::Display for Dump<'_, Call<'_>> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "(call {}", Dump::new(self.node.callee, self.pool))?;
 
-        for call in self.node.calls {
+        for (_, call) in self.node.calls {
             write!(f, " {}", Dump::new(call, self.pool))?;
         }
 
@@ -197,7 +203,7 @@ impl fmt::Display for Dump<'_, Call<'_>> {
     }
 }
 
-pub struct Args<'a>(pub &'a [Spanned<Expr<'a>>]);
+pub struct Args<'a>(pub &'a [Typed<Expr<'a>>]);
 
 impl fmt::Display for Dump<'_, Args<'_>> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
