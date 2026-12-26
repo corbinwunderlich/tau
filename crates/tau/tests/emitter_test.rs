@@ -15,11 +15,6 @@ fn dump<'src>(text: impl Into<&'src str>) -> String {
 #[test]
 fn basic() {
     expect![[r#"
-        consts:
-        	c0 = Int 0
-        	c1 = Int 1
-        	c2 = Int 2
-
         func f0 min(r0 Int,r1 Int,) Int
         	regs:
         		r2 Int
@@ -42,16 +37,16 @@ fn basic() {
         		r6 Int
         	0: r0 = load_func f0
         	1: r3 = load_func f0
-        	2: r6 = load_const c0
+        	2: r6 = load_int 0
         	3: r4 = copy r6
-        	4: r6 = load_const c1
+        	4: r6 = load_int 1
         	5: r5 = copy r6
         	6: r6 = call r3(r4,r5,)
         	7: r1 = copy r6
         	8: r3 = load_func f0
-        	9: r6 = load_const c0
+        	9: r6 = load_int 0
         	10: r5 = copy r6
-        	11: r6 = load_const c2
+        	11: r6 = load_int 2
         	12: r4 = copy r6
         	13: r6 = call r3(r4,r5,)
         	14: r2 = copy r6
@@ -71,10 +66,6 @@ fn basic() {
 #[test]
 fn unit() {
     expect![[r#"
-        consts:
-        	c0 = Int 1
-        	c1 = Int 0
-
         globals:
         	 g0: Int
 
@@ -84,7 +75,7 @@ fn unit() {
         		r1 Int
         		r2 Int
         	0: r1 = get_global g0
-        	1: r2 = load_const c0
+        	1: r2 = load_int 1
         	2: r0 = add.int r1, r2
         	3: r2 = get_global g0
         	4: r2 = copy r0
@@ -105,7 +96,7 @@ fn unit() {
         		r1 Int
         		r2 Fn#f1
         		r3 Unit
-        	0: r0 = load_const c1
+        	0: r0 = load_int 0
         	1: r1 = get_global g0
         	2: r1 = copy r0
         	3: store_global g0, r1
@@ -132,9 +123,6 @@ fn unit() {
 #[test]
 fn never() {
     expect![[r#"
-        consts:
-        	c0 = Int 0
-
         globals:
         	 g0: Int
 
@@ -143,11 +131,11 @@ fn never() {
         		r0 Int
         		r1 Int
         		r2 Unit
-        	0: r0 = load_const c0
+        	0: r0 = load_int 0
         	1: r1 = get_global g0
         	2: r1 = copy r0
         	3: store_global g0, r1
-        	4: r0 = load_const c0
+        	4: r0 = load_int 0
         	5: return r0
         	6: r0 = get_global g0
         	7: r0 = copy r2
@@ -161,9 +149,6 @@ fn never() {
     "}));
 
     expect![[r#"
-        consts:
-        	c0 = Int 0
-
         func f0 f(r0 Int,) Unit
         	regs:
         	0: return_unit
@@ -175,7 +160,7 @@ fn never() {
         		r2 Int
         		r3 Unit
         	0: r0 = load_func f0
-        	1: r2 = load_const c0
+        	1: r2 = load_int 0
         	2: return r2
         	3: r1 = copy r3
         	4: r3 = call r0(r1,)
@@ -194,10 +179,6 @@ fn never() {
 #[test]
 fn associativity() {
     expect![[r#"
-        consts:
-        	c0 = Int 1
-        	c1 = Int 5
-
         globals:
         	 g0: Int
 
@@ -208,12 +189,12 @@ fn associativity() {
         		r2 Int
         		r3 Int
         		r4 Int
-        	0: r0 = load_const c0
+        	0: r0 = load_int 1
         	1: r1 = get_global g0
         	2: r1 = copy r0
         	3: store_global g0, r1
         	4: r2 = get_global g0
-        	5: r3 = load_const c1
+        	5: r3 = load_int 5
         	6: r4 = get_global g0
         	7: r4 = copy r3
         	8: store_global g0, r4
@@ -229,20 +210,16 @@ fn associativity() {
     "}));
 
     expect![[r#"
-        consts:
-        	c0 = Int 1
-        	c1 = Int 2
-
         func f0 a() Int
         	regs:
         		r0 Int
-        	0: r0 = load_const c0
+        	0: r0 = load_int 1
         	1: return r0
 
         func f1 b() Int
         	regs:
         		r0 Int
-        	0: r0 = load_const c1
+        	0: r0 = load_int 2
         	1: return r0
 
         func f2 $entrypoint() Unit

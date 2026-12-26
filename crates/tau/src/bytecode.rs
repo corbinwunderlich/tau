@@ -170,6 +170,7 @@ impl fmt::Display for InstructionIndex {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Instruction {
     LoadConst { id: ConstId, dst: Reg },
+    LoadInt { value: i16, dst: Reg },
     LoadBool { value: bool, dst: Reg },
     LoadFunc { id: FunctionId, dst: Reg },
     Copy { src: Reg, dst: Reg },
@@ -207,6 +208,7 @@ impl fmt::Display for Instruction {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::LoadConst { id, dst } => write!(f, "{dst} = load_const {id}"),
+            Self::LoadInt { value, dst } => write!(f, "{dst} = load_int {value}"),
             Self::LoadBool { value, dst } => write!(f, "{dst} = load_bool {value}"),
             Self::LoadFunc { id, dst } => write!(f, "{dst} = load_func f{}", id.index()),
             Self::Copy { src, dst } => write!(f, "{dst} = copy {src}"),

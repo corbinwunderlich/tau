@@ -820,6 +820,12 @@ impl<'a> Emitter<'a> {
     fn emit_integer(&mut self, value: i64) -> Reg {
         let dst = self.alloc_reg(bytecode::Type::Int);
 
+        if let Ok::<i16, _>(value) = value.try_into() {
+            self.instructions.push(Instruction::LoadInt { value, dst });
+
+            return dst;
+        }
+
         let id = self.alloc_const(Const::Integer(value));
         self.instructions.push(Instruction::LoadConst { id, dst });
 
