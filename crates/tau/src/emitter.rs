@@ -298,6 +298,8 @@ impl<'hir> Emitter<'hir> {
         let instruction = match ret {
             hir::Return { value: None } => Instruction::ReturnUnit,
             hir::Return { value: Some(value) } if value.ty() == hir::Type::Unit => {
+                self.emit_expr(value);
+
                 Instruction::ReturnUnit
             }
             hir::Return { value: Some(value) } => Instruction::Return {

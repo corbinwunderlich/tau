@@ -24,7 +24,7 @@ impl fmt::Display for Type {
             Self::Int => write!(f, "Int"),
             Self::Bool => write!(f, "Bool"),
             Self::Str => write!(f, "Str"),
-            Self::Fn(id) => write!(f, "Fn#{id}"),
+            Self::Fn(id) => write!(f, "Fn#f{}", id.index()),
         }
     }
 }
@@ -50,7 +50,7 @@ impl fmt::Display for Dump<'_, Program> {
         }
 
         if !self.node.globals.is_empty() {
-            writeln!(f, "\nglobals:")?;
+            writeln!(f, "globals:")?;
 
             for (id, global) in self.node.globals.iter().enumerate() {
                 writeln!(f, "\t g{id}: {global}")?;

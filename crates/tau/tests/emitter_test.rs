@@ -34,16 +34,16 @@ fn basic() {
 
         func f1 $entrypoint() Unit
         	regs:
-        		r0 Fn#(function 0)
+        		r0 Fn#f0
         		r1 Int
         		r2 Int
-        		r3 Fn#(function 0)
+        		r3 Fn#f0
         		r4 Int
         		r5 Int
         		r6 Int
         		r7 Int
         		r8 Int
-        		r9 Fn#(function 0)
+        		r9 Fn#f0
         		r10 Int
         		r11 Int
         		r12 Int
@@ -75,5 +75,67 @@ fn basic() {
         }
 
         min(min(0, 1), min(0, 2))
+    "}));
+}
+
+#[test]
+fn unit() {
+    expect![[r#"
+        consts:
+        	c0 = Int 1
+        	c1 = Int 0
+
+        globals:
+        	 g0: Int
+
+        func f0 inc() Unit
+        	regs:
+        		r0 Int
+        		r1 Int
+        		r2 Int
+        		r3 Int
+        	0: r1 = get_global (global 0)
+        	1: r2 = load_const c0
+        	2: r0 = add.int r1, r2
+        	3: r3 = get_global (global 0)
+        	4: r3 = copy r0
+        	5: store_global (global 0), r3
+        	6: return_unit
+
+        func f1 run() Unit
+        	regs:
+        		r0 Fn#f0
+        		r1 Unit
+        	0: r0 = load_func f0
+        	1: r1 = call r0()
+        	2: return_unit
+
+        func f2 $entrypoint() Unit
+        	regs:
+        		r0 Int
+        		r1 Int
+        		r2 Fn#f1
+        		r3 Unit
+        	0: r0 = load_const c1
+        	1: r1 = get_global (global 0)
+        	2: r1 = copy r0
+        	3: store_global (global 0), r1
+        	4: r2 = load_func f1
+        	5: r3 = call r2()
+        	6: return_unit
+
+    "#]]
+    .assert_eq(&dump(indoc! {"
+        var i Int = 0
+
+        func inc() {
+            i = i + 1
+        }
+
+        func run() {
+            return inc()
+        }
+
+        run()
     "}));
 }
