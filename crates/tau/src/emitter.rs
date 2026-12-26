@@ -15,6 +15,9 @@ pub struct Emitter<'hir> {
 
     regs: Vec<bytecode::Type>,
     instructions: Vec<Instruction>,
+
+    free: Vec<Reg>,
+    locals: u32,
 }
 
 #[must_use]
@@ -31,6 +34,9 @@ impl<'hir> Emitter<'hir> {
 
             regs: Vec::new(),
             instructions: Vec::new(),
+
+            free: Vec::new(),
+            locals: 0,
         }
     }
 
@@ -48,6 +54,9 @@ impl<'hir> Emitter<'hir> {
                 .functions
                 .iter()
                 .map(|function| {
+                    self.free.clear();
+                    self.locals = function.locals.len() as u32;
+
                     self.regs.extend(
                         function
                             .locals
@@ -87,10 +96,26 @@ impl<'hir> Emitter<'hir> {
     }
 
     fn alloc_reg(&mut self, ty: bytecode::Type) -> Reg {
+        if let Some(i) = self
+            .free
+            .iter()
+            .rposition(|&Reg(reg)| self.regs[reg as usize] == ty)
+        {
+            return self.free.swap_remove(i);
+        }
+
         let reg = Reg(self.regs.len() as u32);
         self.regs.push(ty);
 
         reg
+    }
+
+    fn free_reg(&mut self, reg: Reg) {
+        if reg.0 < self.locals {
+            return;
+        }
+
+        self.free.push(reg);
     }
 
     fn emit_jump(&mut self, instruction: Instruction) -> UnpatchedJump {
@@ -145,6 +170,7 @@ impl<'hir> Emitter<'hir> {
         let dst = var.id.into();
 
         self.instructions.push(Instruction::Copy { src, dst });
+        self.free_reg(src);
     }
 
     fn emit_assign(&mut self, assign: &hir::Assign) {
@@ -152,6 +178,8 @@ impl<'hir> Emitter<'hir> {
         let dst = self.emit_location_get(assign.target.into_inner(), Self::emit_ty(assign.ty));
 
         self.instructions.push(Instruction::Copy { src, dst });
+        self.free_reg(src);
+
         self.emit_location_store(assign.target.into_inner(), dst);
     }
 
@@ -246,6 +274,8 @@ impl<'hir> Emitter<'hir> {
             target: InstructionIndex::new(0),
         });
 
+        self.free_reg(cond);
+
         self.emit_arm(&branch.body, dst);
 
         let exit = self.emit_jump(Instruction::Jump {
@@ -260,9 +290,15 @@ impl<'hir> Emitter<'hir> {
     fn emit_arm(&mut self, body: &hir::Block, dst: Option<Reg>) {
         let src = self.emit_block(body);
 
-        if let (Some(src), Some(dst)) = (src, dst) {
+        let Some(src) = src else {
+            return;
+        };
+
+        if let Some(dst) = dst {
             self.instructions.push(Instruction::Copy { src, dst });
         }
+
+        self.free_reg(src);
     }
 
     fn emit_while(&mut self, node: &hir::While) {
@@ -275,6 +311,8 @@ impl<'hir> Emitter<'hir> {
             target: InstructionIndex::PENDING,
         });
 
+        self.free_reg(cond);
+
         self.emit_block(&node.body);
         self.instructions.push(Instruction::Jump { target: start });
 
@@ -283,7 +321,11 @@ impl<'hir> Emitter<'hir> {
 
     fn emit_block(&mut self, block: &hir::Block) -> Option<Reg> {
         for stmt in &block.stmts[..block.stmts.len().saturating_sub(1)] {
-            self.emit_stmt(stmt);
+            let Some(reg) = self.emit_stmt(stmt) else {
+                continue;
+            };
+
+            self.free_reg(reg);
         }
 
         let last = block.stmts.last().and_then(|stmt| self.emit_stmt(stmt));
@@ -294,10 +336,15 @@ impl<'hir> Emitter<'hir> {
             return dst;
         };
 
+        if let Some(reg) = last {
+            self.free_reg(reg);
+        }
+
         let instruction = match ret {
             hir::Return { value: None } => Instruction::ReturnUnit,
             hir::Return { value: Some(value) } if value.ty() == hir::Type::Unit => {
-                self.emit_expr(value);
+                let value = self.emit_expr(value);
+                self.free_reg(value);
 
                 Instruction::ReturnUnit
             }
@@ -308,7 +355,11 @@ impl<'hir> Emitter<'hir> {
 
         self.instructions.push(instruction);
 
-        dst
+        if let Instruction::Return { src } = instruction {
+            self.free_reg(src);
+        }
+
+        None
     }
 
     fn emit_logical(&mut self, op: hir::op::Logical, operands: &[Spanned<hir::Expr>]) -> Reg {
@@ -316,10 +367,12 @@ impl<'hir> Emitter<'hir> {
 
         {
             let src = self.emit_expr(&operands[0]);
+
             self.instructions.push(Instruction::Copy { src, dst });
+            self.free_reg(src);
         }
 
-        let exits: Vec<_> = operands
+        let exits: Box<_> = operands
             .iter()
             .skip(1)
             .map(|operand| {
@@ -331,7 +384,9 @@ impl<'hir> Emitter<'hir> {
                 });
 
                 let src = self.emit_expr(operand);
+
                 self.instructions.push(Instruction::Copy { src, dst });
+                self.free_reg(src);
 
                 exit
             })
@@ -356,6 +411,8 @@ impl<'hir> Emitter<'hir> {
             hir::op::Unary::Not => Instruction::NotBool { src, dst },
             hir::op::Unary::Neg => Instruction::NegInt { src, dst },
         });
+
+        self.free_reg(src);
 
         dst
     }
@@ -396,6 +453,8 @@ impl<'hir> Emitter<'hir> {
                         },
                         Instruction::NotBool { src: tmp, dst },
                     ]);
+
+                    self.free_reg(tmp);
                 }
                 hir::op::IntComparison::Lt => self.instructions.push(Instruction::LtInt {
                     a: lhs,
@@ -413,6 +472,8 @@ impl<'hir> Emitter<'hir> {
                         },
                         Instruction::NotBool { src: tmp, dst },
                     ]);
+
+                    self.free_reg(tmp);
                 }
                 hir::op::IntComparison::Le => self.instructions.push(Instruction::LeInt {
                     a: lhs,
@@ -430,11 +491,17 @@ impl<'hir> Emitter<'hir> {
                         },
                         Instruction::NotBool { src: tmp, dst },
                     ]);
+
+                    self.free_reg(tmp);
                 }
             }
 
+            self.free_reg(lhs);
+
             lhs = rhs;
         }
+
+        self.free_reg(lhs);
 
         for exit in exits {
             self.patch_jump(exit);
@@ -479,11 +546,17 @@ impl<'hir> Emitter<'hir> {
                         },
                         Instruction::NotBool { src: tmp, dst },
                     ]);
+
+                    self.free_reg(tmp);
                 }
             }
 
+            self.free_reg(lhs);
+
             lhs = rhs;
         }
+
+        self.free_reg(lhs);
 
         for exit in exits {
             self.patch_jump(exit);
@@ -528,11 +601,17 @@ impl<'hir> Emitter<'hir> {
                         },
                         Instruction::NotBool { src: tmp, dst },
                     ]);
+
+                    self.free_reg(tmp);
                 }
             }
 
+            self.free_reg(lhs);
+
             lhs = rhs;
         }
+
+        self.free_reg(lhs);
 
         for exit in exits {
             self.patch_jump(exit);
@@ -563,6 +642,12 @@ impl<'hir> Emitter<'hir> {
                     },
                 });
 
+                if lhs != dst {
+                    self.free_reg(lhs);
+                }
+
+                self.free_reg(rhs);
+
                 dst
             });
 
@@ -583,6 +668,12 @@ impl<'hir> Emitter<'hir> {
                     b: rhs,
                     dst,
                 });
+
+                if lhs != dst {
+                    self.free_reg(lhs);
+                }
+
+                self.free_reg(rhs);
 
                 dst
             })
@@ -615,6 +706,12 @@ impl<'hir> Emitter<'hir> {
                     },
                 });
 
+                if lhs != dst {
+                    self.free_reg(lhs);
+                }
+
+                self.free_reg(rhs);
+
                 dst
             });
 
@@ -640,6 +737,9 @@ impl<'hir> Emitter<'hir> {
                     dst,
                 });
 
+                self.free_reg(rhs);
+                self.free_reg(lhs);
+
                 dst
             })
     }
@@ -649,14 +749,15 @@ impl<'hir> Emitter<'hir> {
             self.emit_expr(call.callee),
             |src, &(ty, hir::Args(args))| {
                 let regs: Box<_> = args
-                    .into_iter()
+                    .iter()
                     .map(|arg| self.alloc_reg(Self::emit_ty(arg.ty())))
                     .collect();
 
-                for (arg, dst) in args.into_iter().zip(regs.into_iter()) {
+                for (arg, dst) in args.iter().zip(regs.iter().copied()) {
                     let src = self.emit_expr(arg);
 
                     self.instructions.push(Instruction::Copy { src, dst });
+                    self.free_reg(src);
                 }
 
                 let dst = self.alloc_reg(Self::emit_ty(ty));
@@ -666,6 +767,12 @@ impl<'hir> Emitter<'hir> {
                     args: args.len() as u32,
                     dst,
                 });
+
+                self.free_reg(src);
+
+                for reg in regs {
+                    self.free_reg(reg);
+                }
 
                 dst
             },

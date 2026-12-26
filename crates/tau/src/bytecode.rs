@@ -8,7 +8,7 @@ use crate::{
     lexer::pool,
 };
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Type {
     Unit,
     Int,

@@ -41,31 +41,22 @@ fn basic() {
         		r4 Int
         		r5 Int
         		r6 Int
-        		r7 Int
-        		r8 Int
-        		r9 Fn#f0
-        		r10 Int
-        		r11 Int
-        		r12 Int
-        		r13 Int
-        		r14 Int
-        		r15 Int
         	0: r0 = load_func f0
         	1: r3 = load_func f0
         	2: r6 = load_const c0
         	3: r4 = copy r6
-        	4: r7 = load_const c1
-        	5: r5 = copy r7
-        	6: r8 = call r3(r4,r5,)
-        	7: r1 = copy r8
-        	8: r9 = load_func f0
-        	9: r12 = load_const c2
-        	10: r10 = copy r12
-        	11: r13 = load_const c3
-        	12: r11 = copy r13
-        	13: r14 = call r9(r10,r11,)
-        	14: r2 = copy r14
-        	15: r15 = call r0(r1,r2,)
+        	4: r6 = load_const c1
+        	5: r5 = copy r6
+        	6: r6 = call r3(r4,r5,)
+        	7: r1 = copy r6
+        	8: r3 = load_func f0
+        	9: r6 = load_const c2
+        	10: r5 = copy r6
+        	11: r6 = load_const c3
+        	12: r4 = copy r6
+        	13: r6 = call r3(r4,r5,)
+        	14: r2 = copy r6
+        	15: r6 = call r0(r1,r2,)
         	16: return_unit
 
     "#]]
@@ -93,13 +84,12 @@ fn unit() {
         		r0 Int
         		r1 Int
         		r2 Int
-        		r3 Int
         	0: r1 = get_global g0
         	1: r2 = load_const c0
         	2: r0 = add.int r1, r2
-        	3: r3 = get_global g0
-        	4: r3 = copy r0
-        	5: store_global g0, r3
+        	3: r2 = get_global g0
+        	4: r2 = copy r0
+        	5: store_global g0, r2
         	6: return_unit
 
         func f1 run() Unit
@@ -154,18 +144,16 @@ fn never() {
         	regs:
         		r0 Int
         		r1 Int
-        		r2 Int
-        		r3 Unit
-        		r4 Int
+        		r2 Unit
         	0: r0 = load_const c0
         	1: r1 = get_global g0
         	2: r1 = copy r0
         	3: store_global g0, r1
-        	4: r2 = load_const c1
-        	5: return r2
-        	6: r4 = get_global g0
-        	7: r4 = copy r3
-        	8: store_global g0, r4
+        	4: r0 = load_const c1
+        	5: return r0
+        	6: r0 = get_global g0
+        	7: r0 = copy r2
+        	8: store_global g0, r0
         	9: return_unit
 
     "#]]
@@ -188,12 +176,11 @@ fn never() {
         		r1 Int
         		r2 Int
         		r3 Unit
-        		r4 Unit
         	0: r0 = load_func f0
         	1: r2 = load_const c0
         	2: return r2
         	3: r1 = copy r3
-        	4: r4 = call r0(r1,)
+        	4: r3 = call r0(r1,)
         	5: return_unit
 
     "#]]
@@ -223,19 +210,17 @@ fn associativity() {
         		r2 Int
         		r3 Int
         		r4 Int
-        		r5 Int
-        		r6 Int
         	0: r0 = load_const c0
         	1: r1 = get_global g0
         	2: r1 = copy r0
         	3: store_global g0, r1
-        	4: r3 = get_global g0
-        	5: r4 = load_const c1
-        	6: r5 = get_global g0
-        	7: r5 = copy r4
-        	8: store_global g0, r5
-        	9: r6 = get_global g0
-        	10: r2 = add.int r3, r6
+        	4: r2 = get_global g0
+        	5: r3 = load_const c1
+        	6: r4 = get_global g0
+        	7: r4 = copy r3
+        	8: store_global g0, r4
+        	9: r3 = get_global g0
+        	10: r0 = add.int r2, r3
         	11: return_unit
 
     "#]]
