@@ -1,4 +1,4 @@
-use alloc::vec::Vec;
+use alloc::{boxed::Box, vec::Vec};
 use core::mem;
 
 use crate::{
@@ -645,9 +645,13 @@ impl<'hir> Emitter<'hir> {
         call.calls.iter().fold(
             self.emit_expr(call.callee),
             |src, &(ty, hir::Args(args))| {
-                for arg in args {
+                let regs: Box<_> = args
+                    .into_iter()
+                    .map(|arg| self.alloc_reg(Self::emit_ty(arg.ty())))
+                    .collect();
+
+                for (arg, dst) in args.into_iter().zip(regs.into_iter()) {
                     let src = self.emit_expr(arg);
-                    let dst = self.alloc_reg(Self::emit_ty(arg.ty()));
 
                     self.instructions.push(Instruction::Copy { src, dst });
                 }

@@ -220,7 +220,7 @@ impl fmt::Display for Instruction {
         match self {
             Self::LoadConst { id, dst } => write!(f, "{dst} = load_const {id}"),
             Self::LoadBool { value, dst } => write!(f, "{dst} = load_bool {value}"),
-            Self::LoadFunc { id, dst } => write!(f, "{dst} = load_func {id}"),
+            Self::LoadFunc { id, dst } => write!(f, "{dst} = load_func f{}", id.index()),
             Self::Copy { src, dst } => write!(f, "{dst} = copy {src}"),
 
             Self::AddInt { a, b, dst } => write!(f, "{dst} = add.int {a}, {b}"),

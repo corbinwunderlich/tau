@@ -15,6 +15,12 @@ fn dump<'src>(text: impl Into<&'src str>) -> String {
 #[test]
 fn basic() {
     expect![[r#"
+        consts:
+        	c0 = Int 0
+        	c1 = Int 1
+        	c2 = Int 0
+        	c3 = Int 2
+
         func f0 min(r0 Int,r1 Int,) Int
         	regs:
         		r2 Int
@@ -28,12 +34,46 @@ fn basic() {
 
         func f1 $entrypoint() Unit
         	regs:
-        	0: return_unit
+        		r0 Fn#(function 0)
+        		r1 Int
+        		r2 Int
+        		r3 Fn#(function 0)
+        		r4 Int
+        		r5 Int
+        		r6 Int
+        		r7 Int
+        		r8 Int
+        		r9 Fn#(function 0)
+        		r10 Int
+        		r11 Int
+        		r12 Int
+        		r13 Int
+        		r14 Int
+        		r15 Int
+        	0: r0 = load_func f0
+        	1: r3 = load_func f0
+        	2: r6 = load_const c0
+        	3: r4 = copy r6
+        	4: r7 = load_const c1
+        	5: r5 = copy r7
+        	6: r8 = call r3(r4,r5,)
+        	7: r1 = copy r8
+        	8: r9 = load_func f0
+        	9: r12 = load_const c2
+        	10: r10 = copy r12
+        	11: r13 = load_const c3
+        	12: r11 = copy r13
+        	13: r14 = call r9(r10,r11,)
+        	14: r2 = copy r14
+        	15: r15 = call r0(r1,r2,)
+        	16: return_unit
 
     "#]]
     .assert_eq(&dump(indoc! {"
         func min(a Int, b Int) Int {
             if a < b { a } else { b }
         }
+
+        min(min(0, 1), min(0, 2))
     "}));
 }
