@@ -4,12 +4,13 @@ use core::mem;
 use crate::{
     bytecode::{self, Const, ConstId, Instruction, InstructionIndex, Reg},
     hir::{self, FunctionId, GlobalId, Ty},
-    lexer::pool,
+    lexer::pool::{self, Pool},
     source::Spanned,
 };
 
-pub struct Emitter<'hir> {
-    hir: &'hir hir::Program<'hir>,
+pub struct Emitter<'a> {
+    hir: &'a hir::Program<'a>,
+    pool: &'a Pool<pool::Resolved<'a>>,
 
     consts: Vec<Const>,
 
@@ -24,11 +25,12 @@ pub struct Emitter<'hir> {
 #[derive(Clone, Copy)]
 struct UnpatchedJump(InstructionIndex);
 
-impl<'hir> Emitter<'hir> {
+impl<'a> Emitter<'a> {
     #[must_use]
-    pub const fn new(hir: &'hir hir::Program<'hir>) -> Self {
+    pub const fn new(hir: &'a hir::Program<'a>, pool: &'a Pool<pool::Resolved<'a>>) -> Self {
         Self {
             hir,
+            pool,
 
             consts: Vec::new(),
 
@@ -77,7 +79,7 @@ impl<'hir> Emitter<'hir> {
                     }
 
                     bytecode::Function {
-                        name: function.name,
+                        name: self.pool.resolve(function.name).into(),
                         params: function.signature.params.len() as u32,
                         ret: Self::emit_ty(function.signature.ret),
                         regs: mem::take(&mut self.regs).into_boxed_slice(),
@@ -797,7 +799,8 @@ impl<'hir> Emitter<'hir> {
         let dst = self.alloc_reg(bytecode::Type::Str);
 
         let id = ConstId::new(self.consts.len() as u32);
-        self.consts.push(Const::String(index));
+        self.consts
+            .push(Const::String(self.pool.resolve(index).into()));
         self.instructions.push(Instruction::LoadConst { id, dst });
 
         dst

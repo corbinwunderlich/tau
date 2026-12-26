@@ -5,7 +5,6 @@ use alloc::boxed::Box;
 use crate::{
     ast::Dump,
     hir::{FunctionId, GlobalId, LocalId},
-    lexer::pool,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -43,7 +42,7 @@ impl fmt::Display for Dump<'_, Program> {
             writeln!(f, "consts:")?;
 
             for (id, constant) in self.node.consts.iter().enumerate() {
-                writeln!(f, "\tc{id} = {}", Dump::new(constant, self.pool))?;
+                writeln!(f, "\tc{id} = {constant}")?;
             }
 
             writeln!(f)?;
@@ -69,55 +68,43 @@ impl fmt::Display for Dump<'_, Program> {
 
 pub enum Const {
     Integer(i64),
-    String(pool::Index),
+    String(Box<str>),
 }
 
-impl fmt::Display for Dump<'_, Const> {
+impl fmt::Display for Const {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self.node {
-            Const::Integer(value) => write!(f, "Int {value}"),
-            &Const::String(index) => write!(f, "Str {}", self.pool.resolve(index)),
+        match self {
+            Self::Integer(value) => write!(f, "Int {value}"),
+            Self::String(value) => write!(f, "Str {value}"),
         }
     }
 }
 
 pub struct Function {
-    pub name: pool::Index,
+    pub name: Box<str>,
     pub params: u32,
     pub ret: Type,
     pub regs: Box<[Type]>,
     pub instructions: Box<[Instruction]>,
 }
 
-impl fmt::Display for Dump<'_, Function> {
+impl fmt::Display for Function {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}(", self.pool.resolve(self.node.name))?;
+        write!(f, "{}(", self.name)?;
 
-        for (reg, param) in self
-            .node
-            .regs
-            .iter()
-            .enumerate()
-            .take(self.node.params as usize)
-        {
+        for (reg, param) in self.regs.iter().enumerate().take(self.params as usize) {
             write!(f, "r{reg} {param},")?;
         }
 
-        writeln!(f, ") {}", self.node.ret)?;
+        writeln!(f, ") {}", self.ret)?;
 
         writeln!(f, "\tregs:")?;
 
-        for (reg, ty) in self
-            .node
-            .regs
-            .iter()
-            .enumerate()
-            .skip(self.node.params as usize)
-        {
+        for (reg, ty) in self.regs.iter().enumerate().skip(self.params as usize) {
             writeln!(f, "\t\tr{reg} {ty}")?;
         }
 
-        for (index, instruction) in self.node.instructions.iter().enumerate() {
+        for (index, instruction) in self.instructions.iter().enumerate() {
             writeln!(f, "\t{index}: {instruction}")?;
         }
 

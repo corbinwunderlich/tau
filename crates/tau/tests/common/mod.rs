@@ -116,7 +116,7 @@ pub fn emit<'src>(
     let ast = parser.parse();
     let analyzer = Analyzer::new(arena, diagnostics, &ast);
     let hir = analyzer.analyze();
-    let emitter = Emitter::new(&hir);
+    let emitter = Emitter::new(&hir, &ast.pool);
     let program = emitter.emit();
 
     (program, ast.pool)
