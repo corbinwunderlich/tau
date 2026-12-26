@@ -624,11 +624,16 @@ impl<'hir> Emitter<'hir> {
     fn emit_power(&mut self, operands: &[Spanned<hir::Expr>]) -> Reg {
         let dst = self.alloc_reg(bytecode::Type::Int);
 
-        operands.iter().rev().skip(1).fold(
-            self.emit_expr(&operands[operands.len() - 1]),
-            |rhs, operand| {
-                let lhs = self.emit_expr(operand);
+        let operands: Box<_> = operands
+            .iter()
+            .map(|operand| self.emit_expr(operand))
+            .collect();
 
+        operands
+            .iter()
+            .rev()
+            .skip(1)
+            .fold(operands[operands.len() - 1], |rhs, &lhs| {
                 self.instructions.push(Instruction::PowInt {
                     a: lhs,
                     b: rhs,
@@ -636,10 +641,7 @@ impl<'hir> Emitter<'hir> {
                 });
 
                 dst
-            },
-        );
-
-        dst
+            })
     }
 
     fn emit_call(&mut self, call: &hir::Call) -> Reg {

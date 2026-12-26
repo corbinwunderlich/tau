@@ -205,3 +205,82 @@ fn never() {
         f({ return 0 })
     "}));
 }
+
+#[test]
+fn associativity() {
+    expect![[r#"
+        consts:
+        	c0 = Int 1
+        	c1 = Int 5
+
+        globals:
+        	 g0: Int
+
+        func f0 $entrypoint() Unit
+        	regs:
+        		r0 Int
+        		r1 Int
+        		r2 Int
+        		r3 Int
+        		r4 Int
+        		r5 Int
+        		r6 Int
+        	0: r0 = load_const c0
+        	1: r1 = get_global g0
+        	2: r1 = copy r0
+        	3: store_global g0, r1
+        	4: r3 = get_global g0
+        	5: r4 = load_const c1
+        	6: r5 = get_global g0
+        	7: r5 = copy r4
+        	8: store_global g0, r5
+        	9: r6 = get_global g0
+        	10: r2 = add.int r3, r6
+        	11: return_unit
+
+    "#]]
+    .assert_eq(&dump(indoc! {"
+        var i Int = 1
+
+        i + ({ i = 5; i })
+    "}));
+
+    expect![[r#"
+        consts:
+        	c0 = Int 1
+        	c1 = Int 2
+
+        func f0 a() Int
+        	regs:
+        		r0 Int
+        	0: r0 = load_const c0
+        	1: return r0
+
+        func f1 b() Int
+        	regs:
+        		r0 Int
+        	0: r0 = load_const c1
+        	1: return r0
+
+        func f2 $entrypoint() Unit
+        	regs:
+        		r0 Int
+        		r1 Fn#f0
+        		r2 Int
+        		r3 Fn#f1
+        		r4 Int
+        	0: r1 = load_func f0
+        	1: r2 = call r1()
+        	2: r3 = load_func f1
+        	3: r4 = call r3()
+        	4: r0 = pow.int r2, r4
+        	5: return_unit
+
+    "#]]
+    .assert_eq(&dump(indoc! {"
+        func a() Int { 1 }
+        func b() Int { 2 }
+
+        a() ** b()
+    "}));
+}
