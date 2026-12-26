@@ -197,26 +197,26 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
                     return Some(
                         hir::Stmt::Assign(hir::Assign {
                             target: hir::Location::Error.spanned(source::Span::default()),
-                            value: self.arena.alloc(
-                                hir::Expr::Error
-                                    .spanned(source::Span::default())
-                                    .typed(hir::Type::Error),
-                            ),
+                            ty: hir::Type::Error,
+                            value: self
+                                .arena
+                                .alloc(hir::Expr::Error.spanned(source::Span::default())),
                         })
                         .spanned(decl.span()),
                     );
                 }
 
-                let value = self.arena.alloc(self.analyze_expr(decl.init));
+                let value = self.analyze_expr(decl.init);
                 let id = self.symbols.initialize_next_global();
 
                 let ty = self.symbols.global_type(id);
-                self.expect_ty(ty, value);
+                self.expect_ty(ty, &value);
 
                 Some(
                     hir::Stmt::Assign(hir::Assign {
                         target: hir::Location::Global(id).spanned(decl.ident.span()),
-                        value,
+                        ty,
+                        value: self.arena.alloc(value.into_spanned()),
                     })
                     .spanned(decl.span()),
                 )
@@ -361,12 +361,13 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
             (hir::Location::Error, hir::Type::Error)
         };
 
-        let value = self.arena.alloc(self.analyze_expr(assignment.value));
-        self.expect_ty(ty, value);
+        let value = self.analyze_expr(assignment.value);
+        self.expect_ty(ty, &value);
 
         hir::Assign {
             target: location.spanned(assignment.target.span()),
-            value,
+            ty,
+            value: self.arena.alloc(value.into_spanned()),
         }
     }
 
@@ -784,8 +785,10 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
                     ty,
                     hir::Args(self.arena.alloc_slice_fill_iter(
                         args.iter().zip(signature.params).map(|(expr, &ty)| {
-                            let expr = self.analyze_expr(expr);
+                            let mut expr = self.analyze_expr(expr);
                             self.expect_ty(ty, &expr);
+
+                            expr.1 = ty;
 
                             expr
                         }),

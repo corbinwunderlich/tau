@@ -250,8 +250,8 @@ impl fmt::Display for Instruction {
                 f.write_str(")")
             }
 
-            Self::GetGlobal { id, dst } => write!(f, "{dst} = get_global {id}"),
-            Self::StoreGlobal { src, id } => write!(f, "store_global {id}, {src}"),
+            Self::GetGlobal { id, dst } => write!(f, "{dst} = get_global g{}", id.index()),
+            Self::StoreGlobal { src, id } => write!(f, "store_global g{}, {src}", id.index()),
 
             Self::Jump { target } => write!(f, "jump {target}"),
             Self::JumpIfTrue { cond, target } => write!(f, "jump_if_true {cond}, {target}"),

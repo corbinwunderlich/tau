@@ -94,12 +94,12 @@ fn unit() {
         		r1 Int
         		r2 Int
         		r3 Int
-        	0: r1 = get_global (global 0)
+        	0: r1 = get_global g0
         	1: r2 = load_const c0
         	2: r0 = add.int r1, r2
-        	3: r3 = get_global (global 0)
+        	3: r3 = get_global g0
         	4: r3 = copy r0
-        	5: store_global (global 0), r3
+        	5: store_global g0, r3
         	6: return_unit
 
         func f1 run() Unit
@@ -117,9 +117,9 @@ fn unit() {
         		r2 Fn#f1
         		r3 Unit
         	0: r0 = load_const c1
-        	1: r1 = get_global (global 0)
+        	1: r1 = get_global g0
         	2: r1 = copy r0
-        	3: store_global (global 0), r1
+        	3: store_global g0, r1
         	4: r2 = load_func f1
         	5: r3 = call r2()
         	6: return_unit
@@ -137,5 +137,71 @@ fn unit() {
         }
 
         run()
+    "}));
+}
+
+#[test]
+fn never() {
+    expect![[r#"
+        consts:
+        	c0 = Int 0
+        	c1 = Int 0
+
+        globals:
+        	 g0: Int
+
+        func f0 $entrypoint() Unit
+        	regs:
+        		r0 Int
+        		r1 Int
+        		r2 Int
+        		r3 Unit
+        		r4 Int
+        	0: r0 = load_const c0
+        	1: r1 = get_global g0
+        	2: r1 = copy r0
+        	3: store_global g0, r1
+        	4: r2 = load_const c1
+        	5: return r2
+        	6: r4 = get_global g0
+        	7: r4 = copy r3
+        	8: store_global g0, r4
+        	9: return_unit
+
+    "#]]
+    .assert_eq(&dump(indoc! {"
+        var i Int = 0
+        i = { return 0 }
+    "}));
+
+    expect![[r#"
+        consts:
+        	c0 = Int 0
+
+        func f0 f(r0 Int,) Unit
+        	regs:
+        	0: return_unit
+
+        func f1 $entrypoint() Unit
+        	regs:
+        		r0 Fn#f0
+        		r1 Int
+        		r2 Int
+        		r3 Unit
+        		r4 Unit
+        	0: r0 = load_func f0
+        	1: r2 = load_const c0
+        	2: return r2
+        	3: r1 = copy r3
+        	4: r4 = call r0(r1,)
+        	5: return_unit
+
+    "#]]
+    .assert_eq(&dump(indoc! {"
+        func f(i Int) {
+            i
+        }
+
+        f({ return 0 })
     "}));
 }

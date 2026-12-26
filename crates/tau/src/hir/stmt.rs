@@ -61,7 +61,8 @@ impl fmt::Display for Dump<'_, VarDecl<'_>> {
 
 pub struct Assign<'a> {
     pub target: Spanned<Location>,
-    pub value: &'a Typed<Expr<'a>>,
+    pub ty: Type,
+    pub value: &'a Spanned<Expr<'a>>,
 }
 
 impl Ty for Assign<'_> {

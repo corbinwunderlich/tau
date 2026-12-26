@@ -149,8 +149,7 @@ impl<'hir> Emitter<'hir> {
 
     fn emit_assign(&mut self, assign: &hir::Assign) {
         let src = self.emit_expr(assign.value);
-        let dst =
-            self.emit_location_get(assign.target.into_inner(), Self::emit_ty(assign.value.ty()));
+        let dst = self.emit_location_get(assign.target.into_inner(), Self::emit_ty(assign.ty));
 
         self.instructions.push(Instruction::Copy { src, dst });
         self.emit_location_store(assign.target.into_inner(), dst);
