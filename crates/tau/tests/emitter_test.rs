@@ -153,31 +153,36 @@ fn blocks() {
         		r2 Int
         		r3 Int
         		r4 Fn#f0
-        		r5 Int
+        		r5 Fn#f0
         		r6 Int
+        		r7 Int
+        		r8 Fn#f0
+        		r9 Int
         	0: r3 = load_int 0
         	1: r0 = copy r3
         	2: r4 = load_func f0
-        	3: r6 = load_int 1
-        	4: r5 = add.int r0, r6
-        	5: r3 = copy r5
-        	6: r5 = call r4(r5,)
-        	7: r5 = load_int 1
-        	8: r1 = copy r5
-        	9: r4 = load_func f0
-        	10: r6 = load_int 1
-        	11: r5 = add.int r1, r6
-        	12: r3 = copy r5
-        	13: r5 = call r4(r5,)
-        	14: r2 = copy r5
-        	15: r3 = load_int 1
-        	16: r6 = load_int 1
-        	17: r5 = add.int r3, r6
-        	18: r6 = load_int 1
-        	19: r5 = add.int r5, r6
-        	20: r6 = load_int 1
-        	21: r5 = add.int r5, r6
-        	22: return_unit
+        	3: r5 = copy r4
+        	4: r7 = load_int 1
+        	5: r3 = add.int r0, r7
+        	6: r6 = copy r3
+        	7: r3 = call r5(r6,)
+        	8: r3 = load_int 1
+        	9: r1 = copy r3
+        	10: r4 = load_func f0
+        	11: r8 = copy r4
+        	12: r7 = load_int 1
+        	13: r6 = add.int r1, r7
+        	14: r9 = copy r6
+        	15: r6 = call r8(r9,)
+        	16: r2 = copy r6
+        	17: r9 = load_int 1
+        	18: r7 = load_int 1
+        	19: r6 = add.int r9, r7
+        	20: r7 = load_int 1
+        	21: r6 = add.int r6, r7
+        	22: r7 = load_int 1
+        	23: r6 = add.int r6, r7
+        	24: return_unit
 
     "#]]
     .assert_eq(&dump(indoc! {"
@@ -548,29 +553,36 @@ fn basic() {
         func f1 $entrypoint() Unit
         	regs:
         		r0 Fn#f0
-        		r1 Int
+        		r1 Fn#f0
         		r2 Int
-        		r3 Fn#f0
-        		r4 Int
+        		r3 Int
+        		r4 Fn#f0
         		r5 Int
         		r6 Int
+        		r7 Int
+        		r8 Fn#f0
+        		r9 Int
+        		r10 Int
         	0: r0 = load_func f0
-        	1: r3 = load_func f0
-        	2: r6 = load_int 0
-        	3: r4 = copy r6
-        	4: r6 = load_int 1
-        	5: r5 = copy r6
-        	6: r6 = call r3(r4,r5,)
-        	7: r1 = copy r6
-        	8: r3 = load_func f0
-        	9: r6 = load_int 0
-        	10: r5 = copy r6
-        	11: r6 = load_int 2
-        	12: r4 = copy r6
-        	13: r6 = call r3(r4,r5,)
-        	14: r2 = copy r6
-        	15: r6 = call r0(r1,r2,)
-        	16: return_unit
+        	1: r1 = copy r0
+        	2: r0 = load_func f0
+        	3: r4 = copy r0
+        	4: r7 = load_int 0
+        	5: r5 = copy r7
+        	6: r7 = load_int 1
+        	7: r6 = copy r7
+        	8: r7 = call r4(r5,r6,)
+        	9: r2 = copy r7
+        	10: r0 = load_func f0
+        	11: r8 = copy r0
+        	12: r6 = load_int 0
+        	13: r9 = copy r6
+        	14: r6 = load_int 2
+        	15: r10 = copy r6
+        	16: r6 = call r8(r9,r10,)
+        	17: r3 = copy r6
+        	18: r6 = call r1(r2,r3,)
+        	19: return_unit
 
     "#]]
     .assert_eq(&dump(indoc! {"
@@ -603,23 +615,27 @@ fn unit() {
         func f1 run() Unit
         	regs:
         		r0 Fn#f0
-        		r1 Unit
+        		r1 Fn#f0
+        		r2 Unit
         	0: r0 = load_func f0
-        	1: r1 = call r0()
-        	2: return_unit
+        	1: r1 = copy r0
+        	2: r2 = call r1()
+        	3: return_unit
 
         func f2 $entrypoint() Unit
         	regs:
         		r0 Int
         		r1 Int
         		r2 Fn#f1
-        		r3 Unit
+        		r3 Fn#f1
+        		r4 Unit
         	0: r0 = load_int 0
         	1: r1 = copy r0
         	2: store_global g0, r1
         	3: r2 = load_func f1
-        	4: r3 = call r2()
-        	5: return_unit
+        	4: r3 = copy r2
+        	5: r4 = call r3()
+        	6: return_unit
 
     "#]]
     .assert_eq(&dump(indoc! {"
@@ -711,15 +727,19 @@ fn associativity() {
         	regs:
         		r0 Int
         		r1 Fn#f0
-        		r2 Int
-        		r3 Fn#f1
-        		r4 Int
+        		r2 Fn#f0
+        		r3 Int
+        		r4 Fn#f1
+        		r5 Fn#f1
+        		r6 Int
         	0: r1 = load_func f0
-        	1: r2 = call r1()
-        	2: r3 = load_func f1
-        	3: r4 = call r3()
-        	4: r0 = pow.int r2, r4
-        	5: return_unit
+        	1: r2 = copy r1
+        	2: r3 = call r2()
+        	3: r4 = load_func f1
+        	4: r5 = copy r4
+        	5: r6 = call r5()
+        	6: r0 = pow.int r3, r6
+        	7: return_unit
 
     "#]]
     .assert_eq(&dump(indoc! {"

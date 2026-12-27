@@ -119,6 +119,10 @@ impl<'a> Emitter<'a> {
             return self.free.swap_remove(i);
         }
 
+        self.fresh_reg(ty)
+    }
+
+    fn fresh_reg(&mut self, ty: bytecode::Type) -> Reg {
         let reg = Reg(self.regs.len() as u32);
         self.regs.push(ty);
 
@@ -593,11 +597,24 @@ impl<'a> Emitter<'a> {
     fn emit_call(&mut self, call: &hir::Call) -> Reg {
         call.calls.iter().fold(
             self.emit_expr(call.callee),
-            |src, &(ty, hir::Args(args))| {
+            |callee, &(ty, hir::Args(args))| {
+                let src = self.fresh_reg(self.regs[callee.index()]);
                 let regs: Box<_> = args
                     .iter()
-                    .map(|arg| self.alloc_reg(Self::emit_ty(arg.ty())))
+                    .map(|arg| self.fresh_reg(Self::emit_ty(arg.ty())))
                     .collect();
+
+                debug_assert!(
+                    regs.iter()
+                        .enumerate()
+                        .all(|(i, reg)| reg.0 == src.0 + 1 + i as u32)
+                );
+
+                self.instructions.push(Instruction::Copy {
+                    src: callee,
+                    dst: src,
+                });
+                self.free_reg(callee);
 
                 for (arg, dst) in args.iter().zip(regs.iter().copied()) {
                     let src = self.emit_expr(arg);
@@ -613,8 +630,6 @@ impl<'a> Emitter<'a> {
                     args: args.len() as u32,
                     dst,
                 });
-
-                self.free_reg(src);
 
                 for reg in regs {
                     self.free_reg(reg);

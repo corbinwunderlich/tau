@@ -116,6 +116,13 @@ impl fmt::Display for Function {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Reg(pub u32);
 
+impl Reg {
+    #[must_use]
+    pub const fn index(self) -> usize {
+        self.0 as usize
+    }
+}
+
 impl From<LocalId> for Reg {
     fn from(id: LocalId) -> Self {
         Self(id.index() as u32)
