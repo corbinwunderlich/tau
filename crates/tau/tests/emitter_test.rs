@@ -50,21 +50,18 @@ fn branching() {
         		r4 Int
         		r5 Int
         	0: r0 = load_int 0
-        	1: r1 = get_global g0
-        	2: r1 = copy r0
-        	3: store_global g0, r1
-        	4: r3 = load_bool true
-        	5: jump_if_false r3, @11
-        	6: r0 = load_int 1
-        	7: r4 = get_global g0
-        	8: r4 = copy r0
-        	9: store_global g0, r4
-        	10: jump @15
-        	11: r0 = load_int 2
-        	12: r5 = get_global g0
-        	13: r5 = copy r0
-        	14: store_global g0, r5
-        	15: return_unit
+        	1: r1 = copy r0
+        	2: store_global g0, r1
+        	3: r3 = load_bool true
+        	4: jump_if_false r3, @9
+        	5: r0 = load_int 1
+        	6: r4 = copy r0
+        	7: store_global g0, r4
+        	8: jump @12
+        	9: r0 = load_int 2
+        	10: r5 = copy r0
+        	11: store_global g0, r5
+        	12: return_unit
 
     "#]]
     .assert_eq(&dump(indoc! {"
@@ -87,10 +84,9 @@ fn branching() {
         	2: return_unit
         	3: jump @5
         	4: return_unit
-        	5: r2 = get_global g0
-        	6: r2 = copy r0
-        	7: store_global g0, r2
-        	8: return_unit
+        	5: r2 = copy r0
+        	6: store_global g0, r2
+        	7: return_unit
 
     "#]]
     .assert_eq(&dump(indoc! {"
@@ -113,21 +109,19 @@ fn loops() {
         		r4 Int
         		r5 Unit
         	0: r0 = load_int 0
-        	1: r1 = get_global g0
-        	2: r1 = copy r0
-        	3: store_global g0, r1
-        	4: r0 = get_global g0
-        	5: r3 = load_int 10
-        	6: r2 = lt.int r0, r3
-        	7: jump_if_false r2, @15
-        	8: r0 = get_global g0
-        	9: r4 = load_int 1
-        	10: r3 = add.int r0, r4
-        	11: r4 = get_global g0
-        	12: r4 = copy r3
-        	13: store_global g0, r4
-        	14: jump @4
-        	15: return_unit
+        	1: r1 = copy r0
+        	2: store_global g0, r1
+        	3: r0 = get_global g0
+        	4: r3 = load_int 10
+        	5: r2 = lt.int r0, r3
+        	6: jump_if_false r2, @13
+        	7: r0 = get_global g0
+        	8: r4 = load_int 1
+        	9: r3 = add.int r0, r4
+        	10: r4 = copy r3
+        	11: store_global g0, r4
+        	12: jump @3
+        	13: return_unit
 
     "#]]
     .assert_eq(&dump(indoc! {"
@@ -219,26 +213,23 @@ fn logical() {
         		r3 Bool
         		r4 Bool
         	0: r0 = load_bool true
-        	1: r1 = get_global g0
-        	2: r1 = copy r0
-        	3: store_global g0, r1
-        	4: r0 = load_bool false
-        	5: r2 = get_global g1
-        	6: r2 = copy r0
-        	7: store_global g1, r2
-        	8: r0 = load_bool true
-        	9: r3 = get_global g2
-        	10: r3 = copy r0
-        	11: store_global g2, r3
-        	12: r4 = get_global g0
+        	1: r1 = copy r0
+        	2: store_global g0, r1
+        	3: r0 = load_bool false
+        	4: r2 = copy r0
+        	5: store_global g1, r2
+        	6: r0 = load_bool true
+        	7: r3 = copy r0
+        	8: store_global g2, r3
+        	9: r4 = get_global g0
+        	10: r0 = copy r4
+        	11: jump_if_false r0, @17
+        	12: r4 = get_global g1
         	13: r0 = copy r4
-        	14: jump_if_false r0, @20
-        	15: r4 = get_global g1
+        	14: jump_if_false r0, @17
+        	15: r4 = get_global g2
         	16: r0 = copy r4
-        	17: jump_if_false r0, @20
-        	18: r4 = get_global g2
-        	19: r0 = copy r4
-        	20: return_unit
+        	17: return_unit
 
     "#]]
     .assert_eq(&dump(indoc! {"
@@ -263,26 +254,23 @@ fn logical() {
         		r3 Bool
         		r4 Bool
         	0: r0 = load_bool true
-        	1: r1 = get_global g0
-        	2: r1 = copy r0
-        	3: store_global g0, r1
-        	4: r0 = load_bool false
-        	5: r2 = get_global g1
-        	6: r2 = copy r0
-        	7: store_global g1, r2
-        	8: r0 = load_bool true
-        	9: r3 = get_global g2
-        	10: r3 = copy r0
-        	11: store_global g2, r3
-        	12: r4 = get_global g0
+        	1: r1 = copy r0
+        	2: store_global g0, r1
+        	3: r0 = load_bool false
+        	4: r2 = copy r0
+        	5: store_global g1, r2
+        	6: r0 = load_bool true
+        	7: r3 = copy r0
+        	8: store_global g2, r3
+        	9: r4 = get_global g0
+        	10: r0 = copy r4
+        	11: jump_if_true r0, @17
+        	12: r4 = get_global g1
         	13: r0 = copy r4
-        	14: jump_if_true r0, @20
-        	15: r4 = get_global g1
+        	14: jump_if_true r0, @17
+        	15: r4 = get_global g2
         	16: r0 = copy r4
-        	17: jump_if_true r0, @20
-        	18: r4 = get_global g2
-        	19: r0 = copy r4
-        	20: return_unit
+        	17: return_unit
 
     "#]]
     .assert_eq(&dump(indoc! {"
@@ -346,21 +334,18 @@ fn comparison() {
         		r4 Str
         		r5 Bool
         	0: r0 = load_const c0
-        	1: r1 = get_global g0
-        	2: r1 = copy r0
-        	3: store_global g0, r1
-        	4: r0 = load_const c1
-        	5: r2 = get_global g1
-        	6: r2 = copy r0
-        	7: store_global g1, r2
-        	8: r0 = get_global g0
-        	9: r4 = get_global g1
-        	10: r3 = eq.str r0, r4
-        	11: r3 = not.bool r3
-        	12: r5 = get_global g2
-        	13: r5 = copy r3
-        	14: store_global g2, r5
-        	15: return_unit
+        	1: r1 = copy r0
+        	2: store_global g0, r1
+        	3: r0 = load_const c1
+        	4: r2 = copy r0
+        	5: store_global g1, r2
+        	6: r0 = get_global g0
+        	7: r4 = get_global g1
+        	8: r3 = eq.str r0, r4
+        	9: r3 = not.bool r3
+        	10: r5 = copy r3
+        	11: store_global g2, r5
+        	12: return_unit
 
     "#]]
     .assert_eq(&dump(indoc! {r#"
@@ -530,14 +515,12 @@ fn const_int() {
         		r1 Int
         		r2 Int
         	0: r0 = load_int 1
-        	1: r1 = get_global g0
-        	2: r1 = copy r0
-        	3: store_global g0, r1
-        	4: r0 = load_const c0
-        	5: r2 = get_global g1
-        	6: r2 = copy r0
-        	7: store_global g1, r2
-        	8: return_unit
+        	1: r1 = copy r0
+        	2: store_global g0, r1
+        	3: r0 = load_const c0
+        	4: r2 = copy r0
+        	5: store_global g1, r2
+        	6: return_unit
 
     "#]]
     .assert_eq(&dump(indoc! {r#"
@@ -611,10 +594,9 @@ fn unit() {
         	0: r1 = get_global g0
         	1: r2 = load_int 1
         	2: r0 = add.int r1, r2
-        	3: r2 = get_global g0
-        	4: r2 = copy r0
-        	5: store_global g0, r2
-        	6: return_unit
+        	3: r2 = copy r0
+        	4: store_global g0, r2
+        	5: return_unit
 
         func f1 run() Unit
         	regs:
@@ -631,12 +613,11 @@ fn unit() {
         		r2 Fn#f1
         		r3 Unit
         	0: r0 = load_int 0
-        	1: r1 = get_global g0
-        	2: r1 = copy r0
-        	3: store_global g0, r1
-        	4: r2 = load_func f1
-        	5: r3 = call r2()
-        	6: return_unit
+        	1: r1 = copy r0
+        	2: store_global g0, r1
+        	3: r2 = load_func f1
+        	4: r3 = call r2()
+        	5: return_unit
 
     "#]]
     .assert_eq(&dump(indoc! {"
@@ -666,14 +647,12 @@ fn never() {
         		r1 Int
         		r2 Unit
         	0: r0 = load_int 0
-        	1: r1 = get_global g0
-        	2: r1 = copy r0
-        	3: store_global g0, r1
-        	4: return_unit
-        	5: r0 = get_global g0
-        	6: r0 = copy r2
-        	7: store_global g0, r0
-        	8: return_unit
+        	1: r1 = copy r0
+        	2: store_global g0, r1
+        	3: return_unit
+        	4: r0 = copy r2
+        	5: store_global g0, r0
+        	6: return_unit
 
     "#]]
     .assert_eq(&dump(indoc! {"
@@ -696,17 +675,15 @@ fn associativity() {
         		r3 Int
         		r4 Int
         	0: r0 = load_int 1
-        	1: r1 = get_global g0
-        	2: r1 = copy r0
-        	3: store_global g0, r1
-        	4: r2 = get_global g0
-        	5: r3 = load_int 5
-        	6: r4 = get_global g0
-        	7: r4 = copy r3
-        	8: store_global g0, r4
-        	9: r3 = get_global g0
-        	10: r0 = add.int r2, r3
-        	11: return_unit
+        	1: r1 = copy r0
+        	2: store_global g0, r1
+        	3: r2 = get_global g0
+        	4: r3 = load_int 5
+        	5: r4 = copy r3
+        	6: store_global g0, r4
+        	7: r3 = get_global g0
+        	8: r0 = add.int r2, r3
+        	9: return_unit
 
     "#]]
     .assert_eq(&dump(indoc! {"

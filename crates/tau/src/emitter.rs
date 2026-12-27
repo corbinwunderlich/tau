@@ -201,12 +201,7 @@ impl<'a> Emitter<'a> {
     fn emit_location_get(&mut self, location: hir::Location, ty: bytecode::Type) -> Reg {
         match location {
             hir::Location::Local(id) => id.into(),
-            hir::Location::Global(id) => {
-                let dst = self.alloc_reg(ty);
-                self.instructions.push(Instruction::GetGlobal { id, dst });
-
-                dst
-            }
+            hir::Location::Global(_) => self.alloc_reg(ty),
             hir::Location::Error => {
                 unreachable!("no register can be an error location")
             }
