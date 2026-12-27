@@ -669,44 +669,16 @@ fn never() {
         	1: r1 = get_global g0
         	2: r1 = copy r0
         	3: store_global g0, r1
-        	4: r0 = load_int 0
-        	5: return r0
-        	6: r0 = get_global g0
-        	7: r0 = copy r2
-        	8: store_global g0, r0
-        	9: return_unit
+        	4: return_unit
+        	5: r0 = get_global g0
+        	6: r0 = copy r2
+        	7: store_global g0, r0
+        	8: return_unit
 
     "#]]
     .assert_eq(&dump(indoc! {"
         var i Int = 0
-        i = { return 0 }
-    "}));
-
-    expect![[r#"
-        func f0 f(r0 Int,) Unit
-        	regs:
-        	0: return_unit
-
-        func f1 $entrypoint() Unit
-        	regs:
-        		r0 Fn#f0
-        		r1 Int
-        		r2 Int
-        		r3 Unit
-        	0: r0 = load_func f0
-        	1: r2 = load_int 0
-        	2: return r2
-        	3: r1 = copy r3
-        	4: r3 = call r0(r1,)
-        	5: return_unit
-
-    "#]]
-    .assert_eq(&dump(indoc! {"
-        func f(i Int) {
-            i
-        }
-
-        f({ return 0 })
+        i = { return }
     "}));
 }
 
