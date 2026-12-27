@@ -507,6 +507,113 @@ fn product() {
 }
 
 #[test]
+fn exponentiation() {
+    expect![[r#"
+        func f0 $entrypoint() Unit
+        	regs:
+        		r0 Int
+        		r1 Int
+        		r2 Int
+        		r3 Int
+        		r4 Int
+        	0: r1 = load_int 2
+        	1: r2 = load_int 3
+        	2: r3 = load_int 4
+        	3: r4 = load_int 5
+        	4: r0 = pow.int r3, r4
+        	5: r0 = pow.int r2, r0
+        	6: r0 = pow.int r1, r0
+        	7: return_unit
+
+    "#]]
+    .assert_eq(&dump(indoc! {r#"
+        2 ** 3 ** 4 ** 5
+    "#}));
+
+    expect![[r#"
+        func f0 a() Int
+        	regs:
+        		r0 Int
+        	0: r0 = load_int 1
+        	1: return r0
+
+        func f1 b() Int
+        	regs:
+        		r0 Int
+        	0: r0 = load_int 2
+        	1: return r0
+
+        func f2 c() Int
+        	regs:
+        		r0 Int
+        	0: r0 = load_int 3
+        	1: return r0
+
+        func f3 $entrypoint() Unit
+        	regs:
+        		r0 Int
+        		r1 Fn#f0
+        		r2 Fn#f0
+        		r3 Int
+        		r4 Fn#f1
+        		r5 Fn#f1
+        		r6 Int
+        		r7 Fn#f2
+        		r8 Fn#f2
+        		r9 Int
+        	0: r1 = load_func f0
+        	1: r2 = copy r1
+        	2: r3 = call r2()
+        	3: r4 = load_func f1
+        	4: r5 = copy r4
+        	5: r6 = call r5()
+        	6: r7 = load_func f2
+        	7: r8 = copy r7
+        	8: r9 = call r8()
+        	9: r0 = pow.int r6, r9
+        	10: r0 = pow.int r3, r0
+        	11: return_unit
+
+    "#]]
+    .assert_eq(&dump(indoc! {"
+        func a() Int { 1 }
+        func b() Int { 2 }
+        func c() Int { 3 }
+
+        a() ** b() ** c()
+    "}));
+
+    expect![[r#"
+        globals:
+        	 g0: Int
+
+        func f0 $entrypoint() Unit
+        	regs:
+        		r0 Int
+        		r1 Int
+        		r2 Int
+        		r3 Int
+        		r4 Int
+        	0: r2 = load_int 2
+        	1: r3 = load_int 1
+        	2: r4 = load_int 2
+        	3: r1 = pow.int r3, r4
+        	4: r1 = pow.int r2, r1
+        	5: r3 = load_int 3
+        	6: r4 = load_int 4
+        	7: r2 = add.int r3, r4
+        	8: r0 = add.int r1, r2
+        	9: r2 = copy r0
+        	10: store_global g0, r2
+        	11: return_unit
+
+    "#]]
+    .assert_eq(&dump(indoc! {"
+        var i Int = (2 ** 1 ** 2) + (3 + 4)
+    "}));
+}
+
+#[test]
 fn const_int() {
     expect![[r#"
         consts:
@@ -708,44 +815,5 @@ fn associativity() {
         var i Int = 1
 
         i + ({ i = 5; i })
-    "}));
-
-    expect![[r#"
-        func f0 a() Int
-        	regs:
-        		r0 Int
-        	0: r0 = load_int 1
-        	1: return r0
-
-        func f1 b() Int
-        	regs:
-        		r0 Int
-        	0: r0 = load_int 2
-        	1: return r0
-
-        func f2 $entrypoint() Unit
-        	regs:
-        		r0 Int
-        		r1 Fn#f0
-        		r2 Fn#f0
-        		r3 Int
-        		r4 Fn#f1
-        		r5 Fn#f1
-        		r6 Int
-        	0: r1 = load_func f0
-        	1: r2 = copy r1
-        	2: r3 = call r2()
-        	3: r4 = load_func f1
-        	4: r5 = copy r4
-        	5: r6 = call r5()
-        	6: r0 = pow.int r3, r6
-        	7: return_unit
-
-    "#]]
-    .assert_eq(&dump(indoc! {"
-        func a() Int { 1 }
-        func b() Int { 2 }
-
-        a() ** b()
     "}));
 }

@@ -587,7 +587,10 @@ impl<'a> Emitter<'a> {
                     dst,
                 });
 
-                self.free_reg(rhs);
+                if rhs != dst {
+                    self.free_reg(rhs);
+                }
+
                 self.free_reg(lhs);
 
                 dst
