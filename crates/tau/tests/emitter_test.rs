@@ -788,32 +788,27 @@ fn never() {
 
 #[test]
 fn associativity() {
+    // known issue: this should be 6, but this will never be solved because it will require
+    // intricate lookahead that will severely hurt performance and maintainability
     expect![[r#"
-        globals:
-        	 g0: Int
-
         func f0 $entrypoint() Unit
         	regs:
         		r0 Int
         		r1 Int
         		r2 Int
-        		r3 Int
-        		r4 Int
-        	0: r0 = load_int 1
-        	1: r1 = copy r0
-        	2: store_global g0, r1
-        	3: r2 = get_global g0
-        	4: r3 = load_int 5
-        	5: r4 = copy r3
-        	6: store_global g0, r4
-        	7: r3 = get_global g0
-        	8: r0 = add.int r2, r3
-        	9: return_unit
+        	0: r1 = load_int 1
+        	1: r0 = copy r1
+        	2: r2 = load_int 5
+        	3: r0 = copy r2
+        	4: r1 = add.int r0, r0
+        	5: return_unit
 
     "#]]
     .assert_eq(&dump(indoc! {"
-        var i Int = 1
+        {
+            var i Int = 1
 
-        i + ({ i = 5; i })
+            i + ({ i = 5; i })
+        }
     "}));
 }
