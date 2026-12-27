@@ -1,3 +1,5 @@
+#![allow(clippy::too_many_lines)]
+
 mod common;
 
 use expect_test::expect;
@@ -9,7 +11,7 @@ use crate::common::emit;
 fn dump<'src>(text: impl Into<&'src str>) -> String {
     let (program, pool) = emit(text);
 
-    format!("{}", Dump::new(&program, &pool),)
+    format!("{}", Dump::new(&program, &pool))
 }
 
 #[test]

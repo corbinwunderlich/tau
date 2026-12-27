@@ -275,6 +275,7 @@ pub mod test_utils {
     }
 
     impl FakeLexer {
+        #[must_use]
         pub fn new(tokens: std::vec::IntoIter<Spanned<Token>>) -> Self {
             Self { tokens, pulls: 0 }
         }
@@ -286,7 +287,7 @@ pub mod test_utils {
 
             self.tokens
                 .next()
-                .unwrap_or(Token::Eof.spanned(source::Span::default()))
+                .unwrap_or_else(|| Token::Eof.spanned(source::Span::default()))
         }
 
         fn pool(self) -> Pool<pool::Resolved<'static>> {

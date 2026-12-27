@@ -146,7 +146,7 @@ mod tests {
             Token::Invalid.spanned(source::Pos::new(0).span_to(source::Pos::new(1))),
             Token::Eof.spanned(source::Pos::new(1).span_to(source::Pos::new(1))),
         ];
-        let lexer = FakeLexer::new(tokens.clone().into_iter());
+        let lexer = FakeLexer::new(tokens.into_iter());
         let mut cursor = Cursor::new(lexer);
 
         check!(cursor.skip_if(|token| token == Token::Invalid));

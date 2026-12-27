@@ -1,3 +1,5 @@
+#![allow(clippy::too_many_lines)]
+
 mod common;
 
 use annotate_snippets::{Renderer, renderer::DecorStyle};
