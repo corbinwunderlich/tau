@@ -69,7 +69,7 @@
         };
 
         devShells.default = pkgs.mkShell {
-          packages = with pkgs; [gdb rust-analyzer rustc cargo cargo-llvm-cov] ++ config.pre-commit.settings.enabledPackages;
+          packages = with pkgs; [gdb rust-analyzer rust-analyzer-unwrapped rustc cargo cargo-llvm-cov] ++ config.pre-commit.settings.enabledPackages;
 
           LLVM_COV = "${pkgs.llvm}/bin/llvm-cov";
           LLVM_PROFDATA = "${pkgs.llvm}/bin/llvm-profdata";
