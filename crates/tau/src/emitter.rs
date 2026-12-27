@@ -233,9 +233,9 @@ impl<'a> Emitter<'a> {
             hir::Expr::Block(block) => self.emit_block(block),
             &hir::Expr::Logical(op, operands) => Some(self.emit_logical(op, operands)),
             &hir::Expr::Unary(op, expr) => Some(self.emit_unary(op, expr)),
-            hir::Expr::IntComparison(chain) => Some(self.emit_int_comparison(chain)),
-            hir::Expr::BoolComparison(chain) => Some(self.emit_bool_comparison(chain)),
-            hir::Expr::StrComparison(chain) => Some(self.emit_str_comparison(chain)),
+            hir::Expr::IntComparison(chain) => Some(self.emit_comparison(chain)),
+            hir::Expr::BoolComparison(chain) => Some(self.emit_comparison(chain)),
+            hir::Expr::StrComparison(chain) => Some(self.emit_comparison(chain)),
             hir::Expr::Sum(chain) => Some(self.emit_sum(chain)),
             hir::Expr::Concat(strings) => Some(self.emit_concat(strings)),
             hir::Expr::Product(chain) => Some(self.emit_product(chain)),
@@ -432,7 +432,7 @@ impl<'a> Emitter<'a> {
         dst
     }
 
-    fn emit_int_comparison(&mut self, chain: &hir::Chain<hir::op::IntComparison>) -> Reg {
+    fn emit_comparison(&mut self, chain: &hir::Chain<impl ComparisonOp>) -> Reg {
         let dst = self.alloc_reg(bytecode::Type::Bool);
 
         let mut lhs = self.emit_expr(chain.first);
@@ -451,160 +451,14 @@ impl<'a> Emitter<'a> {
 
             let rhs = self.emit_expr(operand);
 
-            match op {
-                hir::op::IntComparison::Eq => self.instructions.push(Instruction::EqInt {
-                    a: lhs,
-                    b: rhs,
-                    dst,
-                }),
-                hir::op::IntComparison::Ne => {
-                    let tmp = self.alloc_reg(bytecode::Type::Bool);
+            self.instructions.push(op.instruction(lhs, rhs, dst));
 
-                    self.instructions.extend([
-                        Instruction::EqInt {
-                            a: lhs,
-                            b: rhs,
-                            dst: tmp,
-                        },
-                        Instruction::NotBool { src: tmp, dst },
-                    ]);
-
-                    self.free_reg(tmp);
-                }
-                hir::op::IntComparison::Lt => self.instructions.push(Instruction::LtInt {
-                    a: lhs,
-                    b: rhs,
-                    dst,
-                }),
-                hir::op::IntComparison::Gt => self.instructions.push(Instruction::LtInt {
-                    a: rhs,
-                    b: lhs,
-                    dst,
-                }),
-                hir::op::IntComparison::Le => self.instructions.push(Instruction::LeInt {
-                    a: lhs,
-                    b: rhs,
-                    dst,
-                }),
-                hir::op::IntComparison::Ge => self.instructions.push(Instruction::LeInt {
-                    a: rhs,
-                    b: lhs,
-                    dst,
-                }),
+            if op.needs_negation() {
+                self.instructions
+                    .push(Instruction::NotBool { src: dst, dst });
             }
 
             self.free_reg(lhs);
-
-            lhs = rhs;
-        }
-
-        self.free_reg(lhs);
-
-        for exit in exits {
-            self.patch_jump(exit);
-        }
-
-        dst
-    }
-
-    fn emit_bool_comparison(&mut self, chain: &hir::Chain<hir::op::BoolComparison>) -> Reg {
-        let dst = self.alloc_reg(bytecode::Type::Bool);
-
-        let mut lhs = self.emit_expr(chain.first);
-
-        let mut exits = Vec::new();
-
-        for (i, (op, operand)) in chain.rest.iter().enumerate() {
-            if i > 0 {
-                let exit = self.emit_jump(Instruction::JumpIfFalse {
-                    cond: dst,
-                    target: InstructionIndex::PENDING,
-                });
-
-                exits.push(exit);
-            }
-
-            let rhs = self.emit_expr(operand);
-
-            match op {
-                hir::op::BoolComparison::Eq => self.instructions.push(Instruction::EqBool {
-                    a: lhs,
-                    b: rhs,
-                    dst,
-                }),
-                hir::op::BoolComparison::Ne => {
-                    let tmp = self.alloc_reg(bytecode::Type::Bool);
-
-                    self.instructions.extend([
-                        Instruction::EqBool {
-                            a: lhs,
-                            b: rhs,
-                            dst: tmp,
-                        },
-                        Instruction::NotBool { src: tmp, dst },
-                    ]);
-
-                    self.free_reg(tmp);
-                }
-            }
-
-            self.free_reg(lhs);
-
-            lhs = rhs;
-        }
-
-        self.free_reg(lhs);
-
-        for exit in exits {
-            self.patch_jump(exit);
-        }
-
-        dst
-    }
-
-    fn emit_str_comparison(&mut self, chain: &hir::Chain<hir::op::StrComparison>) -> Reg {
-        let dst = self.alloc_reg(bytecode::Type::Bool);
-
-        let mut lhs = self.emit_expr(chain.first);
-
-        let mut exits = Vec::new();
-
-        for (i, (op, operand)) in chain.rest.iter().enumerate() {
-            if i > 0 {
-                let exit = self.emit_jump(Instruction::JumpIfFalse {
-                    cond: dst,
-                    target: InstructionIndex::PENDING,
-                });
-
-                exits.push(exit);
-            }
-
-            let rhs = self.emit_expr(operand);
-
-            match op {
-                hir::op::StrComparison::Eq => self.instructions.push(Instruction::EqStr {
-                    a: lhs,
-                    b: rhs,
-                    dst,
-                }),
-                hir::op::StrComparison::Ne => {
-                    let tmp = self.alloc_reg(bytecode::Type::Bool);
-
-                    self.instructions.extend([
-                        Instruction::EqStr {
-                            a: lhs,
-                            b: rhs,
-                            dst: tmp,
-                        },
-                        Instruction::NotBool { src: tmp, dst },
-                    ]);
-
-                    self.free_reg(tmp);
-                }
-            }
-
-            self.free_reg(lhs);
-
             lhs = rhs;
         }
 
@@ -819,5 +673,46 @@ impl<'a> Emitter<'a> {
         self.instructions.push(Instruction::LoadBool { value, dst });
 
         dst
+    }
+}
+
+trait ComparisonOp {
+    fn instruction(&self, lhs: Reg, rhs: Reg, dst: Reg) -> Instruction;
+    fn needs_negation(&self) -> bool;
+}
+
+impl ComparisonOp for hir::op::IntComparison {
+    fn instruction(&self, a: Reg, b: Reg, dst: Reg) -> Instruction {
+        match self {
+            Self::Eq | Self::Ne => Instruction::EqInt { a, b, dst },
+            Self::Lt => Instruction::LtInt { a, b, dst },
+            Self::Gt => Instruction::LtInt { a: b, b: a, dst },
+            Self::Le => Instruction::LeInt { a, b, dst },
+            Self::Ge => Instruction::LeInt { a: b, b: a, dst },
+        }
+    }
+
+    fn needs_negation(&self) -> bool {
+        matches!(self, Self::Ne)
+    }
+}
+
+impl ComparisonOp for hir::op::BoolComparison {
+    fn instruction(&self, a: Reg, b: Reg, dst: Reg) -> Instruction {
+        Instruction::EqBool { a, b, dst }
+    }
+
+    fn needs_negation(&self) -> bool {
+        matches!(self, Self::Ne)
+    }
+}
+
+impl ComparisonOp for hir::op::StrComparison {
+    fn instruction(&self, a: Reg, b: Reg, dst: Reg) -> Instruction {
+        Instruction::EqStr { a, b, dst }
+    }
+
+    fn needs_negation(&self) -> bool {
+        matches!(self, Self::Ne)
     }
 }
