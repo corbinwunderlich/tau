@@ -76,7 +76,7 @@ impl fmt::Display for Const {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Integer(value) => write!(f, "Int {value}"),
-            Self::String(value) => write!(f, "Str {value}"),
+            Self::String(value) => write!(f, "Str {value:?}"),
         }
     }
 }
