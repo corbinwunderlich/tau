@@ -11,7 +11,7 @@ pub fn derive_spanned(input: TokenStream) -> TokenStream {
     derive_spanned::expand(&input)
 }
 
-#[proc_macro_derive(Diagnostic, attributes(diag, primary_span, label))]
+#[proc_macro_derive(Diagnostic, attributes(diag, span, label))]
 pub fn derive_diagnostic(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
 

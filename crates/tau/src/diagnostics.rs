@@ -43,7 +43,9 @@ pub struct Label {
 pub trait Diagnostic {
     fn severity(&self) -> Severity;
     fn code(&self) -> Code;
-    fn span(&self) -> source::Span;
+    fn spans(&self) -> Vec<source::Span> {
+        Vec::new()
+    }
     fn msg(&self, pool: &Pool<pool::Resolved>) -> Cow<'_, str>;
     fn labels(&self) -> Vec<Label> {
         Vec::new()

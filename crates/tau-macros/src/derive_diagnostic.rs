@@ -16,12 +16,7 @@ pub fn expand(input: &DeriveInput) -> syn::Result<TokenStream> {
     };
 
     let named_fields = get_named_fields(data)?;
-
-    let primary_span = find_primary_span_field(data, &named_fields)?
-        .ident
-        .as_ref()
-        .ok_or_else(|| syn::Error::new_spanned(input, "named fields always contain identifiers"))?;
-
+    let spans = collect_spans(&named_fields);
     let labels = collect_labels(&named_fields)?;
 
     let target = Target {
@@ -29,9 +24,12 @@ pub fn expand(input: &DeriveInput) -> syn::Result<TokenStream> {
         generics: input.generics.split_for_impl(),
         fields: named_fields
             .into_iter()
-            .filter(|field| field.ident.as_ref() != Some(primary_span))
+            .filter(|field| spans.iter().all(|span| field.ident != span.ident))
             .collect(),
-        primary_span,
+        spans: spans
+            .into_iter()
+            .filter_map(|field| field.ident.as_ref())
+            .collect(),
         labels,
     };
 
@@ -161,30 +159,23 @@ fn get_named_fields(data: &DataStruct) -> syn::Result<Vec<&Field>> {
     }
 }
 
-fn find_primary_span_field<'f>(data: &DataStruct, fields: &[&'f Field]) -> syn::Result<&'f Field> {
-    let marked_fields: Vec<_> = fields
+fn collect_spans<'f>(fields: &[&'f Field]) -> Vec<&'f Field> {
+    let mut spans: Vec<_> = fields
         .iter()
+        .filter(|field| field.attrs.iter().any(|attr| attr.path().is_ident("span")))
         .copied()
-        .filter(|field| {
-            field
-                .attrs
-                .iter()
-                .any(|attr| attr.path().is_ident("primary_span"))
-        })
         .collect();
 
-    match marked_fields.as_slice() {
-        [one] => Ok(one),
-        [_, ..] => Err(syn::Error::new_spanned(
-            &data.fields,
-            "expected only one primary span",
-        )),
-        [] => fields
-            .iter()
-            .find(|field| field.ident.as_ref().is_some_and(|ident| ident == "span"))
-            .ok_or_else(|| syn::Error::new_spanned(&data.fields, "expected one primary span"))
-            .copied(),
+    if spans.is_empty() {
+        spans.extend(
+            fields
+                .iter()
+                .find(|field| field.ident.as_ref().is_some_and(|ident| ident == "span"))
+                .copied(),
+        );
     }
+
+    spans
 }
 
 fn collect_labels<'f>(fields: &[&'f Field]) -> syn::Result<Vec<(&'f Field, LitStr)>> {
@@ -209,7 +200,7 @@ struct Target<'a> {
     ident: &'a Ident,
     generics: (ImplGenerics<'a>, TypeGenerics<'a>, Option<&'a WhereClause>),
     fields: Vec<&'a Field>,
-    primary_span: &'a Ident,
+    spans: Vec<&'a Ident>,
     labels: Vec<(&'a Field, LitStr)>,
 }
 
@@ -219,7 +210,7 @@ impl Target<'_> {
             ident,
             generics,
             fields,
-            primary_span,
+            spans,
             ..
         } = self;
 
@@ -242,8 +233,8 @@ impl Target<'_> {
                     Self::new_spanned(#(#fields,)* ::tau::source::Span::default())
                 }
 
-                pub fn new_spanned(#(#params,)* #primary_span: ::tau::source::Span) -> Self {
-                    Self { #(#fields,)* #primary_span }
+                pub fn new_spanned(#(#params,)* #(#spans: ::tau::source::Span),*) -> Self {
+                    Self { #(#fields,)* #(#spans),* }
                 }
             }
         }
@@ -261,7 +252,7 @@ impl Target<'_> {
             ident,
             generics,
             fields,
-            primary_span,
+            spans,
             labels,
             ..
         } = self;
@@ -317,8 +308,8 @@ impl Target<'_> {
                         ::tau::diagnostics::Code::new(#code)
                     }
 
-                    fn span(&self) -> ::tau::source::Span {
-                        self.#primary_span
+                    fn spans(&self) -> ::alloc::vec::Vec<::tau::source::Span> {
+                        ::alloc::vec![#(self.#spans),*]
                     }
 
                     fn msg(
@@ -357,16 +348,20 @@ impl Target<'_> {
         let Self {
             ident,
             generics,
-            primary_span,
+            spans,
             ..
         } = self;
 
         let (impl_generics, ty_generics, where_clause) = generics;
 
+        let [span] = spans.as_slice() else {
+            return TokenStream::new();
+        };
+
         quote! {
             impl #impl_generics ::tau::diagnostics::UnspannedDiagnostic for #ident #ty_generics #where_clause {
                 fn attach_span(&mut self, span: ::tau::source::Span) {
-                    self.#primary_span = span;
+                    self.#span = span;
                 }
             }
         }

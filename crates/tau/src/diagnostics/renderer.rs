@@ -41,21 +41,25 @@ mod annotate_snippets_renderer {
                 Severity::Error | Severity::Fatal => Level::ERROR
                     .primary_title(diagnostic.msg(pool))
                     .id(diagnostic.code().name)
-                    .element({
-                        let entry = map.entry_for(diagnostic.span().start);
-
-                        Snippet::source(entry.text.as_ref())
-                            .path(entry.name.as_ref())
-                            .annotation(
-                                AnnotationKind::Primary
-                                    .span(map.localize(diagnostic.span()).into()),
-                            )
-                            .annotations(diagnostic.labels().into_iter().map(|label| {
-                                AnnotationKind::Context
-                                    .span(map.localize(label.span).into())
-                                    .label(label.message)
-                            }))
-                    })
+                    .elements(
+                        diagnostic
+                            .spans()
+                            .first()
+                            .into_iter()
+                            .map(|span| map.entry_for(span.start))
+                            .map(|entry| {
+                                Snippet::source(entry.text.as_ref())
+                                    .path(entry.name.as_ref())
+                                    .annotations(diagnostic.spans().into_iter().map(|span| {
+                                        AnnotationKind::Primary.span(map.localize(span).into())
+                                    }))
+                                    .annotations(diagnostic.labels().into_iter().map(|label| {
+                                        AnnotationKind::Context
+                                            .span(map.localize(label.span).into())
+                                            .label(label.message)
+                                    }))
+                            }),
+                    )
                     .elements(
                         diagnostic
                             .note()
