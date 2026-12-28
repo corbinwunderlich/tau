@@ -514,14 +514,24 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
         );
         let stmts = stmts.into_bump_slice();
 
-        let ret = block.ret.as_ref().map(|ast::Return(expr)| hir::Return {
-            value: expr.map(|expr| {
-                let expr = &*self.arena.alloc(self.analyze_expr(expr));
-                self.expect_ty(self.body.ret, expr);
+        let ret = block
+            .ret
+            .as_ref()
+            .map(|Spanned(ast::Return(expr), span)| {
+                let ret = hir::Return {
+                    value: expr
+                        .as_ref()
+                        .map(|expr| &*self.arena.alloc(self.analyze_expr(expr))),
+                };
+                let ty = ret.ty();
 
-                expr
-            }),
-        });
+                ret.spanned(*span).typed(ty)
+            })
+            .map(|ret| {
+                self.expect_ty(self.body.ret, &ret);
+
+                ret.into_inner()
+            });
 
         self.symbols.scope.exit();
 

@@ -318,7 +318,7 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
                 Ok(ret) => {
                     self.cursor.skip_while(|token| token == Token::Semicolon);
 
-                    Some(ret)
+                    Some(&*self.arena.alloc(ret))
                 }
                 Err(Some(diagnostic)) if diagnostic.severity() == Severity::Fatal => {
                     return Err(Some(diagnostic));
@@ -347,17 +347,16 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
         Ok(Block { stmts, ret })
     }
 
-    fn parse_return(&mut self) -> Result<'diag, Return<'arena>> {
+    fn parse_return(&mut self) -> Result<'diag, Spanned<Return<'arena>>> {
+        let start = self.cursor.peek().span();
+
         self.expect(Token::Return)?;
 
         Ok(Return(match *self.cursor.peek() {
             Token::Semicolon | Token::RightBrace => None,
-            _ => {
-                let value = self.arena.alloc(self.parse_expr()?);
-
-                Some(value)
-            }
-        }))
+            _ => Some(self.parse_expr()?),
+        })
+        .spanned(self.cursor.span_from(start)))
     }
 
     fn parse_expr(&mut self) -> Result<'diag, Spanned<Expr<'arena>>> {

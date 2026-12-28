@@ -239,10 +239,10 @@ fn functions() {
         (program (function f (sig () -> Int) (block (return (bool true):Bool))) (function $entrypoint (sig () -> Unit) (block)) entry (function 1))
         ---
         error[unexpected_type]: expected type Int, found Bool
-          ╭▸ :1:23
+          ╭▸ :1:16
           │
         1 │ func f() Int { return true }
-          ╰╴                      ━━━━
+          ╰╴               ━━━━━━━━━━━
     "#]]
     .assert_eq(&dump("func f() Int { return true }"));
 
@@ -256,6 +256,17 @@ fn functions() {
           ╰╴             ━━━━━━━━
     "#]]
     .assert_eq(&dump("func f() Int { true }"));
+
+    expect![[r#"
+        (program (function f (sig () -> Int) (block (return))) (function $entrypoint (sig () -> Unit) (block)) entry (function 1))
+        ---
+        error[unexpected_type]: expected type Int, found Unit
+          ╭▸ :1:16
+          │
+        1 │ func f() Int { return }
+          ╰╴               ━━━━━━
+    "#]]
+    .assert_eq(&dump("func f() Int { return }"));
 }
 
 #[test]

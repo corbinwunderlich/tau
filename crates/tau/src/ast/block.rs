@@ -10,7 +10,7 @@ use crate::{
 #[derive(Debug, PartialEq, Eq, Spanned)]
 pub struct Block<'a> {
     pub stmts: &'a [Spanned<Stmt<'a>>],
-    pub ret: Option<Return<'a>>,
+    pub ret: Option<&'a Spanned<Return<'a>>>,
 }
 
 impl fmt::Display for Dump<'_, Block<'_>> {
@@ -21,7 +21,7 @@ impl fmt::Display for Dump<'_, Block<'_>> {
             write!(f, " {}", Dump::new(stmt, self.pool))?;
         }
 
-        if let Some(ret) = &self.node.ret {
+        if let Some(ret) = self.node.ret {
             write!(f, " {}", Dump::new(ret, self.pool))?;
         }
 
@@ -30,13 +30,13 @@ impl fmt::Display for Dump<'_, Block<'_>> {
 }
 
 #[derive(Debug, PartialEq, Eq, Spanned)]
-pub struct Return<'a>(pub Option<&'a Spanned<Expr<'a>>>);
+pub struct Return<'a>(pub Option<Spanned<Expr<'a>>>);
 
 impl fmt::Display for Dump<'_, Return<'_>> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("(return")?;
 
-        if let Some(expr) = self.node.0 {
+        if let Some(expr) = &self.node.0 {
             write!(f, " {}", Dump::new(expr, self.pool))?;
         }
 

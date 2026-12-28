@@ -1,5 +1,7 @@
 use core::fmt;
 
+use tau_macros::Spanned;
+
 use crate::{
     ast::Dump,
     hir::{Expr, Stmt, Ty, Type, Typed},
@@ -37,9 +39,17 @@ impl fmt::Display for Dump<'_, Block<'_>> {
     }
 }
 
+#[derive(Spanned)]
 pub struct Return<'a> {
     pub value: Option<&'a Typed<Expr<'a>>>,
 }
+
+impl Ty for Return<'_> {
+    fn ty(&self) -> Type {
+        self.value.map_or(Type::Unit, Typed::ty)
+    }
+}
+
 impl fmt::Display for Dump<'_, Return<'_>> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("(return")?;
