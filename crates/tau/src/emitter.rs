@@ -2,6 +2,7 @@ use alloc::{boxed::Box, vec::Vec};
 use core::mem;
 
 use crate::{
+    HashMap,
     bytecode::{self, Const, ConstId, Instruction, InstructionIndex, Reg},
     hir::{self, FunctionId, GlobalId, Ty},
     lexer::pool::{self, Pool},
@@ -12,7 +13,7 @@ pub struct Emitter<'a> {
     hir: &'a hir::Program<'a>,
     pool: &'a Pool<pool::Resolved<'a>>,
 
-    consts: Vec<Const>,
+    consts: Consts,
 
     regs: Vec<bytecode::Type>,
     instructions: Vec<Instruction>,
@@ -25,14 +26,57 @@ pub struct Emitter<'a> {
 #[derive(Clone, Copy)]
 struct UnpatchedJump(InstructionIndex);
 
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub enum UnresolvedConst {
+    Integer(i64),
+    String(pool::Index),
+}
+
+struct Consts {
+    map: HashMap<UnresolvedConst, ConstId>,
+    vec: Vec<UnresolvedConst>,
+}
+
+impl Consts {
+    fn new() -> Self {
+        Self {
+            map: HashMap::default(),
+            vec: Vec::new(),
+        }
+    }
+
+    fn alloc(&mut self, constant: UnresolvedConst) -> ConstId {
+        if let Some(&id) = self.map.get(&constant) {
+            return id;
+        }
+
+        let id = ConstId::new(self.vec.len() as u32);
+
+        self.map.insert(constant, id);
+        self.vec.push(constant);
+
+        id
+    }
+
+    fn resolve(self, pool: &Pool<pool::Resolved>) -> Box<[Const]> {
+        self.vec
+            .into_iter()
+            .map(|constant| match constant {
+                UnresolvedConst::Integer(value) => Const::Integer(value),
+                UnresolvedConst::String(index) => Const::String(pool.resolve(index).into()),
+            })
+            .collect()
+    }
+}
+
 impl<'a> Emitter<'a> {
     #[must_use]
-    pub const fn new(hir: &'a hir::Program<'a>, pool: &'a Pool<pool::Resolved<'a>>) -> Self {
+    pub fn new(hir: &'a hir::Program<'a>, pool: &'a Pool<pool::Resolved<'a>>) -> Self {
         Self {
             hir,
             pool,
 
-            consts: Vec::new(),
+            consts: Consts::new(),
 
             regs: Vec::new(),
             instructions: Vec::new(),
@@ -89,25 +133,12 @@ impl<'a> Emitter<'a> {
                 .collect(),
             entry: self.hir.entry,
 
-            consts: self.consts.into_boxed_slice(),
+            consts: self.consts.resolve(self.pool),
         }
     }
 
     const fn next_index(&self) -> InstructionIndex {
         InstructionIndex::new(self.instructions.len() as u32)
-    }
-
-    fn alloc_const(&mut self, constant: Const) -> ConstId {
-        self.consts
-            .iter()
-            .enumerate()
-            .find_map(|(i, duplicate)| (*duplicate == constant).then_some(ConstId::new(i as u32)))
-            .unwrap_or_else(|| {
-                let id = ConstId::new(self.consts.len() as u32);
-                self.consts.push(constant);
-
-                id
-            })
     }
 
     fn alloc_reg(&mut self, ty: bytecode::Type) -> Reg {
@@ -660,7 +691,7 @@ impl<'a> Emitter<'a> {
     fn emit_string(&mut self, index: pool::Index) -> Reg {
         let dst = self.alloc_reg(bytecode::Type::Str);
 
-        let id = self.alloc_const(Const::String(self.pool.resolve(index).into()));
+        let id = self.consts.alloc(UnresolvedConst::String(index));
         self.instructions.push(Instruction::LoadConst { id, dst });
 
         dst
@@ -675,7 +706,7 @@ impl<'a> Emitter<'a> {
             return dst;
         }
 
-        let id = self.alloc_const(Const::Integer(value));
+        let id = self.consts.alloc(UnresolvedConst::Integer(value));
         self.instructions.push(Instruction::LoadConst { id, dst });
 
         dst

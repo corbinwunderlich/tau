@@ -66,7 +66,6 @@ impl fmt::Display for Dump<'_, Program> {
     }
 }
 
-#[derive(Clone, PartialEq, Eq)]
 pub enum Const {
     Integer(i64),
     String(Box<str>),
