@@ -49,20 +49,18 @@ fn branching() {
         		r1 Int
         		r2 Unit
         		r3 Bool
-        		r4 Int
-        		r5 Int
         	0: r0 = load_int 0
         	1: r1 = copy r0
         	2: store_global g0, r1
         	3: r3 = load_bool true
         	4: jump_if_false r3, @9
-        	5: r0 = load_int 1
-        	6: r4 = copy r0
-        	7: store_global g0, r4
+        	5: r1 = load_int 1
+        	6: r0 = copy r1
+        	7: store_global g0, r0
         	8: jump @12
         	9: r0 = load_int 2
-        	10: r5 = copy r0
-        	11: store_global g0, r5
+        	10: r1 = copy r0
+        	11: store_global g0, r1
         	12: return_unit
 
     "#]]
@@ -108,20 +106,19 @@ fn loops() {
         		r1 Int
         		r2 Bool
         		r3 Int
-        		r4 Int
-        		r5 Unit
+        		r4 Unit
         	0: r0 = load_int 0
         	1: r1 = copy r0
         	2: store_global g0, r1
-        	3: r0 = get_global g0
-        	4: r3 = load_int 10
-        	5: r2 = lt.int r0, r3
+        	3: r1 = get_global g0
+        	4: r0 = load_int 10
+        	5: r2 = lt.int r1, r0
         	6: jump_if_false r2, @13
-        	7: r0 = get_global g0
-        	8: r4 = load_int 1
-        	9: r3 = add.int r0, r4
-        	10: r4 = copy r3
-        	11: store_global g0, r4
+        	7: r1 = get_global g0
+        	8: r3 = load_int 1
+        	9: r0 = add.int r1, r3
+        	10: r3 = copy r0
+        	11: store_global g0, r3
         	12: jump @3
         	13: return_unit
 
@@ -216,26 +213,23 @@ fn logical() {
         	regs:
         		r0 Bool
         		r1 Bool
-        		r2 Bool
-        		r3 Bool
-        		r4 Bool
         	0: r0 = load_bool true
         	1: r1 = copy r0
         	2: store_global g0, r1
-        	3: r0 = load_bool false
-        	4: r2 = copy r0
-        	5: store_global g1, r2
+        	3: r1 = load_bool false
+        	4: r0 = copy r1
+        	5: store_global g1, r0
         	6: r0 = load_bool true
-        	7: r3 = copy r0
-        	8: store_global g2, r3
-        	9: r4 = get_global g0
-        	10: r0 = copy r4
-        	11: jump_if_false r0, @17
-        	12: r4 = get_global g1
-        	13: r0 = copy r4
-        	14: jump_if_false r0, @17
-        	15: r4 = get_global g2
-        	16: r0 = copy r4
+        	7: r1 = copy r0
+        	8: store_global g2, r1
+        	9: r0 = get_global g0
+        	10: r1 = copy r0
+        	11: jump_if_false r1, @17
+        	12: r0 = get_global g1
+        	13: r1 = copy r0
+        	14: jump_if_false r1, @17
+        	15: r0 = get_global g2
+        	16: r1 = copy r0
         	17: return_unit
 
     "#]]
@@ -257,26 +251,23 @@ fn logical() {
         	regs:
         		r0 Bool
         		r1 Bool
-        		r2 Bool
-        		r3 Bool
-        		r4 Bool
         	0: r0 = load_bool true
         	1: r1 = copy r0
         	2: store_global g0, r1
-        	3: r0 = load_bool false
-        	4: r2 = copy r0
-        	5: store_global g1, r2
+        	3: r1 = load_bool false
+        	4: r0 = copy r1
+        	5: store_global g1, r0
         	6: r0 = load_bool true
-        	7: r3 = copy r0
-        	8: store_global g2, r3
-        	9: r4 = get_global g0
-        	10: r0 = copy r4
-        	11: jump_if_true r0, @17
-        	12: r4 = get_global g1
-        	13: r0 = copy r4
-        	14: jump_if_true r0, @17
-        	15: r4 = get_global g2
-        	16: r0 = copy r4
+        	7: r1 = copy r0
+        	8: store_global g2, r1
+        	9: r0 = get_global g0
+        	10: r1 = copy r0
+        	11: jump_if_true r1, @17
+        	12: r0 = get_global g1
+        	13: r1 = copy r0
+        	14: jump_if_true r1, @17
+        	15: r0 = get_global g2
+        	16: r1 = copy r0
         	17: return_unit
 
     "#]]
@@ -336,22 +327,20 @@ fn comparison() {
         	regs:
         		r0 Str
         		r1 Str
-        		r2 Str
+        		r2 Bool
         		r3 Bool
-        		r4 Str
-        		r5 Bool
         	0: r0 = load_const c0
         	1: r1 = copy r0
         	2: store_global g0, r1
-        	3: r0 = load_const c1
-        	4: r2 = copy r0
-        	5: store_global g1, r2
+        	3: r1 = load_const c1
+        	4: r0 = copy r1
+        	5: store_global g1, r0
         	6: r0 = get_global g0
-        	7: r4 = get_global g1
-        	8: r3 = eq.str r0, r4
-        	9: r3 = not.bool r3
-        	10: r5 = copy r3
-        	11: store_global g2, r5
+        	7: r1 = get_global g1
+        	8: r2 = eq.str r0, r1
+        	9: r2 = not.bool r2
+        	10: r3 = copy r2
+        	11: store_global g2, r3
         	12: return_unit
 
     "#]]
@@ -627,13 +616,12 @@ fn const_int() {
         	regs:
         		r0 Int
         		r1 Int
-        		r2 Int
         	0: r0 = load_int 1
         	1: r1 = copy r0
         	2: store_global g0, r1
-        	3: r0 = load_const c0
-        	4: r2 = copy r0
-        	5: store_global g1, r2
+        	3: r1 = load_const c0
+        	4: r0 = copy r1
+        	5: store_global g1, r0
         	6: return_unit
 
     "#]]
@@ -802,8 +790,8 @@ fn never() {
         	1: r1 = copy r0
         	2: store_global g0, r1
         	3: return_unit
-        	4: r0 = copy r2
-        	5: store_global g0, r0
+        	4: r1 = copy r2
+        	5: store_global g0, r1
         	6: return_unit
 
     "#]]

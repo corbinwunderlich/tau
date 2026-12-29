@@ -248,6 +248,7 @@ impl<'a> Emitter<'a> {
             hir::Location::Local(_) | hir::Location::Error => {}
             hir::Location::Global(id) => {
                 self.instructions.push(Instruction::StoreGlobal { src, id });
+                self.free_reg(src);
             }
         }
     }
