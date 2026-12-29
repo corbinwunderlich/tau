@@ -426,7 +426,7 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
 
                 let body = self.analyze_block(&branch.body);
 
-                if i == 0 {
+                if i == 0 || ty == hir::Type::Never {
                     ty = body.ty();
                 }
 
@@ -444,7 +444,7 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
         let else_block = node.else_block.map(|block| {
             let typed = &*self.arena.alloc(self.analyze_block(block));
 
-            if !typed.ty().compatible(ty) {
+            if !typed.ty().compatible(ty) && ty != hir::Type::Never {
                 let _ =
                     (UnexpectedType::new_spanned(ty, typed.ty(), block.span())).emit(self.diags);
             }

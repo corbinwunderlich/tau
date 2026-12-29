@@ -375,6 +375,18 @@ fn branching() {
           ╰╴                                 ━━━━━
     "#]]
     .assert_eq(&dump(r#"var i Int = if true { "1" } else { 1 }"#));
+
+    expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block (if (branch if (bool true) then (block (return))) else (block (integer 1):Int)):Int)) entry (function 0))
+        ---
+    "#]]
+    .assert_eq(&dump(r#"if true { return } else { 1 }"#));
+
+    expect![[r#"
+        (program (function f (sig () -> Int) (block (if (branch if (bool true) then (block (return (integer 1):Int))) else (block (integer 2):Int)):Int)) (function $entrypoint (sig () -> Unit) (block)) entry (function 1))
+        ---
+    "#]]
+    .assert_eq(&dump("func f() Int { if true { return 1 } else { 2 } }"));
 }
 
 #[test]
