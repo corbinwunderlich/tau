@@ -14,6 +14,7 @@ use crate::{
 pub enum Token {
     Func,
     Var,
+    Discard,
     Return,
     If,
     Else,
@@ -60,6 +61,7 @@ impl Token {
         match self {
             Self::Func => "func",
             Self::Var => "var",
+            Self::Discard => "discard",
             Self::Return => "return",
             Self::If => "if",
             Self::Else => "else",
@@ -104,6 +106,7 @@ impl Token {
         const KEYWORDS: &[Token] = &[
             Token::Func,
             Token::Var,
+            Token::Discard,
             Token::Return,
             Token::If,
             Token::Else,

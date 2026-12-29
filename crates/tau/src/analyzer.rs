@@ -271,6 +271,13 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
         match stmt.as_ref() {
             ast::Stmt::Empty => None,
             ast::Stmt::VarDecl(var) => Some(hir::Stmt::Var(self.analyze_var_decl(var))),
+            &ast::Stmt::Discard(expr) => Some(hir::Stmt::Expr(
+                self.arena.alloc(
+                    self.analyze_expr(expr)
+                        .into_spanned()
+                        .typed(hir::Type::Unit),
+                ),
+            )),
             ast::Stmt::Assignment(assignment) => {
                 Some(hir::Stmt::Assign(self.analyze_assignment(assignment)))
             }

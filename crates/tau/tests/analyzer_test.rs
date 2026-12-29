@@ -279,6 +279,17 @@ fn functions() {
 }
 
 #[test]
+fn discard() {
+    expect![[r#"
+        (program (function $entrypoint (sig () -> Unit) (block (if (branch if (bool true) then (block (integer 1):Unit)) else (block)):Unit)) entry (function 0))
+        ---
+    "#]]
+    .assert_eq(&dump(indoc! {"
+        if true { discard 1 } else {}
+    "}));
+}
+
+#[test]
 fn assign() {
     expect![[r#"
         (program (function $entrypoint (sig () -> Unit) (local:Int i) (block (block (var (local 0) = (integer 0):Int) (assign (local 0) = (integer 1))):Unit)) entry (function 0))

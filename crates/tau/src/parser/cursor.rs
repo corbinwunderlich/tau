@@ -79,6 +79,7 @@ impl<'arena, L: Lex<'arena>> Cursor<'arena, L> {
                 Token::Eof => return,
                 Token::Var
                 | Token::Func
+                | Token::Discard
                 | Token::If
                 | Token::While
                 | Token::Return

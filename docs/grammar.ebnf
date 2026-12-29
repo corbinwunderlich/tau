@@ -8,9 +8,11 @@ FunctionDecl ::= "func" IDENT "(" (IDENT TYPE ("," IDENT TYPE)*)? ")" TYPE? Bloc
 
 Stmt       ::= ";"
                | VarDecl
+               | Discard
                | Assignment
                | Expr
 VarDecl    ::= "var" IDENT TYPE "=" Expr
+Discard    ::= "discard" Expr
 Assignment ::= Expr "=" Expr
 
 Block  ::= "{" Stmt* (Return ";"*)? "}"

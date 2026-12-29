@@ -384,6 +384,26 @@ fn var_decl() {
 }
 
 #[test]
+fn discard() {
+    expect![[r#"
+        (ast (discard (integer 1)))
+        ---
+    "#]]
+    .assert_eq(&dump("discard 1"));
+
+    expect![[r#"
+        (ast (var i Int = (integer 1)))
+        ---
+        error[invalid_token]: invalid token
+         --> :1:9
+          |
+        1 | discard $ + test; var i Int = 1
+          |         ^
+    "#]]
+    .assert_eq(&dump("discard $ + test; var i Int = 1"));
+}
+
+#[test]
 fn return_stmt() {
     expect![[r#"
         (ast (block (return)))

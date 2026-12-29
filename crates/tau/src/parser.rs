@@ -232,6 +232,9 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
                 .parse_var_decl()
                 .map(Stmt::VarDecl)
                 .inspect_err(|_| self.cursor.synchronize()),
+            Token::Discard => self
+                .parse_discard()
+                .inspect_err(|_| self.cursor.synchronize()),
             _ => {
                 let expr = match self.parse_expr() {
                     Ok(expr) => expr,
@@ -267,6 +270,14 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
         let init = &*self.arena.alloc(self.parse_expr()?);
 
         Ok(VarDecl { ident, ty, init })
+    }
+
+    fn parse_discard(&mut self) -> Result<'diag, Stmt<'arena>> {
+        self.expect(Token::Discard)?;
+
+        let expr = self.arena.alloc(self.parse_expr()?);
+
+        Ok(Stmt::Discard(expr))
     }
 
     fn parse_assignment(

@@ -11,6 +11,7 @@ use crate::{
 pub enum Stmt<'a> {
     Empty,
     VarDecl(VarDecl<'a>),
+    Discard(&'a Spanned<Expr<'a>>),
     Assignment(Assignment<'a>),
     Expr(Spanned<Expr<'a>>),
 }
@@ -22,6 +23,7 @@ impl fmt::Display for Dump<'_, Stmt<'_>> {
         match self.node {
             Stmt::Empty => f.write_str("(empty)"),
             Stmt::VarDecl(decl) => Dump::new(decl, self.pool).fmt(f),
+            &Stmt::Discard(expr) => write!(f, "(discard {})", Dump::new(expr, self.pool)),
             Stmt::Assignment(assignment) => Dump::new(assignment, self.pool).fmt(f),
             Stmt::Expr(expr) => Dump::new(expr, self.pool).fmt(f),
         }
