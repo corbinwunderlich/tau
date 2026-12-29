@@ -162,6 +162,11 @@ impl ConstId {
     pub const fn new(id: u32) -> Self {
         Self(id)
     }
+
+    #[must_use]
+    pub const fn index(self) -> usize {
+        self.0 as usize
+    }
 }
 
 impl fmt::Display for ConstId {

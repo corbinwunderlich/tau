@@ -3,7 +3,8 @@ use std::process::ExitCode;
 use bumpalo::Bump;
 use rustyline::{DefaultEditor, error::ReadlineError};
 use tau::{
-    analyzer::Analyzer, diagnostics::DiagnosticEngine, lexer::Lexer, parser::Parser, source,
+    analyzer::Analyzer, diagnostics::DiagnosticEngine, emitter::Emitter, lexer::Lexer,
+    parser::Parser, source, vm::Vm,
 };
 
 use crate::DIAGNOSTICS_RENDERER;
@@ -38,19 +39,25 @@ pub fn run() -> ExitCode {
 
         let ast = parser.parse();
 
-        if !diagnostics.is_err() {
-            let analyzer = Analyzer::new(&arena, &diagnostics, &ast);
-            let _ = analyzer.analyze();
-        }
+        let analyzer = Analyzer::new(&arena, &diagnostics, &ast);
+        let hir = analyzer.analyze();
 
         for render in diagnostics.render(&map, &ast.pool, &DIAGNOSTICS_RENDERER) {
             anstream::eprintln!("{render}\n");
         }
 
-        if !diagnostics.is_err() {
-            buffer.push_str(&line);
-            buffer.push('\n');
+        if diagnostics.is_err() {
+            continue;
         }
+
+        buffer.push_str(&line);
+        buffer.push('\n');
+
+        let emitter = Emitter::new(&hir, &ast.pool);
+        let program = emitter.emit();
+
+        let mut vm = Vm::new(&program);
+        vm.run();
     }
 
     ExitCode::SUCCESS

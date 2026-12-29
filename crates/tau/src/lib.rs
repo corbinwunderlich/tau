@@ -16,6 +16,7 @@ pub mod hir;
 pub mod lexer;
 pub mod parser;
 pub mod source;
+pub mod vm;
 
 #[cfg(not(feature = "std"))]
 use hashbrown::HashMap as BaseHashMap;
