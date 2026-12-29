@@ -248,11 +248,13 @@ impl<'arena> Lex<'arena> for Lexer<'arena, '_, '_, '_> {
                 let span = self.cursor.span_from(start);
 
                 diagnostic.attach_span(span);
+                self.diags.emit(diagnostic);
 
-                match self.diags.emit(diagnostic) {
-                    Ok(()) => Token::Invalid.spanned(span),
-                    Err(_) => Token::Eof.spanned(span),
+                if self.diags.is_fatal() {
+                    return Token::Eof.spanned(span);
                 }
+
+                Token::Invalid.spanned(span)
             },
             |token| token.spanned(self.cursor.span_from(start)),
         )

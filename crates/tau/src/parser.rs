@@ -5,7 +5,7 @@ use crate::{
         Args, Assignment, Ast, Block, Branch, Call, Chain, Expr, FunctionDecl, Ident, If, Item,
         Return, Stmt, Type, VarDecl, While, op,
     },
-    diagnostics::{Diagnostic, DiagnosticEngine, Severity, TooManyErrors},
+    diagnostics::{Diagnostic, DiagnosticEngine, Severity},
     lexer::{Lex, token::Token},
     parser::{
         cursor::Cursor,
@@ -57,18 +57,21 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
                     nodes.push(item);
                 }
                 Err(Some(diagnostic)) if diagnostic.severity() == Severity::Fatal => {
-                    let _ = self.diags.emit(diagnostic);
+                    self.diags.emit(diagnostic);
 
                     break;
                 }
-                Err(Some(diagnostic)) => match self.diags.emit(diagnostic) {
-                    Ok(()) => {
-                        if self.cursor.peek().span() == prev_span {
-                            self.cursor.next();
-                        }
+                Err(Some(diagnostic)) => {
+                    self.diags.emit(diagnostic);
+
+                    if self.diags.is_fatal() {
+                        break;
                     }
-                    Err(TooManyErrors) => break,
-                },
+
+                    if self.cursor.peek().span() == prev_span {
+                        self.cursor.next();
+                    }
+                }
                 Err(None) => {}
             }
         }
@@ -297,7 +300,9 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
                     return Err(Some(diagnostic));
                 }
                 Err(Some(diagnostic)) => {
-                    if self.diags.emit(diagnostic).is_err() {
+                    self.diags.emit(diagnostic);
+
+                    if self.diags.is_fatal() {
                         self.cursor.skip_to(Token::RightBrace);
 
                         break;
@@ -324,7 +329,9 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
                     return Err(Some(diagnostic));
                 }
                 Err(Some(diagnostic)) => {
-                    if self.diags.emit(diagnostic).is_err() {
+                    self.diags.emit(diagnostic);
+
+                    if self.diags.is_fatal() {
                         return Err(Some(diagnostic));
                     }
 

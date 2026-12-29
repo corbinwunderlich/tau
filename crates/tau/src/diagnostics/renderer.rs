@@ -50,7 +50,7 @@ mod annotate_snippets_renderer {
                             .map(|entry| {
                                 Snippet::source(entry.text.as_ref())
                                     .path(entry.name.as_ref())
-                                    .annotations(diagnostic.spans().into_iter().map(|span| {
+                                    .annotations(diagnostic.spans().iter().map(|&span| {
                                         AnnotationKind::Primary.span(map.localize(span).into())
                                     }))
                                     .annotations(diagnostic.labels().into_iter().map(|label| {

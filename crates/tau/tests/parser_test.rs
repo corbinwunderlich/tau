@@ -163,6 +163,7 @@ fn invalid() {
           |
         1 | $$$$$$$$$$$$$$$$$$$$
           |                    ^
+        error[too_many_errors]: too many errors; stopping now
     "#]]
     .assert_eq(&dump(&*"$".repeat(20)));
 }

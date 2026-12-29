@@ -14,6 +14,7 @@ use crate::{
     lexer::pool::{self, Pool},
     source,
 };
+use tau_macros::Diagnostic;
 
 pub mod renderer;
 
@@ -43,8 +44,8 @@ pub struct Label {
 pub trait Diagnostic {
     fn severity(&self) -> Severity;
     fn code(&self) -> Code;
-    fn spans(&self) -> Vec<source::Span> {
-        Vec::new()
+    fn spans(&self) -> Cow<'_, [source::Span]> {
+        Cow::Borrowed(&[])
     }
     fn msg(&self, pool: &Pool<pool::Resolved>) -> Cow<'_, str>;
     fn labels(&self) -> Vec<Label> {
@@ -57,11 +58,11 @@ pub trait Diagnostic {
         None
     }
 
-    fn emit<'a>(self, diagnostics: &DiagnosticEngine<'a>) -> Result<(), TooManyErrors>
+    fn emit<'a>(self, diagnostics: &DiagnosticEngine<'a>)
     where
         Self: Sized + 'a,
     {
-        diagnostics.emit(diagnostics.create_spanned(self))
+        diagnostics.emit(diagnostics.create_spanned(self));
     }
 }
 
@@ -79,8 +80,13 @@ impl<T: fmt::Display> DiagnosticFmt for T {
     }
 }
 
-#[derive(Debug)]
-pub struct TooManyErrors;
+#[derive(Diagnostic)]
+#[diag(
+    severity = Fatal,
+    code = "too_many_errors",
+    msg = "too many errors; stopping now",
+)]
+struct TooManyErrors {}
 
 pub struct DiagnosticEngine<'a> {
     arena: &'a Bump,
@@ -132,24 +138,21 @@ impl<'a> DiagnosticEngine<'a> {
         self.items.borrow_mut().push(diagnostic);
     }
 
-    pub fn emit(&self, diagnostic: &'a dyn Diagnostic) -> Result<(), TooManyErrors> {
+    pub fn emit(&self, diagnostic: &'a dyn Diagnostic) {
         const MAX_ERRORS: u16 = 20;
 
-        if self.count() + 1 >= MAX_ERRORS {
-            if self.count() + 1 == MAX_ERRORS {
+        match self.count() + 1 {
+            0..MAX_ERRORS => self.push(diagnostic),
+            MAX_ERRORS => {
                 self.push(diagnostic);
 
+                self.push(TooManyErrors::new_spanned_in(self));
                 self.set_fatal();
 
                 self.items.borrow_mut().shrink_to_fit();
             }
-
-            return Err(TooManyErrors);
+            _ => {}
         }
-
-        self.push(diagnostic);
-
-        Ok(())
     }
 
     pub const fn is_fatal(&self) -> bool {
@@ -210,19 +213,22 @@ mod tests {
         let diagnostics = DiagnosticEngine::new(&arena);
 
         for i in 0..19 {
-            TestDiagnostic::new().emit(&diagnostics).unwrap();
+            TestDiagnostic::new().emit(&diagnostics);
+            check!(!diagnostics.is_fatal());
 
             check!(diagnostics.items.borrow().len() == i + 1);
         }
 
         check!(diagnostics.items.borrow().len() == 19);
 
-        check!(TestDiagnostic::new().emit(&diagnostics).is_err());
+        TestDiagnostic::new().emit(&diagnostics);
+        check!(diagnostics.is_fatal());
 
-        check!(diagnostics.items.borrow().len() == 20);
+        check!(diagnostics.items.borrow().len() == 21);
 
-        check!(TestDiagnostic::new().emit(&diagnostics).is_err());
+        TestDiagnostic::new().emit(&diagnostics);
+        check!(diagnostics.is_fatal());
 
-        check!(diagnostics.items.borrow().len() == 20);
+        check!(diagnostics.items.borrow().len() == 21);
     }
 }

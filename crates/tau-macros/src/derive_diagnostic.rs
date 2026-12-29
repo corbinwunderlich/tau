@@ -324,8 +324,13 @@ impl Target<'_> {
                         ::tau::diagnostics::Code::new(#code)
                     }
 
-                    fn spans(&self) -> ::alloc::vec::Vec<::tau::source::Span> {
-                        ::alloc::vec![#(self.#spans),*]
+                    fn spans(&self) -> ::alloc::borrow::Cow<'_, [::tau::source::Span]> {
+                        let spans = &[#(self.#spans),*];
+
+                        match spans as &[::tau::source::Span] {
+                            [] => ::alloc::borrow::Cow::Borrowed(&[]),
+                            spans => ::alloc::borrow::Cow::Owned(spans.to_vec())
+                        }
                     }
 
                     fn msg(
