@@ -758,6 +758,33 @@ fn unit() {
 
         run()
     "}));
+
+    expect![[r#"
+        func f0 a() Int
+        	regs:
+        		r0 Int
+        	0: r0 = load_int 1
+        	1: return r0
+
+        func f1 f() Unit
+        	regs:
+        		r0 Fn#f0
+        		r1 Fn#f0
+        		r2 Int
+        	0: r0 = load_func f0
+        	1: r1 = copy r0
+        	2: r2 = call r1()
+        	3: return_unit
+
+        func f2 $entrypoint() Unit
+        	regs:
+        	0: return_unit
+
+    "#]]
+    .assert_eq(&dump(indoc! {"
+        func a() Int { 1 }
+        func f() { a() }
+    "}));
 }
 
 #[test]

@@ -267,6 +267,15 @@ fn functions() {
           |                ^^^^^^
     "#]]
     .assert_eq(&dump("func f() Int { return }"));
+
+    expect![[r#"
+        (program (function a (sig () -> Int) (block (integer 1):Int)) (function f (sig () -> Unit) (block (call (function 0) ()):Int)) (function $entrypoint (sig () -> Unit) (block)) entry (function 2))
+        ---
+    "#]]
+    .assert_eq(&dump(indoc! {"
+        func a() Int { 1 }
+        func f() { a() }
+    "}));
 }
 
 #[test]

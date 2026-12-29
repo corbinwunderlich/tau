@@ -149,7 +149,7 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
 
             let body = self.analyze_block(decl.body);
 
-            if !body.ty().compatible(signature.ret) {
+            if signature.ret != hir::Type::Unit && !body.ty().compatible(signature.ret) {
                 UnexpectedType::new_spanned(signature.ret, body.ty(), decl.body.span())
                     .emit(self.diags);
             }
