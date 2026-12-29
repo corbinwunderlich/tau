@@ -18,7 +18,7 @@ fn dump<'src>(text: impl Into<&'src str>) -> String {
             .render(
                 map,
                 &pool,
-                &AnnotateSnippetsRenderer::new(&Renderer::plain().decor_style(DecorStyle::Unicode))
+                &AnnotateSnippetsRenderer::new(&Renderer::plain().decor_style(DecorStyle::Ascii))
             )
             .into_iter()
             .map(|render| format!("{render}\n"))
@@ -59,10 +59,10 @@ fn string_literal() {
         4..4 Eof
         ---
         error[bad_escape_sequence]: bad escape sequence
-          ╭▸ :1:1
-          │
-        1 │ "\f"
-          ╰╴━━━━
+         --> :1:1
+          |
+        1 | "\f"
+          | ^^^^
     "#]]
     .assert_eq(&dump(r#""\f""#));
 
@@ -78,10 +78,10 @@ fn string_literal() {
         2..2 Eof
         ---
         error[unterminated_escape_sequence]: unterminated escape sequence
-          ╭▸ :1:1
-          │
-        1 │ "\
-          ╰╴━━
+         --> :1:1
+          |
+        1 | "\
+          | ^^
     "#]]
     .assert_eq(&dump(r#""\"#));
 
@@ -90,12 +90,12 @@ fn string_literal() {
         6..6 Eof
         ---
         error[invalid_hex_escape_sequence]: invalid hex escape sequence
-          ╭▸ :1:1
-          │
-        1 │ "\xfg"
-          │ ━━━━━━
-          │
-          ╰ note: hex escape sequences can only contain digits and case-insensitive letters A through F
+         --> :1:1
+          |
+        1 | "\xfg"
+          | ^^^^^^
+          |
+          = note: hex escape sequences can only contain digits and case-insensitive letters A through F
     "#]]
     .assert_eq(&dump(r#""\xfg""#));
 
@@ -104,12 +104,12 @@ fn string_literal() {
         6..6 Eof
         ---
         error[hex_escape_sequence_too_large]: hex escape sequence is too large
-          ╭▸ :1:1
-          │
-        1 │ "\x80"
-          │ ━━━━━━
-          │
-          ╰ note: the maximum size for hex escape sequences is 0x7F, or 127
+         --> :1:1
+          |
+        1 | "\x80"
+          | ^^^^^^
+          |
+          = note: the maximum size for hex escape sequences is 0x7F, or 127
     "#]]
     .assert_eq(&dump(r#""\x80""#));
 
@@ -118,12 +118,12 @@ fn string_literal() {
         5..5 Eof
         ---
         error[unterminated_string]: expected terminating `"`, found the end of the file
-          ╭▸ :1:1
-          │
-        1 │ "test
-          │ ━━━━━
-          │
-          ╰ help: insert the missing terminating quote at the end of the string
+         --> :1:1
+          |
+        1 | "test
+          | ^^^^^
+          |
+          = help: insert the missing terminating quote at the end of the string
     "#]]
     .assert_eq(&dump(r#""test"#));
 }
@@ -170,13 +170,13 @@ fn integer_literal() {
         2..2 Eof
         ---
         error[integer_literal_missing_digits]: integer literal is missing digits
-          ╭▸ :1:1
-          │
-        1 │ 0x
-          │ ━━
-          │
-          ├ note: an integer literal cannot just contain a radix prefix
-          ╰ help: add some digits
+         --> :1:1
+          |
+        1 | 0x
+          | ^^
+          |
+          = note: an integer literal cannot just contain a radix prefix
+          = help: add some digits
     "#]]
     .assert_eq(&dump("0x"));
 
@@ -185,12 +185,12 @@ fn integer_literal() {
         7..7 Eof
         ---
         error[misplaced_underscore_in_integer_literal]: integer literal contains misplaced underscore
-          ╭▸ :1:1
-          │
-        1 │ 0x_2b79
-          │ ━━━━━━━
-          │
-          ╰ note: an underscore may only appear between digits, and only one underscore is allowed consecutively
+         --> :1:1
+          |
+        1 | 0x_2b79
+          | ^^^^^^^
+          |
+          = note: an underscore may only appear between digits, and only one underscore is allowed consecutively
     "#]]
     .assert_eq(&dump("0x_2b79"));
 
@@ -206,12 +206,12 @@ fn integer_literal() {
         8..8 Eof
         ---
         error[misplaced_underscore_in_integer_literal]: integer literal contains misplaced underscore
-          ╭▸ :1:1
-          │
-        1 │ 0x2__b79
-          │ ━━━━━━━━
-          │
-          ╰ note: an underscore may only appear between digits, and only one underscore is allowed consecutively
+         --> :1:1
+          |
+        1 | 0x2__b79
+          | ^^^^^^^^
+          |
+          = note: an underscore may only appear between digits, and only one underscore is allowed consecutively
     "#]]
     .assert_eq(&dump("0x2__b79"));
 
@@ -220,12 +220,12 @@ fn integer_literal() {
         7..7 Eof
         ---
         error[misplaced_underscore_in_integer_literal]: integer literal contains misplaced underscore
-          ╭▸ :1:1
-          │
-        1 │ 0x2b79_
-          │ ━━━━━━━
-          │
-          ╰ note: an underscore may only appear between digits, and only one underscore is allowed consecutively
+         --> :1:1
+          |
+        1 | 0x2b79_
+          | ^^^^^^^
+          |
+          = note: an underscore may only appear between digits, and only one underscore is allowed consecutively
     "#]]
     .assert_eq(&dump("0x2b79_"));
 
@@ -234,12 +234,12 @@ fn integer_literal() {
         5..5 Eof
         ---
         error[bad_hex_integer_literal]: bad hexadecimal integer literal
-          ╭▸ :1:1
-          │
-        1 │ 0xZzz
-          │ ━━━━━
-          │
-          ╰ note: hexadecimal integer literals may only contain digits and case-insensitive letters A through F
+         --> :1:1
+          |
+        1 | 0xZzz
+          | ^^^^^
+          |
+          = note: hexadecimal integer literals may only contain digits and case-insensitive letters A through F
     "#]]
     .assert_eq(&dump("0xZzz"));
 
@@ -248,12 +248,12 @@ fn integer_literal() {
         5..5 Eof
         ---
         error[bad_decimal_integer_literal]: bad decimal integer literal
-          ╭▸ :1:1
-          │
-        1 │ 11abc
-          │ ━━━━━
-          │
-          ╰ note: decimal integer literals may only contain digits
+         --> :1:1
+          |
+        1 | 11abc
+          | ^^^^^
+          |
+          = note: decimal integer literals may only contain digits
     "#]]
     .assert_eq(&dump("11abc"));
 
@@ -262,12 +262,12 @@ fn integer_literal() {
         4..4 Eof
         ---
         error[bad_octal_integer_literal]: bad octal integer literal
-          ╭▸ :1:1
-          │
-        1 │ 0o88
-          │ ━━━━
-          │
-          ╰ note: octal integer literals may only contain digits 0 through 7
+         --> :1:1
+          |
+        1 | 0o88
+          | ^^^^
+          |
+          = note: octal integer literals may only contain digits 0 through 7
     "#]]
     .assert_eq(&dump("0o88"));
 
@@ -276,12 +276,12 @@ fn integer_literal() {
         4..4 Eof
         ---
         error[bad_binary_integer_literal]: bad binary integer literal
-          ╭▸ :1:1
-          │
-        1 │ 0b22
-          │ ━━━━
-          │
-          ╰ note: binary integer literals may only contain 0 and 1
+         --> :1:1
+          |
+        1 | 0b22
+          | ^^^^
+          |
+          = note: binary integer literals may only contain 0 and 1
     "#]]
     .assert_eq(&dump("0b22"));
 
@@ -290,12 +290,12 @@ fn integer_literal() {
         18..18 Eof
         ---
         error[integer_literal_too_large]: integer literal is too large
-          ╭▸ :1:1
-          │
-        1 │ 0x8000000000000000
-          │ ━━━━━━━━━━━━━━━━━━
-          │
-          ╰ note: integer literals must fit in a signed 64-bit integer, and thus have a max size of 2^63 - 1
+         --> :1:1
+          |
+        1 | 0x8000000000000000
+          | ^^^^^^^^^^^^^^^^^^
+          |
+          = note: integer literals must fit in a signed 64-bit integer, and thus have a max size of 2^63 - 1
     "#]]
     .assert_eq(&dump("0x8000000000000000"));
 }
@@ -348,10 +348,10 @@ fn symbol() {
         1..1 Eof
         ---
         error[invalid_token]: invalid token
-          ╭▸ :1:1
-          │
-        1 │ ~
-          ╰╴━
+         --> :1:1
+          |
+        1 | ~
+          | ^
     "#]]
     .assert_eq(&dump("~"));
 
@@ -360,13 +360,13 @@ fn symbol() {
         1..1 Eof
         ---
         error[bang_instead_of_not]: invalid token `!`
-          ╭▸ :1:1
-          │
-        1 │ !
-          │ ━
-          │
-          ├ note: C-style languages use `!` as the negation operator; tau uses the `not` keyword
-          ╰ help: use the `not` keyword instead of `!`
+         --> :1:1
+          |
+        1 | !
+          | ^
+          |
+          = note: C-style languages use `!` as the negation operator; tau uses the `not` keyword
+          = help: use the `not` keyword instead of `!`
     "#]]
     .assert_eq(&dump("!"));
 }
