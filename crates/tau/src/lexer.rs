@@ -87,7 +87,7 @@ impl<'arena, 'src, 'd, 'diag> Lexer<'arena, 'src, 'd, 'diag> {
         let character = self.cursor.bump();
 
         match character {
-            None => Err(self.diags.create(UnterminatedEscapeSequence::new())),
+            None => Err(UnterminatedEscapeSequence::new_in(self.diags)),
             Some('0') => Ok('\0'),
             Some('n') => Ok('\n'),
             Some('t') => Ok('\t'),
@@ -98,20 +98,20 @@ impl<'arena, 'src, 'd, 'diag> Lexer<'arena, 'src, 'd, 'diag> {
                 let digits = self.cursor.take(2);
 
                 if digits.starts_with('+') {
-                    return Err(self.diags.create(InvalidHexEscapeSequence::new()));
+                    return Err(InvalidHexEscapeSequence::new_in(self.diags));
                 }
 
                 let Ok(value) = u8::from_str_radix(digits, 16) else {
-                    return Err(self.diags.create(InvalidHexEscapeSequence::new()));
+                    return Err(InvalidHexEscapeSequence::new_in(self.diags));
                 };
 
                 if value > i8::MAX as u8 {
-                    return Err(self.diags.create(HexEscapeSequenceTooLarge::new()));
+                    return Err(HexEscapeSequenceTooLarge::new_in(self.diags));
                 }
 
                 Ok(char::from(value))
             }
-            _ => Err(self.diags.create(BadEscapeSequence::new())),
+            _ => Err(BadEscapeSequence::new_in(self.diags)),
         }
     }
 
@@ -140,10 +140,10 @@ impl<'arena, 'src, 'd, 'diag> Lexer<'arena, 'src, 'd, 'diag> {
             let token = self.cursor.bump();
 
             if token == Some('!') {
-                return Err(self.diags.create(BangUsedInsteadOfNot::new()));
+                return Err(BangUsedInsteadOfNot::new_in(self.diags));
             }
 
-            return Err(self.diags.create(InvalidToken::new()));
+            return Err(InvalidToken::new_in(self.diags));
         };
 
         Ok(token)
@@ -172,15 +172,15 @@ impl<'arena, 'src, 'd, 'diag> Lexer<'arena, 'src, 'd, 'diag> {
         let body = self.cursor.take_while(|c| c.is_alphanumeric() || c == '_');
 
         if body.is_empty() {
-            return Err(self.diags.create(IntegerLiteralMissingDigits::new()));
+            return Err(IntegerLiteralMissingDigits::new_in(self.diags));
         }
 
         if body.chars().any(|c| c != '_' && !c.is_digit(base.radix())) {
             return Err(match base {
-                Base::Decimal => self.diags.create(BadDecimalIntegerLiteral::new()),
-                Base::Hex => self.diags.create(BadHexIntegerLiteral::new()),
-                Base::Octal => self.diags.create(BadOctalIntegerLiteral::new()),
-                Base::Binary => self.diags.create(BadBinaryIntegerLiteral::new()),
+                Base::Decimal => BadDecimalIntegerLiteral::new_in(self.diags),
+                Base::Hex => BadHexIntegerLiteral::new_in(self.diags),
+                Base::Octal => BadOctalIntegerLiteral::new_in(self.diags),
+                Base::Binary => BadBinaryIntegerLiteral::new_in(self.diags),
             });
         }
 
@@ -191,7 +191,7 @@ impl<'arena, 'src, 'd, 'diag> Lexer<'arena, 'src, 'd, 'diag> {
         }
 
         let Ok(value) = i64::from_str_radix(&body.replace('_', ""), base.radix()) else {
-            return Err(self.diags.create(IntegerLiteralTooLarge::new()));
+            return Err(IntegerLiteralTooLarge::new_in(self.diags));
         };
 
         Ok(Token::Integer(value))
@@ -207,7 +207,7 @@ impl<'arena, 'src, 'd, 'diag> Lexer<'arena, 'src, 'd, 'diag> {
 
             match character {
                 None => {
-                    return Err(self.diags.create(UnterminatedString::new(Token::Eof)));
+                    return Err(UnterminatedString::new_in(Token::Eof, self.diags));
                 }
                 Some('"') => break,
                 Some('\\') => self.read_escape_sequence(),

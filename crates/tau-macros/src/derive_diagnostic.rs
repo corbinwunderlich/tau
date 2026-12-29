@@ -227,14 +227,30 @@ impl Target<'_> {
 
         let fields: Vec<_> = fields.iter().map(|field| field.ident.as_ref()).collect();
 
-        quote! {
-            impl #impl_generics #ident #ty_generics #where_clause {
+        let unspanned_constructors = if spans.len() == 1 {
+            quote! {
                 pub fn new(#(#params),*) -> Self {
                     Self::new_spanned(#(#fields,)* ::tau::source::Span::default())
                 }
 
+                pub fn new_in<'a>(#(#params,)* engine: &::tau::diagnostics::DiagnosticEngine<'a>) -> &'a mut dyn ::tau::diagnostics::UnspannedDiagnostic {
+                    engine.create(Self::new(#(#fields),*))
+                }
+            }
+        } else {
+            TokenStream::new()
+        };
+
+        quote! {
+            impl #impl_generics #ident #ty_generics #where_clause {
+                #unspanned_constructors
+
                 pub fn new_spanned(#(#params,)* #(#spans: ::tau::source::Span),*) -> Self {
                     Self { #(#fields,)* #(#spans),* }
+                }
+
+                pub fn new_spanned_in<'a>(#(#params,)* #(#spans: ::tau::source::Span,)* engine: &::tau::diagnostics::DiagnosticEngine<'a>) -> &'a dyn ::tau::diagnostics::Diagnostic {
+                    engine.create_spanned(Self::new_spanned(#(#fields,)* #(#spans),*))
                 }
             }
         }

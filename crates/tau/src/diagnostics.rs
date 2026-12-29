@@ -56,6 +56,13 @@ pub trait Diagnostic {
     fn help(&self) -> Option<&'static str> {
         None
     }
+
+    fn emit<'a>(self, diagnostics: &DiagnosticEngine<'a>) -> Result<(), TooManyErrors>
+    where
+        Self: Sized + 'a,
+    {
+        diagnostics.emit(diagnostics.create_spanned(self))
+    }
 }
 
 pub trait UnspannedDiagnostic: Diagnostic {
@@ -102,6 +109,10 @@ impl<'a> DiagnosticEngine<'a> {
         self.arena.alloc(diagnostic)
     }
 
+    pub fn create_spanned(&self, diagnostic: impl Diagnostic + 'a) -> &'a dyn Diagnostic {
+        self.arena.alloc(diagnostic)
+    }
+
     fn set_fatal(&self) {
         self.fatal.set(true);
 
@@ -139,13 +150,6 @@ impl<'a> DiagnosticEngine<'a> {
         self.push(diagnostic);
 
         Ok(())
-    }
-
-    pub fn create_and_emit(
-        &self,
-        diagnostic: impl UnspannedDiagnostic + 'a,
-    ) -> Result<(), TooManyErrors> {
-        self.emit(self.create(diagnostic))
     }
 
     pub const fn is_fatal(&self) -> bool {
@@ -206,18 +210,18 @@ mod tests {
         let diagnostics = DiagnosticEngine::new(&arena);
 
         for i in 0..19 {
-            diagnostics.create_and_emit(TestDiagnostic::new()).unwrap();
+            TestDiagnostic::new().emit(&diagnostics).unwrap();
 
             check!(diagnostics.items.borrow().len() == i + 1);
         }
 
         check!(diagnostics.items.borrow().len() == 19);
 
-        check!(diagnostics.create_and_emit(TestDiagnostic::new()).is_err());
+        check!(TestDiagnostic::new().emit(&diagnostics).is_err());
 
         check!(diagnostics.items.borrow().len() == 20);
 
-        check!(diagnostics.create_and_emit(TestDiagnostic::new()).is_err());
+        check!(TestDiagnostic::new().emit(&diagnostics).is_err());
 
         check!(diagnostics.items.borrow().len() == 20);
     }

@@ -100,11 +100,12 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
 
                 Ok(Ident::new(index).spanned(span))
             }
-            Spanned(token, span) => Err(Some(self.diags.create(UnexpectedToken::new_spanned(
+            Spanned(token, span) => Err(Some(UnexpectedToken::new_spanned_in(
                 "an identifier",
                 token,
                 span,
-            )))),
+                self.diags,
+            ))),
         }
     }
 
@@ -115,10 +116,9 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
 
                 Ok(Type::new(index).spanned(span))
             }
-            Spanned(token, span) => Err(Some(
-                self.diags
-                    .create(UnexpectedToken::new_spanned("a type", token, span)),
-            )),
+            Spanned(token, span) => Err(Some(UnexpectedToken::new_spanned_in(
+                "a type", token, span, self.diags,
+            ))),
         }
     }
 
@@ -450,17 +450,11 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
             match (self.cursor.peek(), op) {
                 (Spanned(Token::And, _), Spanned(op::Logical::And, _))
                 | (Spanned(Token::Or, _), Spanned(op::Logical::Or, _)) => {}
-                (Spanned(Token::And, and_span), Spanned(_, or_span)) => {
-                    return Err(Some(
-                        self.diags
-                            .create(CannotMixAndOr::new_spanned(and_span, or_span, and_span)),
-                    ));
-                }
-                (Spanned(Token::Or, or_span), Spanned(_, and_span)) => {
-                    return Err(Some(
-                        self.diags
-                            .create(CannotMixAndOr::new_spanned(and_span, or_span, or_span)),
-                    ));
+                (Spanned(Token::And, and_span), Spanned(_, or_span))
+                | (Spanned(Token::Or, or_span), Spanned(_, and_span)) => {
+                    return Err(Some(CannotMixAndOr::new_spanned_in(
+                        and_span, or_span, self.diags,
+                    )));
                 }
                 _ => break,
             }
@@ -515,11 +509,11 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
         if let Spanned(Token::Not, second_not_span) = self.cursor.peek() {
             self.cursor.next();
 
-            return Err(Some(self.diags.create(CannotHaveTwoNots::new_spanned(
+            return Err(Some(CannotHaveTwoNots::new_spanned_in(
                 not_span,
                 second_not_span,
-                self.cursor.span_from(not_span),
-            ))));
+                self.diags,
+            )));
         }
 
         let expr = self.parse_comparison().map(|expr| self.arena.alloc(expr))?;
@@ -578,22 +572,21 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
         if let Spanned(Token::Minus, second_neg_span) = self.cursor.peek() {
             self.cursor.next();
 
-            return Err(Some(self.diags.create(CannotNegateTwice::new_spanned(
+            return Err(Some(CannotNegateTwice::new_spanned_in(
                 neg_span,
                 second_neg_span,
-                self.cursor.span_from(neg_span),
-            ))));
+                self.diags,
+            )));
         }
 
         let expr = self.parse_factor().map(|expr| self.arena.alloc(expr))?;
 
         if *self.cursor.peek() == Token::DoubleAsterisk {
-            return Err(Some(self.diags.create(
-                CannotNegateInsideExponentiation::new_spanned(
-                    neg_span,
-                    self.cursor.peek().span(),
-                    self.cursor.span_from(neg_span),
-                ),
+            return Err(Some(CannotNegateInsideExponentiation::new_spanned_in(
+                neg_span,
+                self.cursor.peek().span(),
+                self.cursor.span_from(neg_span),
+                self.diags,
             )));
         }
 
@@ -617,12 +610,11 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
             let operator_span = self.cursor.next().span();
 
             if let Spanned(Token::Minus, negation_span) = self.cursor.peek() {
-                return Err(Some(self.diags.create(
-                    CannotNegateInsideExponentiation::new_spanned(
-                        negation_span,
-                        operator_span,
-                        self.cursor.span_from(start),
-                    ),
+                return Err(Some(CannotNegateInsideExponentiation::new_spanned_in(
+                    negation_span,
+                    operator_span,
+                    self.cursor.span_from(start),
+                    self.diags,
                 )));
             }
 
@@ -695,11 +687,12 @@ impl<'arena, 'd, 'diag, L: Lex<'arena>> Parser<'arena, 'd, 'diag, L> {
                 return Err(None);
             }
             token => {
-                return Err(Some(self.diags.create(UnexpectedToken::new_spanned(
+                return Err(Some(UnexpectedToken::new_spanned_in(
                     "expression",
                     token,
                     start,
-                ))));
+                    self.diags,
+                )));
             }
         }
         .spanned({

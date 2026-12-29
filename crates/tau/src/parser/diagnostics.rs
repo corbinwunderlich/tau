@@ -30,11 +30,9 @@ pub struct MaxDepthExceeded {
     help = "wrap one in parentheses, such as (a or b) and c"
 )]
 pub struct CannotMixAndOr {
-    span: source::Span,
-
-    #[label("`and` written here")]
+    #[span]
     and_span: source::Span,
-    #[label("`or` written here")]
+    #[span]
     or_span: source::Span,
 }
 
@@ -47,11 +45,9 @@ pub struct CannotMixAndOr {
     help = "remove the two redundant `not` keywords, leaving just the expression"
 )]
 pub struct CannotHaveTwoNots {
-    span: source::Span,
-
-    #[label("first `not` written here")]
+    #[span]
     first_not_span: source::Span,
-    #[label("second `not` written here")]
+    #[span]
     second_not_span: source::Span,
 }
 
@@ -64,11 +60,9 @@ pub struct CannotHaveTwoNots {
     help = "remove the two redundant negation operators, leaving just the expression"
 )]
 pub struct CannotNegateTwice {
-    span: source::Span,
-
-    #[label("first negation written here")]
+    #[span]
     first_negation_span: source::Span,
-    #[label("second negation written here")]
+    #[span]
     second_negation_span: source::Span,
 }
 

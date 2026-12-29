@@ -13,7 +13,7 @@ use crate::{
         symbols::Binding,
     },
     ast::{self, Ast},
-    diagnostics::DiagnosticEngine,
+    diagnostics::{Diagnostic, DiagnosticEngine},
     hir::{self, FunctionId, LocalId, Ty as _, op},
     lexer::pool::{self, builtin},
     source::{self, HasSpan as _, Spanned},
@@ -82,12 +82,9 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
                 continue;
             }
 
-            let _ = self
-                .diags
-                .create_and_emit(DuplicateFunctionName::new_spanned(
-                    function.ident.name(),
-                    function.ident.span(),
-                ));
+            let _ =
+                DuplicateFunctionName::new_spanned(function.ident.name(), function.ident.span())
+                    .emit(self.diags);
         }
     }
 
@@ -105,12 +102,8 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
                 .declare_global(var.ident.name(), self.resolve_ty(var.ty))
                 .is_err()
             {
-                let _ = self
-                    .diags
-                    .create_and_emit(CannotShadowInSameScope::new_spanned(
-                        var.ident.name(),
-                        var.ident.span(),
-                    ));
+                let _ = CannotShadowInSameScope::new_spanned(var.ident.name(), var.ident.span())
+                    .emit(self.diags);
             }
         }
     }
@@ -150,23 +143,16 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
                 let ty = signature.params[i];
 
                 if self.symbols.declare_local(ident.name(), ty).is_err() {
-                    let _ = self
-                        .diags
-                        .create_and_emit(CannotShadowInSameScope::new_spanned(
-                            ident.name(),
-                            ident.span(),
-                        ));
+                    let _ = CannotShadowInSameScope::new_spanned(ident.name(), ident.span())
+                        .emit(self.diags);
                 }
             }
 
             let body = self.analyze_block(decl.body);
 
             if !body.ty().compatible(signature.ret) {
-                let _ = self.diags.create_and_emit(UnexpectedType::new_spanned(
-                    signature.ret,
-                    body.ty(),
-                    decl.body.span(),
-                ));
+                let _ = UnexpectedType::new_spanned(signature.ret, body.ty(), decl.body.span())
+                    .emit(self.diags);
             }
 
             let locals = self.symbols.finish_body(self.arena);
@@ -262,9 +248,7 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
             builtin::BOOL => hir::Type::Bool,
             builtin::STR => hir::Type::Str,
             _ => {
-                let _ = self
-                    .diags
-                    .create_and_emit(UnknownType::new_spanned(ty.name(), ty.span()));
+                let _ = UnknownType::new_spanned(ty.name(), ty.span()).emit(self.diags);
 
                 hir::Type::Error
             }
@@ -276,11 +260,7 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
             return;
         }
 
-        let _ = self.diags.create_and_emit(UnexpectedType::new_spanned(
-            expected,
-            node.ty(),
-            node.span(),
-        ));
+        let _ = UnexpectedType::new_spanned(expected, node.ty(), node.span()).emit(self.diags);
     }
 
     fn analyze_stmt(
@@ -316,12 +296,8 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
             .symbols
             .declare_local(var.ident.name(), ty)
             .unwrap_or_else(|_| {
-                let _ = self
-                    .diags
-                    .create_and_emit(CannotShadowInSameScope::new_spanned(
-                        var.ident.name(),
-                        var.ident.span(),
-                    ));
+                let _ = CannotShadowInSameScope::new_spanned(var.ident.name(), var.ident.span())
+                    .emit(self.diags);
 
                 LocalId::new(0)
             });
@@ -335,28 +311,26 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
                 Some((Binding::Local(id), ty)) => (hir::Location::Local(id), ty),
                 Some((Binding::Global(id), ty)) => (hir::Location::Global(id), ty),
                 Some((Binding::Function(id), _)) => {
-                    let _ = self
-                        .diags
-                        .create_and_emit(ValueIsNotAssignable::new_spanned(
-                            hir::Type::Fn(id),
-                            assignment.target.span(),
-                        ));
+                    let _ = ValueIsNotAssignable::new_spanned(
+                        hir::Type::Fn(id),
+                        assignment.target.span(),
+                    )
+                    .emit(self.diags);
 
                     (hir::Location::Error, hir::Type::Error)
                 }
                 None => {
-                    let _ = self.diags.create_and_emit(UndeclaredVariable::new_spanned(
-                        ident.name(),
-                        assignment.target.span(),
-                    ));
+                    let _ = UndeclaredVariable::new_spanned(ident.name(), assignment.target.span())
+                        .emit(self.diags);
 
                     (hir::Location::Error, hir::Type::Error)
                 }
             }
         } else {
-            let _ = self.diags.create_and_emit(InvalidAssignment::new_spanned(
+            let _ = InvalidAssignment::new_spanned(
                 assignment.target.span().to(assignment.value.span()),
-            ));
+            )
+            .emit(self.diags);
 
             (hir::Location::Error, hir::Type::Error)
         };
@@ -457,11 +431,8 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
                 }
 
                 if !body.ty().compatible(ty) {
-                    let _ = self.diags.create_and_emit(UnexpectedType::new_spanned(
-                        ty,
-                        body.ty(),
-                        branch.body.span(),
-                    ));
+                    let _ = UnexpectedType::new_spanned(ty, body.ty(), branch.body.span())
+                        .emit(self.diags);
                 }
 
                 hir::Branch {
@@ -474,11 +445,8 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
             let typed = &*self.arena.alloc(self.analyze_block(block));
 
             if !typed.ty().compatible(ty) {
-                let _ = self.diags.create_and_emit(UnexpectedType::new_spanned(
-                    ty,
-                    typed.ty(),
-                    block.span(),
-                ));
+                let _ =
+                    (UnexpectedType::new_spanned(ty, typed.ty(), block.span())).emit(self.diags);
             }
 
             typed
@@ -599,11 +567,10 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
                                     Cmp::Eq => BoolCmp::Eq,
                                     Cmp::Ne => BoolCmp::Ne,
                                     _ => {
-                                        let _ = self.diags.create_and_emit(
-                                            CannotUseRelationalOperatorsHere::new_spanned(
-                                                expr.span(),
-                                            ),
-                                        );
+                                        let _ = CannotUseRelationalOperatorsHere::new_spanned(
+                                            expr.span(),
+                                        )
+                                        .emit(self.diags);
 
                                         BoolCmp::Eq
                                     }
@@ -633,11 +600,10 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
                                     Cmp::Eq => StrCmp::Eq,
                                     Cmp::Ne => StrCmp::Ne,
                                     _ => {
-                                        let _ = self.diags.create_and_emit(
-                                            CannotUseRelationalOperatorsHere::new_spanned(
-                                                expr.span(),
-                                            ),
-                                        );
+                                        let _ = CannotUseRelationalOperatorsHere::new_spanned(
+                                            expr.span(),
+                                        )
+                                        .emit(self.diags);
 
                                         StrCmp::Eq
                                     }
@@ -653,9 +619,7 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
                 })
             }
             ty @ (hir::Type::Unit | hir::Type::Never | hir::Type::Fn(_)) => {
-                let _ = self
-                    .diags
-                    .create_and_emit(CannotCompareType::new_spanned(ty, first.span()));
+                let _ = CannotCompareType::new_spanned(ty, first.span()).emit(self.diags);
 
                 hir::Expr::Error
             }
@@ -693,9 +657,8 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
                 strings.push(first.into_inner());
                 strings.extend(sum.rest.iter().map(|(op, expr)| {
                     if *op == ast::op::Sum::Sub {
-                        let _ = self
-                            .diags
-                            .create_and_emit(StringsCannotBeSubtracted::new_spanned(expr.span()));
+                        let _ =
+                            StringsCannotBeSubtracted::new_spanned(expr.span()).emit(self.diags);
                     }
 
                     let expr = self.analyze_expr(expr);
@@ -770,9 +733,7 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
                     hir::Type::Fn(id) => id,
                     hir::Type::Error => return Err(()),
                     _ => {
-                        let _ = self
-                            .diags
-                            .create_and_emit(NonCallableType::new_spanned(ty, callee.span()));
+                        let _ = NonCallableType::new_spanned(ty, callee.span()).emit(self.diags);
 
                         ty = hir::Type::Error;
 
@@ -784,11 +745,12 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
                 ty = signature.ret;
 
                 if args.len() != signature.params.len() {
-                    let _ = self.diags.create_and_emit(WrongNumberOfArgs::new_spanned(
+                    let _ = WrongNumberOfArgs::new_spanned(
                         signature.params.len(),
                         args.len(),
                         callee.span(),
-                    ));
+                    )
+                    .emit(self.diags);
                 }
 
                 Ok((
@@ -816,9 +778,8 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
     fn analyze_ident(&self, ident: Spanned<ast::Ident>) -> (hir::Expr<'arena>, hir::Type) {
         self.symbols.lookup(ident.name()).map_or_else(
             || {
-                let _ = self
-                    .diags
-                    .create_and_emit(UndeclaredVariable::new_spanned(ident.name(), ident.span()));
+                let _ =
+                    UndeclaredVariable::new_spanned(ident.name(), ident.span()).emit(self.diags);
 
                 (hir::Expr::Error, hir::Type::Error)
             },

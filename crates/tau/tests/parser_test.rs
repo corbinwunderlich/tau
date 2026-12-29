@@ -468,13 +468,10 @@ fn logical() {
         (ast)
         ---
         error[cannot_mix_and_or]: `and` and `or` cannot be mixed
-          ╭▸ :1:15
+          ╭▸ :1:6
           │
         1 │ true or false and true
-          │      ┬─       ━━━
-          │      │        │
-          │      │        `and` written here
-          │      `or` written here
+          │      ━━       ━━━
           │
           ├ note: in most languages, this is permitted; however, it is unclear whether you want `and` or `or` to bind tighter
           ╰ help: wrap one in parentheses, such as (a or b) and c
@@ -485,13 +482,10 @@ fn logical() {
         (ast)
         ---
         error[cannot_mix_and_or]: `and` and `or` cannot be mixed
-          ╭▸ :1:16
+          ╭▸ :1:6
           │
         1 │ true and false or true
-          │      ┬──       ━━
-          │      │         │
-          │      │         `or` written here
-          │      `and` written here
+          │      ━━━       ━━
           │
           ├ note: in most languages, this is permitted; however, it is unclear whether you want `and` or `or` to bind tighter
           ╰ help: wrap one in parentheses, such as (a or b) and c
@@ -520,10 +514,7 @@ fn not() {
           ╭▸ :1:1
           │
         1 │ not not true
-          │ ┬──━┬──
-          │ │   │
-          │ │   second `not` written here
-          │ first `not` written here
+          │ ━━━ ━━━
           │
           ├ note: in some languages, this is permitted; however, it is redundant and hard to reason about
           ╰ help: remove the two redundant `not` keywords, leaving just the expression
@@ -537,10 +528,7 @@ fn not() {
           ╭▸ :1:1
           │
         1 │ not not not true
-          │ ┬──━┬──
-          │ │   │
-          │ │   second `not` written here
-          │ first `not` written here
+          │ ━━━ ━━━
           │
           ├ note: in some languages, this is permitted; however, it is redundant and hard to reason about
           ╰ help: remove the two redundant `not` keywords, leaving just the expression
@@ -574,10 +562,7 @@ fn negation() {
           ╭▸ :1:1
           │
         1 │ --1
-          │ ┬┬
-          │ ││
-          │ │second negation written here
-          │ first negation written here
+          │ ━━
           │
           ├ note: in some languages, this is permitted; however, it is redundant and hard to reason about
           ╰ help: remove the two redundant negation operators, leaving just the expression
@@ -591,10 +576,7 @@ fn negation() {
           ╭▸ :1:1
           │
         1 │ ---1
-          │ ┬┬
-          │ ││
-          │ │second negation written here
-          │ first negation written here
+          │ ━━
           │
           ├ note: in some languages, this is permitted; however, it is redundant and hard to reason about
           ╰ help: remove the two redundant negation operators, leaving just the expression
