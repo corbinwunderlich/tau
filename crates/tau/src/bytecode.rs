@@ -7,6 +7,15 @@ use crate::{
     hir::{FunctionId, GlobalId, LocalId},
 };
 
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Size(pub u8);
+
+impl fmt::Display for Size {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}b", self.0)
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Type {
     Unit,
@@ -14,6 +23,17 @@ pub enum Type {
     Bool,
     Str,
     Fn(FunctionId),
+}
+
+impl Type {
+    #[must_use]
+    pub const fn size(self) -> Size {
+        match self {
+            Self::Unit | Self::Bool => Size(1),
+            Self::Int | Self::Fn(_) => Size(8),
+            Self::Str => Size(16),
+        }
+    }
 }
 
 impl fmt::Display for Type {
@@ -84,7 +104,7 @@ pub struct Function {
     pub name: Box<str>,
     pub params: u32,
     pub ret: Type,
-    pub regs: Box<[Type]>,
+    pub regs: Box<[Size]>,
     pub instructions: Box<[Instruction]>,
 }
 
@@ -100,8 +120,8 @@ impl fmt::Display for Function {
 
         writeln!(f, "\tregs:")?;
 
-        for (reg, ty) in self.regs.iter().enumerate().skip(self.params as usize) {
-            writeln!(f, "\t\tr{reg} {ty}")?;
+        for (reg, size) in self.regs.iter().enumerate().skip(self.params as usize) {
+            writeln!(f, "\t\tr{reg} {size}")?;
         }
 
         for (index, instruction) in self.instructions.iter().enumerate() {

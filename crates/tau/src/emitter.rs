@@ -15,7 +15,7 @@ pub struct Emitter<'a> {
 
     consts: Consts,
 
-    regs: Vec<bytecode::Type>,
+    regs: Vec<bytecode::Size>,
     instructions: Vec<Instruction>,
 
     free: Vec<Reg>,
@@ -107,7 +107,7 @@ impl<'a> Emitter<'a> {
                         function
                             .locals
                             .iter()
-                            .map(|local| Self::emit_ty(local.ty())),
+                            .map(|local| Self::emit_ty(local.ty()).size()),
                     );
 
                     let value = self.emit_block(&function.body);
@@ -145,17 +145,17 @@ impl<'a> Emitter<'a> {
         if let Some(i) = self
             .free
             .iter()
-            .rposition(|&Reg(reg)| self.regs[reg as usize] == ty)
+            .rposition(|&Reg(reg)| self.regs[reg as usize] == ty.size())
         {
             return self.free.swap_remove(i);
         }
 
-        self.fresh_reg(ty)
+        self.fresh_reg(ty.size())
     }
 
-    fn fresh_reg(&mut self, ty: bytecode::Type) -> Reg {
+    fn fresh_reg(&mut self, size: bytecode::Size) -> Reg {
         let reg = Reg(self.regs.len() as u32);
-        self.regs.push(ty);
+        self.regs.push(size);
 
         reg
     }
@@ -636,7 +636,7 @@ impl<'a> Emitter<'a> {
                 let src = self.fresh_reg(self.regs[callee.index()]);
                 let regs: Box<_> = args
                     .iter()
-                    .map(|arg| self.fresh_reg(Self::emit_ty(arg.ty())))
+                    .map(|arg| self.fresh_reg(Self::emit_ty(arg.ty()).size()))
                     .collect();
 
                 debug_assert!(

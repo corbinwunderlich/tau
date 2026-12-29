@@ -19,9 +19,8 @@ fn var_decl() {
     expect![[r#"
         func f0 $entrypoint() Unit
         	regs:
-        		r0 Bool
-        		r1 Bool
-        		r2 Unit
+        		r0 1b
+        		r1 1b
         	0: r1 = load_bool false
         	1: r0 = copy r1
         	2: r1 = load_bool true
@@ -45,10 +44,10 @@ fn branching() {
 
         func f0 $entrypoint() Unit
         	regs:
-        		r0 Int
-        		r1 Int
-        		r2 Unit
-        		r3 Bool
+        		r0 8b
+        		r1 8b
+        		r2 1b
+        		r3 1b
         	0: r0 = load_int 0
         	1: r1 = copy r0
         	2: store_global g0, r1
@@ -76,9 +75,9 @@ fn branching() {
 
         func f0 $entrypoint() Unit
         	regs:
-        		r0 Unit
-        		r1 Bool
-        		r2 Int
+        		r0 1b
+        		r1 1b
+        		r2 8b
         	0: r1 = load_bool true
         	1: jump_if_false r1, @4
         	2: return_unit
@@ -102,11 +101,10 @@ fn loops() {
 
         func f0 $entrypoint() Unit
         	regs:
-        		r0 Int
-        		r1 Int
-        		r2 Bool
-        		r3 Int
-        		r4 Unit
+        		r0 8b
+        		r1 8b
+        		r2 1b
+        		r3 8b
         	0: r0 = load_int 0
         	1: r1 = copy r0
         	2: store_global g0, r1
@@ -135,50 +133,49 @@ fn loops() {
 #[test]
 fn blocks() {
     expect![[r#"
-        func f0 f(r0 Int,) Int
+        func f0 f(r0 8b,) Int
         	regs:
-        		r1 Int
-        		r2 Int
+        		r1 8b
+        		r2 8b
         	0: r2 = load_int 1
         	1: r1 = sub.int r0, r2
         	2: return r1
 
         func f1 $entrypoint() Unit
         	regs:
-        		r0 Int
-        		r1 Int
-        		r2 Int
-        		r3 Int
-        		r4 Fn#f0
-        		r5 Fn#f0
-        		r6 Int
-        		r7 Int
-        		r8 Fn#f0
-        		r9 Int
+        		r0 8b
+        		r1 8b
+        		r2 8b
+        		r3 8b
+        		r4 8b
+        		r5 8b
+        		r6 8b
+        		r7 8b
+        		r8 8b
         	0: r3 = load_int 0
         	1: r0 = copy r3
-        	2: r4 = load_func f0
-        	3: r5 = copy r4
-        	4: r7 = load_int 1
-        	5: r3 = add.int r0, r7
-        	6: r6 = copy r3
-        	7: r3 = call r5(r6,)
+        	2: r3 = load_func f0
+        	3: r4 = copy r3
+        	4: r6 = load_int 1
+        	5: r3 = add.int r0, r6
+        	6: r5 = copy r3
+        	7: r3 = call r4(r5,)
         	8: r3 = load_int 1
         	9: r1 = copy r3
-        	10: r4 = load_func f0
-        	11: r8 = copy r4
-        	12: r7 = load_int 1
-        	13: r6 = add.int r1, r7
-        	14: r9 = copy r6
-        	15: r6 = call r8(r9,)
-        	16: r2 = copy r6
-        	17: r9 = load_int 1
-        	18: r7 = load_int 1
-        	19: r6 = add.int r9, r7
-        	20: r7 = load_int 1
-        	21: r6 = add.int r6, r7
-        	22: r7 = load_int 1
-        	23: r6 = add.int r6, r7
+        	10: r3 = load_func f0
+        	11: r7 = copy r3
+        	12: r5 = load_int 1
+        	13: r3 = add.int r1, r5
+        	14: r8 = copy r3
+        	15: r3 = call r7(r8,)
+        	16: r2 = copy r3
+        	17: r8 = load_int 1
+        	18: r5 = load_int 1
+        	19: r3 = add.int r8, r5
+        	20: r5 = load_int 1
+        	21: r3 = add.int r3, r5
+        	22: r5 = load_int 1
+        	23: r3 = add.int r3, r5
         	24: return_unit
 
     "#]]
@@ -211,8 +208,8 @@ fn logical() {
 
         func f0 $entrypoint() Unit
         	regs:
-        		r0 Bool
-        		r1 Bool
+        		r0 1b
+        		r1 1b
         	0: r0 = load_bool true
         	1: r1 = copy r0
         	2: store_global g0, r1
@@ -249,8 +246,8 @@ fn logical() {
 
         func f0 $entrypoint() Unit
         	regs:
-        		r0 Bool
-        		r1 Bool
+        		r0 1b
+        		r1 1b
         	0: r0 = load_bool true
         	1: r1 = copy r0
         	2: store_global g0, r1
@@ -285,8 +282,8 @@ fn unary() {
     expect![[r#"
         func f0 $entrypoint() Unit
         	regs:
-        		r0 Int
-        		r1 Int
+        		r0 8b
+        		r1 8b
         	0: r0 = load_int 1
         	1: r1 = neg.int r0
         	2: return_unit
@@ -299,8 +296,8 @@ fn unary() {
     expect![[r#"
         func f0 $entrypoint() Unit
         	regs:
-        		r0 Bool
-        		r1 Bool
+        		r0 1b
+        		r1 1b
         	0: r0 = load_bool true
         	1: r1 = not.bool r0
         	2: return_unit
@@ -325,10 +322,10 @@ fn comparison() {
 
         func f0 $entrypoint() Unit
         	regs:
-        		r0 Str
-        		r1 Str
-        		r2 Bool
-        		r3 Bool
+        		r0 16b
+        		r1 16b
+        		r2 1b
+        		r3 1b
         	0: r0 = load_const c0
         	1: r1 = copy r0
         	2: store_global g0, r1
@@ -353,9 +350,9 @@ fn comparison() {
     expect![[r#"
         func f0 $entrypoint() Unit
         	regs:
-        		r0 Bool
-        		r1 Int
-        		r2 Int
+        		r0 1b
+        		r1 8b
+        		r2 8b
         	0: r1 = load_int 1
         	1: r2 = load_int 2
         	2: r0 = lt.int r1, r2
@@ -372,9 +369,9 @@ fn comparison() {
     expect![[r#"
         func f0 $entrypoint() Unit
         	regs:
-        		r0 Bool
-        		r1 Int
-        		r2 Int
+        		r0 1b
+        		r1 8b
+        		r2 8b
         	0: r1 = load_int 1
         	1: r2 = load_int 2
         	2: r0 = lt.int r2, r1
@@ -391,9 +388,9 @@ fn comparison() {
     expect![[r#"
         func f0 $entrypoint() Unit
         	regs:
-        		r0 Bool
-        		r1 Int
-        		r2 Int
+        		r0 1b
+        		r1 8b
+        		r2 8b
         	0: r1 = load_int 1
         	1: r2 = load_int 1
         	2: r0 = eq.int r1, r2
@@ -410,9 +407,9 @@ fn comparison() {
     expect![[r#"
         func f0 $entrypoint() Unit
         	regs:
-        		r0 Bool
-        		r1 Int
-        		r2 Int
+        		r0 1b
+        		r1 8b
+        		r2 8b
         	0: r1 = load_int 1
         	1: r2 = load_int 1
         	2: r0 = eq.int r1, r2
@@ -429,9 +426,9 @@ fn comparison() {
     expect![[r#"
         func f0 $entrypoint() Unit
         	regs:
-        		r0 Bool
-        		r1 Bool
-        		r2 Bool
+        		r0 1b
+        		r1 1b
+        		r2 1b
         	0: r1 = load_bool true
         	1: r2 = load_bool true
         	2: r0 = eq.bool r1, r2
@@ -456,9 +453,9 @@ fn concatenation() {
 
         func f0 $entrypoint() Unit
         	regs:
-        		r0 Str
-        		r1 Str
-        		r2 Str
+        		r0 16b
+        		r1 16b
+        		r2 16b
         	0: r1 = load_const c0
         	1: r2 = load_const c1
         	2: r0 = concat.str r1, r2
@@ -477,9 +474,9 @@ fn product() {
     expect![[r#"
         func f0 $entrypoint() Unit
         	regs:
-        		r0 Int
-        		r1 Int
-        		r2 Int
+        		r0 8b
+        		r1 8b
+        		r2 8b
         	0: r1 = load_int 1
         	1: r2 = load_int 2
         	2: r0 = mul.int r1, r2
@@ -500,11 +497,11 @@ fn exponentiation() {
     expect![[r#"
         func f0 $entrypoint() Unit
         	regs:
-        		r0 Int
-        		r1 Int
-        		r2 Int
-        		r3 Int
-        		r4 Int
+        		r0 8b
+        		r1 8b
+        		r2 8b
+        		r3 8b
+        		r4 8b
         	0: r1 = load_int 2
         	1: r2 = load_int 3
         	2: r3 = load_int 4
@@ -522,45 +519,42 @@ fn exponentiation() {
     expect![[r#"
         func f0 a() Int
         	regs:
-        		r0 Int
+        		r0 8b
         	0: r0 = load_int 1
         	1: return r0
 
         func f1 b() Int
         	regs:
-        		r0 Int
+        		r0 8b
         	0: r0 = load_int 2
         	1: return r0
 
         func f2 c() Int
         	regs:
-        		r0 Int
+        		r0 8b
         	0: r0 = load_int 3
         	1: return r0
 
         func f3 $entrypoint() Unit
         	regs:
-        		r0 Int
-        		r1 Fn#f0
-        		r2 Fn#f0
-        		r3 Int
-        		r4 Fn#f1
-        		r5 Fn#f1
-        		r6 Int
-        		r7 Fn#f2
-        		r8 Fn#f2
-        		r9 Int
+        		r0 8b
+        		r1 8b
+        		r2 8b
+        		r3 8b
+        		r4 8b
+        		r5 8b
+        		r6 8b
         	0: r1 = load_func f0
         	1: r2 = copy r1
-        	2: r3 = call r2()
-        	3: r4 = load_func f1
-        	4: r5 = copy r4
-        	5: r6 = call r5()
-        	6: r7 = load_func f2
-        	7: r8 = copy r7
-        	8: r9 = call r8()
-        	9: r0 = pow.int r6, r9
-        	10: r0 = pow.int r3, r0
+        	2: r1 = call r2()
+        	3: r3 = load_func f1
+        	4: r4 = copy r3
+        	5: r3 = call r4()
+        	6: r5 = load_func f2
+        	7: r6 = copy r5
+        	8: r5 = call r6()
+        	9: r0 = pow.int r3, r5
+        	10: r0 = pow.int r1, r0
         	11: return_unit
 
     "#]]
@@ -578,11 +572,11 @@ fn exponentiation() {
 
         func f0 $entrypoint() Unit
         	regs:
-        		r0 Int
-        		r1 Int
-        		r2 Int
-        		r3 Int
-        		r4 Int
+        		r0 8b
+        		r1 8b
+        		r2 8b
+        		r3 8b
+        		r4 8b
         	0: r2 = load_int 2
         	1: r3 = load_int 1
         	2: r4 = load_int 2
@@ -614,8 +608,8 @@ fn const_int() {
 
         func f0 $entrypoint() Unit
         	regs:
-        		r0 Int
-        		r1 Int
+        		r0 8b
+        		r1 8b
         	0: r0 = load_int 1
         	1: r1 = copy r0
         	2: store_global g0, r1
@@ -634,10 +628,10 @@ fn const_int() {
 #[test]
 fn basic() {
     expect![[r#"
-        func f0 min(r0 Int,r1 Int,) Int
+        func f0 min(r0 8b,r1 8b,) Int
         	regs:
-        		r2 Int
-        		r3 Bool
+        		r2 8b
+        		r3 1b
         	0: r3 = lt.int r0, r1
         	1: jump_if_false r3, @4
         	2: r2 = copy r0
@@ -647,36 +641,35 @@ fn basic() {
 
         func f1 $entrypoint() Unit
         	regs:
-        		r0 Fn#f0
-        		r1 Fn#f0
-        		r2 Int
-        		r3 Int
-        		r4 Fn#f0
-        		r5 Int
-        		r6 Int
-        		r7 Int
-        		r8 Fn#f0
-        		r9 Int
-        		r10 Int
+        		r0 8b
+        		r1 8b
+        		r2 8b
+        		r3 8b
+        		r4 8b
+        		r5 8b
+        		r6 8b
+        		r7 8b
+        		r8 8b
+        		r9 8b
         	0: r0 = load_func f0
         	1: r1 = copy r0
         	2: r0 = load_func f0
         	3: r4 = copy r0
-        	4: r7 = load_int 0
-        	5: r5 = copy r7
-        	6: r7 = load_int 1
-        	7: r6 = copy r7
-        	8: r7 = call r4(r5,r6,)
-        	9: r2 = copy r7
+        	4: r0 = load_int 0
+        	5: r5 = copy r0
+        	6: r0 = load_int 1
+        	7: r6 = copy r0
+        	8: r0 = call r4(r5,r6,)
+        	9: r2 = copy r0
         	10: r0 = load_func f0
-        	11: r8 = copy r0
-        	12: r6 = load_int 0
-        	13: r9 = copy r6
-        	14: r6 = load_int 2
-        	15: r10 = copy r6
-        	16: r6 = call r8(r9,r10,)
-        	17: r3 = copy r6
-        	18: r6 = call r1(r2,r3,)
+        	11: r7 = copy r0
+        	12: r0 = load_int 0
+        	13: r8 = copy r0
+        	14: r0 = load_int 2
+        	15: r9 = copy r0
+        	16: r0 = call r7(r8,r9,)
+        	17: r3 = copy r0
+        	18: r0 = call r1(r2,r3,)
         	19: return_unit
 
     "#]]
@@ -697,9 +690,9 @@ fn unit() {
 
         func f0 inc() Unit
         	regs:
-        		r0 Int
-        		r1 Int
-        		r2 Int
+        		r0 8b
+        		r1 8b
+        		r2 8b
         	0: r1 = get_global g0
         	1: r2 = load_int 1
         	2: r0 = add.int r1, r2
@@ -709,9 +702,9 @@ fn unit() {
 
         func f1 run() Unit
         	regs:
-        		r0 Fn#f0
-        		r1 Fn#f0
-        		r2 Unit
+        		r0 8b
+        		r1 8b
+        		r2 1b
         	0: r0 = load_func f0
         	1: r1 = copy r0
         	2: r2 = call r1()
@@ -719,17 +712,16 @@ fn unit() {
 
         func f2 $entrypoint() Unit
         	regs:
-        		r0 Int
-        		r1 Int
-        		r2 Fn#f1
-        		r3 Fn#f1
-        		r4 Unit
+        		r0 8b
+        		r1 8b
+        		r2 8b
+        		r3 1b
         	0: r0 = load_int 0
         	1: r1 = copy r0
         	2: store_global g0, r1
-        	3: r2 = load_func f1
-        	4: r3 = copy r2
-        	5: r4 = call r3()
+        	3: r1 = load_func f1
+        	4: r2 = copy r1
+        	5: r3 = call r2()
         	6: return_unit
 
     "#]]
@@ -750,18 +742,17 @@ fn unit() {
     expect![[r#"
         func f0 a() Int
         	regs:
-        		r0 Int
+        		r0 8b
         	0: r0 = load_int 1
         	1: return r0
 
         func f1 f() Unit
         	regs:
-        		r0 Fn#f0
-        		r1 Fn#f0
-        		r2 Int
+        		r0 8b
+        		r1 8b
         	0: r0 = load_func f0
         	1: r1 = copy r0
-        	2: r2 = call r1()
+        	2: r0 = call r1()
         	3: return_unit
 
         func f2 $entrypoint() Unit
@@ -783,9 +774,9 @@ fn never() {
 
         func f0 $entrypoint() Unit
         	regs:
-        		r0 Int
-        		r1 Int
-        		r2 Unit
+        		r0 8b
+        		r1 8b
+        		r2 1b
         	0: r0 = load_int 0
         	1: r1 = copy r0
         	2: store_global g0, r1
@@ -808,9 +799,9 @@ fn associativity() {
     expect![[r#"
         func f0 $entrypoint() Unit
         	regs:
-        		r0 Int
-        		r1 Int
-        		r2 Int
+        		r0 8b
+        		r1 8b
+        		r2 8b
         	0: r1 = load_int 1
         	1: r0 = copy r1
         	2: r2 = load_int 5
