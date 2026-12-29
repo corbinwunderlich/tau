@@ -151,7 +151,7 @@ impl<'a> Emitter<'a> {
             Instruction::Jump { target }
             | Instruction::JumpIfTrue { cond: _, target }
             | Instruction::JumpIfFalse { cond: _, target } => *target = index,
-            _ => {}
+            instruction => unreachable!("no unpatched jump can be a {instruction:?} instruction"),
         }
     }
 
@@ -285,7 +285,7 @@ impl<'a> Emitter<'a> {
         let cond = self.emit_expr(&branch.cond);
         let skip = self.emit_jump(Instruction::JumpIfFalse {
             cond,
-            target: InstructionIndex::new(0),
+            target: InstructionIndex::PENDING,
         });
 
         self.free_reg(cond);
@@ -293,7 +293,7 @@ impl<'a> Emitter<'a> {
         self.emit_arm(&branch.body, dst);
 
         let exit = self.emit_jump(Instruction::Jump {
-            target: InstructionIndex::new(0),
+            target: InstructionIndex::PENDING,
         });
 
         self.patch_jump(skip);
