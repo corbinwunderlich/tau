@@ -175,9 +175,11 @@ impl<'p> Vm<'p> {
         let size = self.program.functions[function.index()]
             .regs
             .iter()
-            .fold(0, |size, next_size| size + next_size.0.next_multiple_of(8));
+            .fold(0, |size, next_size| {
+                size + (next_size.0 as usize).next_multiple_of(8)
+            });
 
-        self.stack.resize(base + size as usize, 0);
+        self.stack.resize(base + size, 0);
         self.frames.push(Frame {
             function,
             pc: Pc::new(),
