@@ -1,8 +1,5 @@
 use alloc::{boxed::Box, vec, vec::Vec};
-use core::{
-    ops::{Add, Div, Mul, Range, Rem, Sub},
-    ptr,
-};
+use core::{ops::Range, ptr};
 
 use crate::{
     bytecode::{Const, ConstId, Function, Instruction, InstructionIndex, Program, Reg, Size, Type},
@@ -46,6 +43,14 @@ struct Frame {
     dst: Reg,
 }
 
+#[derive(Debug)]
+pub enum Panic {
+    Overflow,
+    Underflow,
+    ZeroDivisor,
+    NegativeExponent,
+}
+
 impl<'p> Vm<'p> {
     #[must_use]
     pub fn new(program: &'p Program) -> Self {
@@ -65,9 +70,7 @@ impl<'p> Vm<'p> {
         }
     }
 
-    /// # Panics
-    /// Will panic on non-u32 exponent
-    pub fn run(&mut self) {
+    pub fn run(&mut self) -> Result<(), Panic> {
         self.enter_frame(self.program.entry, Reg(0));
 
         while let Some(frame) = self.frames.last_mut() {
@@ -92,14 +95,24 @@ impl<'p> Vm<'p> {
 
                     self.stack.copy_within(src, dst.start);
                 }
-                Instruction::AddInt { a, b, dst } => self.tac(a, b, dst, Add::add),
-                Instruction::SubInt { a, b, dst } => self.tac(a, b, dst, Sub::sub),
-                Instruction::MulInt { a, b, dst } => self.tac(a, b, dst, Mul::mul),
-                Instruction::DivInt { a, b, dst } => self.tac(a, b, dst, Div::div),
-                Instruction::ModInt { a, b, dst } => self.tac(a, b, dst, Rem::rem),
-                Instruction::PowInt { a, b, dst } => self.tac(a, b, dst, |a, b| {
-                    a.pow(b.try_into().expect("b must convert cleanly into u32"))
-                }),
+                Instruction::AddInt { a, b, dst } => self
+                    .tac(a, b, dst, i64::checked_add)
+                    .ok_or(Panic::Overflow)?,
+                Instruction::SubInt { a, b, dst } => self
+                    .tac(a, b, dst, i64::checked_sub)
+                    .ok_or(Panic::Underflow)?,
+                Instruction::MulInt { a, b, dst } => self
+                    .tac(a, b, dst, i64::checked_mul)
+                    .ok_or(Panic::Overflow)?,
+                Instruction::DivInt { a, b, dst } => self
+                    .tac(a, b, dst, i64::checked_div)
+                    .ok_or(Panic::ZeroDivisor)?,
+                Instruction::ModInt { a, b, dst } => self
+                    .tac(a, b, dst, i64::checked_rem)
+                    .ok_or(Panic::ZeroDivisor)?,
+                Instruction::PowInt { a, b, dst } => self
+                    .tac(a, b, dst, |a, b| Some(a.pow(b.try_into().ok()?)))
+                    .ok_or(Panic::NegativeExponent)?,
                 Instruction::NegInt { src, dst } => {
                     let value = self.read_int(src).wrapping_neg();
 
@@ -168,6 +181,8 @@ impl<'p> Vm<'p> {
                 }
             }
         }
+
+        Ok(())
     }
 
     fn enter_frame(&mut self, function: FunctionId, dst: Reg) -> usize {
@@ -248,10 +263,18 @@ impl<'p> Vm<'p> {
         self.stack[range].copy_from_slice(bytes);
     }
 
-    fn tac(&mut self, a: Reg, b: Reg, dst: Reg, op: impl Fn(i64, i64) -> i64) {
+    fn tac(
+        &mut self,
+        a: Reg,
+        b: Reg,
+        dst: Reg,
+        op: impl Fn(i64, i64) -> Option<i64>,
+    ) -> Option<()> {
         let (a, b) = (self.read_int(a), self.read_int(b));
 
-        self.write_bytes(dst, &op(a, b).to_ne_bytes());
+        self.write_bytes(dst, &op(a, b)?.to_ne_bytes());
+
+        Some(())
     }
 
     fn load_const(&mut self, id: ConstId, dst: Reg) {

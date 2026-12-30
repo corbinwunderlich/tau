@@ -50,14 +50,19 @@ pub fn run() -> ExitCode {
             continue;
         }
 
-        buffer.push_str(&line);
-        buffer.push('\n');
-
         let emitter = Emitter::new(&hir, &ast.pool);
         let program = emitter.emit();
 
         let mut vm = Vm::new(&program);
-        vm.run();
+
+        if let Err(panic) = vm.run() {
+            anstream::eprintln!("VM panicked: {panic:?}");
+
+            continue;
+        }
+
+        buffer.push_str(&line);
+        buffer.push('\n');
     }
 
     ExitCode::SUCCESS
