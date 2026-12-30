@@ -7,15 +7,6 @@ use crate::{
     hir::{FunctionId, GlobalId, LocalId},
 };
 
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Size(pub u8);
-
-impl fmt::Display for Size {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}b", self.0)
-    }
-}
-
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Type {
     Unit,
@@ -23,17 +14,6 @@ pub enum Type {
     Bool,
     Str,
     Fn(FunctionId),
-}
-
-impl Type {
-    #[must_use]
-    pub const fn size(self) -> Size {
-        match self {
-            Self::Unit | Self::Bool => Size(1),
-            Self::Int | Self::Fn(_) => Size(8),
-            Self::Str => Size(16),
-        }
-    }
 }
 
 impl fmt::Display for Type {
@@ -54,6 +34,13 @@ pub struct Program {
 
     pub functions: Box<[Function]>,
     pub entry: FunctionId,
+}
+
+impl Program {
+    #[must_use]
+    pub const fn function(&self, id: FunctionId) -> &Function {
+        &self.functions[id.index()]
+    }
 }
 
 impl fmt::Display for Dump<'_, Program> {
@@ -104,24 +91,31 @@ pub struct Function {
     pub name: Box<str>,
     pub params: u32,
     pub ret: Type,
-    pub regs: Box<[Size]>,
+    pub regs: u32,
     pub instructions: Box<[Instruction]>,
+}
+
+impl Function {
+    #[must_use]
+    pub const fn size(&self) -> usize {
+        self.regs as usize
+    }
 }
 
 impl fmt::Display for Function {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}(", self.name)?;
 
-        for (reg, param) in self.regs.iter().enumerate().take(self.params as usize) {
-            write!(f, "r{reg} {param},")?;
+        for reg in 0..self.params {
+            write!(f, "r{reg},")?;
         }
 
         writeln!(f, ") {}", self.ret)?;
 
         writeln!(f, "\tregs:")?;
 
-        for (reg, size) in self.regs.iter().enumerate().skip(self.params as usize) {
-            writeln!(f, "\t\tr{reg} {size}")?;
+        for reg in self.params..self.regs {
+            writeln!(f, "\t\tr{reg}")?;
         }
 
         for (index, instruction) in self.instructions.iter().enumerate() {

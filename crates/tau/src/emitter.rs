@@ -15,7 +15,7 @@ pub struct Emitter<'a> {
 
     consts: Consts,
 
-    regs: Vec<bytecode::Size>,
+    regs: u32,
     instructions: Vec<Instruction>,
 
     free: Vec<Reg>,
@@ -78,7 +78,7 @@ impl<'a> Emitter<'a> {
 
             consts: Consts::new(),
 
-            regs: Vec::new(),
+            regs: 0,
             instructions: Vec::new(),
 
             free: Vec::new(),
@@ -102,13 +102,7 @@ impl<'a> Emitter<'a> {
                 .map(|function| {
                     self.free.clear();
                     self.locals = function.locals.len() as u32;
-
-                    self.regs.extend(
-                        function
-                            .locals
-                            .iter()
-                            .map(|local| Self::emit_ty(local.ty()).size()),
-                    );
+                    self.regs += function.locals.len() as u32;
 
                     let value = self.emit_block(&function.body);
 
@@ -126,7 +120,7 @@ impl<'a> Emitter<'a> {
                         name: self.pool.resolve(function.name).into(),
                         params: function.signature.params.len() as u32,
                         ret: Self::emit_ty(function.signature.ret),
-                        regs: mem::take(&mut self.regs).into_boxed_slice(),
+                        regs: mem::take(&mut self.regs),
                         instructions: mem::take(&mut self.instructions).into_boxed_slice(),
                     }
                 })
@@ -137,25 +131,20 @@ impl<'a> Emitter<'a> {
         }
     }
 
+    #[must_use]
     const fn next_index(&self) -> InstructionIndex {
         InstructionIndex::new(self.instructions.len() as u32)
     }
 
-    fn alloc_reg(&mut self, ty: bytecode::Type) -> Reg {
-        if let Some(i) = self
-            .free
-            .iter()
-            .rposition(|&Reg(reg)| self.regs[reg as usize] == ty.size())
-        {
-            return self.free.swap_remove(i);
-        }
-
-        self.fresh_reg(ty.size())
+    #[must_use]
+    fn alloc_reg(&mut self) -> Reg {
+        self.free.pop().unwrap_or_else(|| self.fresh_reg())
     }
 
-    fn fresh_reg(&mut self, size: bytecode::Size) -> Reg {
-        let reg = Reg(self.regs.len() as u32);
-        self.regs.push(size);
+    #[must_use]
+    const fn fresh_reg(&mut self) -> Reg {
+        let reg = Reg(self.regs);
+        self.regs += 1;
 
         reg
     }
@@ -225,7 +214,7 @@ impl<'a> Emitter<'a> {
 
     fn emit_assign(&mut self, assign: &hir::Assign) {
         let src = self.emit_expr(assign.value);
-        let dst = self.emit_location_get(assign.target.into_inner(), Self::emit_ty(assign.ty));
+        let dst = self.emit_location_get(assign.target.into_inner());
 
         self.instructions.push(Instruction::Copy { src, dst });
         self.free_reg(src);
@@ -233,10 +222,10 @@ impl<'a> Emitter<'a> {
         self.emit_location_store(assign.target.into_inner(), dst);
     }
 
-    fn emit_location_get(&mut self, location: hir::Location, ty: bytecode::Type) -> Reg {
+    fn emit_location_get(&mut self, location: hir::Location) -> Reg {
         match location {
             hir::Location::Local(id) => id.into(),
-            hir::Location::Global(_) => self.alloc_reg(ty),
+            hir::Location::Global(_) => self.alloc_reg(),
             hir::Location::Error => {
                 unreachable!("no register can be an error location")
             }
@@ -280,15 +269,11 @@ impl<'a> Emitter<'a> {
             &hir::Expr::Bool(value) => Some(self.emit_bool(value)),
             hir::Expr::Error => unreachable!("no expression can be an error"),
         }
-        .unwrap_or_else(|| self.alloc_reg(bytecode::Type::Unit))
+        .unwrap_or_else(|| self.alloc_reg())
     }
 
     fn emit_if(&mut self, node: &hir::If) -> Reg {
-        let dst = self.alloc_reg(match node.ty() {
-            hir::Type::Never => bytecode::Type::Unit,
-            ty => Self::emit_ty(ty),
-        });
-
+        let dst = self.alloc_reg();
         let branch_dst = match node.ty() {
             hir::Type::Unit | hir::Type::Never => None,
             _ => Some(dst),
@@ -409,7 +394,7 @@ impl<'a> Emitter<'a> {
     }
 
     fn emit_logical(&mut self, op: hir::op::Logical, operands: &[Spanned<hir::Expr>]) -> Reg {
-        let dst = self.alloc_reg(bytecode::Type::Bool);
+        let dst = self.alloc_reg();
 
         {
             let src = self.emit_expr(&operands[0]);
@@ -447,11 +432,7 @@ impl<'a> Emitter<'a> {
 
     fn emit_unary(&mut self, op: hir::op::Unary, expr: &hir::Expr) -> Reg {
         let src = self.emit_expr(expr);
-
-        let dst = self.alloc_reg(match op {
-            hir::op::Unary::Not => bytecode::Type::Bool,
-            hir::op::Unary::Neg => bytecode::Type::Int,
-        });
+        let dst = self.alloc_reg();
 
         self.instructions.push(match op {
             hir::op::Unary::Not => Instruction::NotBool { src, dst },
@@ -464,8 +445,7 @@ impl<'a> Emitter<'a> {
     }
 
     fn emit_comparison(&mut self, chain: &hir::Chain<impl ComparisonOp>) -> Reg {
-        let dst = self.alloc_reg(bytecode::Type::Bool);
-
+        let dst = self.alloc_reg();
         let mut lhs = self.emit_expr(chain.first);
 
         let mut exits = Vec::new();
@@ -503,7 +483,7 @@ impl<'a> Emitter<'a> {
     }
 
     fn emit_sum(&mut self, chain: &hir::Chain<hir::op::Sum>) -> Reg {
-        let dst = self.alloc_reg(bytecode::Type::Int);
+        let dst = self.alloc_reg();
 
         chain
             .rest
@@ -537,7 +517,7 @@ impl<'a> Emitter<'a> {
     }
 
     fn emit_concat(&mut self, strings: &[hir::Expr]) -> Reg {
-        let dst = self.alloc_reg(bytecode::Type::Str);
+        let dst = self.alloc_reg();
 
         strings
             .iter()
@@ -562,7 +542,7 @@ impl<'a> Emitter<'a> {
     }
 
     fn emit_product(&mut self, chain: &hir::Chain<hir::op::Product>) -> Reg {
-        let dst = self.alloc_reg(bytecode::Type::Int);
+        let dst = self.alloc_reg();
 
         chain
             .rest
@@ -601,7 +581,7 @@ impl<'a> Emitter<'a> {
     }
 
     fn emit_power(&mut self, operands: &[Spanned<hir::Expr>]) -> Reg {
-        let dst = self.alloc_reg(bytecode::Type::Int);
+        let dst = self.alloc_reg();
 
         let operands: Box<_> = operands
             .iter()
@@ -630,14 +610,11 @@ impl<'a> Emitter<'a> {
     }
 
     fn emit_call(&mut self, call: &hir::Call) -> Reg {
-        call.calls.iter().fold(
-            self.emit_expr(call.callee),
-            |callee, &(ty, hir::Args(args))| {
-                let src = self.fresh_reg(self.regs[callee.index()]);
-                let regs: Box<_> = args
-                    .iter()
-                    .map(|arg| self.fresh_reg(Self::emit_ty(arg.ty()).size()))
-                    .collect();
+        call.calls
+            .iter()
+            .fold(self.emit_expr(call.callee), |callee, hir::Args(args)| {
+                let src = self.fresh_reg();
+                let regs: Box<_> = args.iter().map(|_| self.fresh_reg()).collect();
 
                 debug_assert!(
                     regs.iter()
@@ -658,7 +635,7 @@ impl<'a> Emitter<'a> {
                     self.free_reg(src);
                 }
 
-                let dst = self.alloc_reg(Self::emit_ty(ty));
+                let dst = self.alloc_reg();
 
                 self.instructions.push(Instruction::Call {
                     src,
@@ -671,26 +648,25 @@ impl<'a> Emitter<'a> {
                 }
 
                 dst
-            },
-        )
+            })
     }
 
     fn emit_global(&mut self, id: GlobalId) -> Reg {
-        let dst = self.alloc_reg(Self::emit_ty(self.hir.global(id).ty()));
+        let dst = self.alloc_reg();
         self.instructions.push(Instruction::GetGlobal { id, dst });
 
         dst
     }
 
     fn emit_function(&mut self, id: FunctionId) -> Reg {
-        let dst = self.alloc_reg(Self::emit_ty(id.ty()));
+        let dst = self.alloc_reg();
         self.instructions.push(Instruction::LoadFunc { id, dst });
 
         dst
     }
 
     fn emit_string(&mut self, index: pool::Index) -> Reg {
-        let dst = self.alloc_reg(bytecode::Type::Str);
+        let dst = self.alloc_reg();
 
         let id = self.consts.alloc(UnresolvedConst::String(index));
         self.instructions.push(Instruction::LoadConst { id, dst });
@@ -699,7 +675,7 @@ impl<'a> Emitter<'a> {
     }
 
     fn emit_integer(&mut self, value: i64) -> Reg {
-        let dst = self.alloc_reg(bytecode::Type::Int);
+        let dst = self.alloc_reg();
 
         if let Ok::<i16, _>(value) = value.try_into() {
             self.instructions.push(Instruction::LoadInt { value, dst });
@@ -714,7 +690,7 @@ impl<'a> Emitter<'a> {
     }
 
     fn emit_bool(&mut self, value: bool) -> Reg {
-        let dst = self.alloc_reg(bytecode::Type::Bool);
+        let dst = self.alloc_reg();
         self.instructions.push(Instruction::LoadBool { value, dst });
 
         dst

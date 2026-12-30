@@ -182,20 +182,14 @@ impl fmt::Display for Dump<'_, While<'_>> {
 
 pub struct Call<'a> {
     pub callee: &'a Expr<'a>,
-    pub calls: &'a [(Type, Args<'a>)],
-}
-
-impl Ty for Call<'_> {
-    fn ty(&self) -> Type {
-        self.calls.last().map_or(Type::Error, |&(ty, _)| ty)
-    }
+    pub calls: &'a [Args<'a>],
 }
 
 impl fmt::Display for Dump<'_, Call<'_>> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "(call {}", Dump::new(self.node.callee, self.pool))?;
 
-        for (_, call) in self.node.calls {
+        for call in self.node.calls {
             write!(f, " {}", Dump::new(call, self.pool))?;
         }
 
