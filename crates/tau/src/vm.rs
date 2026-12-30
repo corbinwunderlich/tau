@@ -49,6 +49,7 @@ pub enum Panic {
     Underflow,
     ZeroDivisor,
     NegativeExponent,
+    MaxFramesExceeded,
 }
 
 impl<'p> Vm<'p> {
@@ -71,9 +72,19 @@ impl<'p> Vm<'p> {
     }
 
     pub fn run(&mut self) -> Result<(), Panic> {
+        const MAX_FRAMES: usize = 1000;
+
         self.enter_frame(self.program.entry, Reg(0));
 
-        while let Some(frame) = self.frames.last_mut() {
+        loop {
+            if self.frames.len() > MAX_FRAMES {
+                return Err(Panic::MaxFramesExceeded);
+            }
+
+            let Some(frame) = self.frames.last_mut() else {
+                break;
+            };
+
             let instruction =
                 self.program.functions[frame.function.index()].instructions[frame.pc.index()];
 
@@ -155,30 +166,8 @@ impl<'p> Vm<'p> {
                 Instruction::Jump { target } => self.jump(target),
                 Instruction::JumpIfTrue { cond, target } => self.jump_if_true(cond, target),
                 Instruction::JumpIfFalse { cond, target } => self.jump_if_false(cond, target),
-                Instruction::Return { src } => {
-                    let bytes = &self.stack[self.byte_range(src)].to_vec();
-
-                    let Some(done) = self.frames.pop() else {
-                        break;
-                    };
-
-                    self.stack.truncate(done.base);
-
-                    let Some(caller) = self.frames.last() else {
-                        break;
-                    };
-
-                    self.stack[caller.base + done.dst.index()..]
-                        [..self.program.functions[done.function.index()].ret.size().0 as usize]
-                        .copy_from_slice(bytes);
-                }
-                Instruction::ReturnUnit => {
-                    let Some(done) = self.frames.pop() else {
-                        break;
-                    };
-
-                    self.stack.truncate(done.base);
-                }
+                Instruction::Return { src } => self.return_value(src),
+                Instruction::ReturnUnit => self.return_unit(),
             }
         }
 
@@ -373,5 +362,31 @@ impl<'p> Vm<'p> {
         };
 
         frame.pc.jump(target);
+    }
+
+    fn return_value(&mut self, src: Reg) {
+        let bytes = &self.stack[self.byte_range(src)].to_vec();
+
+        let Some(done) = self.frames.pop() else {
+            return;
+        };
+
+        self.stack.truncate(done.base);
+
+        let Some(caller) = self.frames.last() else {
+            return;
+        };
+
+        self.stack[caller.base + done.dst.index()..]
+            [..self.program.functions[done.function.index()].ret.size().0 as usize]
+            .copy_from_slice(bytes);
+    }
+
+    fn return_unit(&mut self) {
+        let Some(done) = self.frames.pop() else {
+            return;
+        };
+
+        self.stack.truncate(done.base);
     }
 }
