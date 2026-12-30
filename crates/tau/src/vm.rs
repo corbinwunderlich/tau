@@ -124,7 +124,7 @@ impl<'p> Vm<'p> {
                 Instruction::EqBool { a, b, dst } => {
                     let (a, b) = (self.read_bool(a), self.read_bool(b));
 
-                    self.write_bytes(dst, &[u8::from(a <= b)]);
+                    self.write_bytes(dst, &[u8::from(a == b)]);
                 }
                 Instruction::EqStr { a, b, dst } => {
                     let (a, b) = (self.read_str(a), self.read_str(b));
