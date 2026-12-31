@@ -450,6 +450,7 @@ dependencies = [
  "clap",
  "rustyline",
  "tau",
+ "tau_macros",
 ]
 
 [[package]]

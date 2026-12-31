@@ -3,10 +3,13 @@ use alloc::{borrow::ToOwned, boxed::Box, vec};
 use crate::{
     bytecode::{Const, ConstId, Instruction, InstructionIndex, Program, Reg},
     hir::{FunctionId, GlobalId, NativeId},
-    vm::{heap::Heap, stack::Stack},
+    native::Native,
+    vm::stack::Stack,
 };
 
 mod heap;
+pub use heap::Heap;
+
 mod stack;
 
 #[derive(Clone, Copy)]
@@ -44,7 +47,7 @@ pub type NativeFn = fn(heap: &Heap, args: &[Value]) -> Value;
 
 pub struct Vm<'p> {
     program: &'p Program,
-    natives: Box<[NativeFn]>,
+    natives: Box<[Native]>,
 
     globals: Box<[Value]>,
 
@@ -63,7 +66,7 @@ pub enum Panic {
 
 impl<'p> Vm<'p> {
     #[must_use]
-    pub fn new(program: &'p Program, natives: impl Into<Box<[NativeFn]>>) -> Self {
+    pub fn new(program: &'p Program, natives: impl Into<Box<[Native]>>) -> Self {
         Self {
             program,
             natives: natives.into(),
@@ -225,7 +228,7 @@ impl<'p> Vm<'p> {
 
         self.stack.write(
             dst,
-            self.natives[callee.index()](
+            (self.natives[callee.index()].func)(
                 &self.heap,
                 &(0..args)
                     .map(|arg| self.stack.read(Reg(src.0 + arg + 1)))

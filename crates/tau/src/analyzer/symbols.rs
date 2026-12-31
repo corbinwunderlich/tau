@@ -4,8 +4,9 @@ use core::mem;
 use bumpalo::{Bump, collections::Vec as BumpVec};
 
 use crate::{
-    hir::{self, FunctionId, GlobalId, LocalId, Native, NativeId, Ty},
+    hir::{self, FunctionId, GlobalId, LocalId, NativeId, Ty},
     lexer::pool::{self, Pool},
+    native::Native,
 };
 
 #[derive(Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -82,7 +83,7 @@ pub enum Error {
 
 pub struct Table<'arena> {
     functions: Vec<hir::FunctionSignature<'arena>>,
-    natives: Box<[hir::Native<'arena>]>,
+    natives: Box<[Native]>,
     globals: BumpVec<'arena, hir::Global>,
     initialized_globals: usize,
     locals: BumpVec<'arena, hir::Local>,
@@ -94,7 +95,7 @@ impl<'arena> Table<'arena> {
     pub fn new(
         arena: &'arena Bump,
         pool: &Pool<pool::Resolved>,
-        natives: impl Into<Box<[hir::Native<'arena>]>>,
+        natives: impl Into<Box<[Native]>>,
     ) -> Self {
         let mut table = Self {
             functions: Vec::new(),
@@ -219,10 +220,7 @@ impl<'arena> Table<'arena> {
     }
 
     #[must_use]
-    pub fn finish_program(
-        self,
-        arena: &'arena Bump,
-    ) -> (&'arena [hir::Global], &'arena [hir::Native<'arena>]) {
+    pub fn finish_program(self, arena: &'arena Bump) -> (&'arena [hir::Global], &'arena [Native]) {
         (
             self.globals.into_bump_slice(),
             arena.alloc_slice_fill_iter(self.natives),

@@ -14,6 +14,7 @@ pub mod diagnostics;
 pub mod emitter;
 pub mod hir;
 pub mod lexer;
+pub mod native;
 pub mod parser;
 pub mod source;
 pub mod vm;

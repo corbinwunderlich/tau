@@ -1,4 +1,4 @@
-use proc_macro::TokenStream;
+use proc_macro2::TokenStream;
 use quote::quote;
 use syn::DeriveInput;
 
@@ -17,5 +17,5 @@ pub fn expand(input: &DeriveInput) -> TokenStream {
         }
     };
 
-    expanded.into()
+    expanded
 }

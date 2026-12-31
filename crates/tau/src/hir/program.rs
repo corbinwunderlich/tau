@@ -4,6 +4,7 @@ use crate::{
     ast::Dump,
     hir::{Block, Ty, Type},
     lexer::pool,
+    native::Native,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -97,7 +98,7 @@ impl fmt::Display for FunctionId {
 pub struct Program<'a> {
     pub globals: &'a [Global],
 
-    pub natives: &'a [Native<'a>],
+    pub natives: &'a [Native],
     pub functions: &'a [Function<'a>],
     pub entry: FunctionId,
 }
@@ -128,11 +129,6 @@ impl fmt::Display for Dump<'_, Program<'_>> {
 
         write!(f, " entry {})", Dump::new(&self.node.entry, self.pool))
     }
-}
-
-pub struct Native<'a> {
-    pub name: &'static str,
-    pub signature: FunctionSignature<'a>,
 }
 
 pub struct Function<'a> {

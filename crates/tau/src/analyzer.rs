@@ -16,6 +16,7 @@ use crate::{
     diagnostics::{Diagnostic, DiagnosticEngine},
     hir::{self, FunctionId, LocalId, Ty as _, op},
     lexer::pool::{self, builtin},
+    native::Native,
     source::{self, HasSpan as _, Spanned},
 };
 
@@ -41,7 +42,7 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
         arena: &'arena Bump,
         diags: &'d DiagnosticEngine<'diag>,
         ast: &'ast Ast<'ast>,
-        natives: impl Into<Box<[hir::Native<'arena>]>>,
+        natives: impl Into<Box<[Native]>>,
     ) -> Self {
         Self {
             arena,

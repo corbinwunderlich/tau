@@ -3,17 +3,19 @@ use std::process::ExitCode;
 use bumpalo::Bump;
 use rustyline::{DefaultEditor, error::ReadlineError};
 use tau::{
-    analyzer::Analyzer,
-    diagnostics::DiagnosticEngine,
-    emitter::Emitter,
-    hir::{FunctionSignature, Native, Type},
-    lexer::Lexer,
-    parser::Parser,
-    source,
-    vm::{NativeFn, Value, Vm},
+    analyzer::Analyzer, diagnostics::DiagnosticEngine, emitter::Emitter, lexer::Lexer,
+    native::Native, parser::Parser, source, vm::Vm,
 };
+use tau_macros::native;
 
 use crate::DIAGNOSTICS_RENDERER;
+
+#[native]
+fn print(string: &str) {
+    println!("{string}");
+}
+
+const NATIVES: &[Native] = &[print];
 
 pub fn run() -> ExitCode {
     let Ok(mut editor) = DefaultEditor::new() else {
@@ -44,18 +46,7 @@ pub fn run() -> ExitCode {
         let parser = Parser::new(lexer, &arena, &diagnostics);
         let ast = parser.parse();
 
-        let analyzer = Analyzer::new(
-            &arena,
-            &diagnostics,
-            &ast,
-            [Native {
-                name: "print",
-                signature: FunctionSignature {
-                    params: &[Type::Str],
-                    ret: Type::Unit,
-                },
-            }],
-        );
+        let analyzer = Analyzer::new(&arena, &diagnostics, &ast, NATIVES);
         let hir = analyzer.analyze();
 
         for render in diagnostics.render(&map, &ast.pool, &DIAGNOSTICS_RENDERER) {
@@ -69,13 +60,7 @@ pub fn run() -> ExitCode {
         let emitter = Emitter::new(&hir, &ast.pool);
         let program = emitter.emit();
 
-        let natives: Box<[NativeFn]> = Box::new([(|heap, args| {
-            println!("{}", unsafe { heap.get_str(args[0].byte as usize) });
-
-            Value { byte: 0 }
-        }) as NativeFn]);
-
-        let mut vm = Vm::new(&program, natives);
+        let mut vm = Vm::new(&program, NATIVES);
 
         if let Err(panic) = vm.run() {
             anstream::eprintln!("VM panicked: {panic:?}");

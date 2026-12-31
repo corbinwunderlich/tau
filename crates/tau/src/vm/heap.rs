@@ -14,6 +14,7 @@ impl From<u8> for Tag {
     }
 }
 
+#[derive(Default)]
 pub struct Heap {
     arena: Vec<u8>,
 }
@@ -62,6 +63,9 @@ impl Heap {
         self.push(Tag::Str, string.as_bytes())
     }
 
+    /// # Panics
+    ///
+    /// Panics if the heap has been corrupted with non utf8 data
     #[must_use]
     pub fn get_str(&self, offset: usize) -> &str {
         let header = self.header(offset);
