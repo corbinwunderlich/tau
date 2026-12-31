@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, vec::Vec};
+use alloc::vec::Vec;
 
 use bumpalo::{Bump, collections::Vec as BumpVec};
 
@@ -28,6 +28,7 @@ pub struct Analyzer<'arena, 'ast, 'd, 'diag> {
     diags: &'d DiagnosticEngine<'diag>,
 
     ast: &'ast Ast<'ast>,
+    natives: &'static [Native],
 
     symbols: symbols::Table<'arena>,
     body: Body,
@@ -42,13 +43,14 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
         arena: &'arena Bump,
         diags: &'d DiagnosticEngine<'diag>,
         ast: &'ast Ast<'ast>,
-        natives: impl Into<Box<[Native]>>,
+        natives: &'static [Native],
     ) -> Self {
         Self {
             arena,
             diags,
 
             ast,
+            natives,
 
             symbols: symbols::Table::new(arena, &ast.pool, natives),
             body: Body {
@@ -123,13 +125,18 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
         let mut functions =
             BumpVec::with_capacity_in(self.symbols.function_count() + 1, self.arena);
 
-        for (id, decl) in decls
-            .iter()
-            .copied()
-            .enumerate()
-            .take(self.symbols.function_count())
-            .map(|(index, decl)| (FunctionId::new(index as u32), decl))
-        {
+        functions.extend(self.natives.iter().map(|native| hir::Function::Native {
+            name: native.name,
+            signature: native.signature,
+            func: native.func,
+        }));
+
+        for (id, decl) in decls.into_iter().enumerate().map(|(index, decl)| {
+            (
+                FunctionId::new(index as u32 + self.natives.len() as u32),
+                decl,
+            )
+        }) {
             if self.diags.is_fatal() {
                 break;
             }
@@ -160,7 +167,7 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
 
             self.symbols.scope.exit();
 
-            functions.push(hir::Function {
+            functions.push(hir::Function::Bytecode {
                 name: decl.ident.name(),
                 signature,
                 locals,
@@ -212,7 +219,7 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
             _ => None,
         }));
 
-        hir::Function {
+        hir::Function::Bytecode {
             name: builtin::ENTRYPOINT_FUNC,
             signature: hir::FunctionSignature {
                 params: &[],
@@ -235,11 +242,10 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
         functions.push(entrypoint);
 
         let functions = functions.into_bump_slice();
-        let (globals, natives) = self.symbols.finish_program(self.arena);
+        let globals = self.symbols.into_globals();
 
         hir::Program {
             globals,
-            natives,
             functions,
             entry: FunctionId::new(functions.len() as u32 - 1),
         }
@@ -323,15 +329,6 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
                 Some((Binding::Function(id), _)) => {
                     ValueIsNotAssignable::new_spanned(hir::Type::Fn(id), assignment.target.span())
                         .emit(self.diags);
-
-                    (hir::Location::Error, hir::Type::Error)
-                }
-                Some((Binding::Native(id), _)) => {
-                    ValueIsNotAssignable::new_spanned(
-                        hir::Type::NativeFn(id),
-                        assignment.target.span(),
-                    )
-                    .emit(self.diags);
 
                     (hir::Location::Error, hir::Type::Error)
                 }
@@ -628,10 +625,7 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
                     rest,
                 })
             }
-            ty @ (hir::Type::Unit
-            | hir::Type::Never
-            | hir::Type::Fn(_)
-            | hir::Type::NativeFn(_)) => {
+            ty @ (hir::Type::Unit | hir::Type::Never | hir::Type::Fn(_)) => {
                 CannotCompareType::new_spanned(ty, first.span()).emit(self.diags);
 
                 hir::Expr::Error
@@ -738,53 +732,49 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
 
         let mut ty = callee.ty();
 
-        let apps =
-            self.arena
-                .alloc_slice_try_fill_iter(call.calls.iter().map(|ast::Args(args)| {
-                    let (native, signature) = match ty {
-                        hir::Type::Fn(id) => (false, self.symbols.function_signature(id)),
-                        hir::Type::NativeFn(id) => (true, self.symbols.native_signature(id)),
-                        hir::Type::Error => return Err(()),
-                        _ => {
-                            NonCallableType::new_spanned(ty, callee.span()).emit(self.diags);
+        let calls = self
+            .arena
+            .alloc_slice_try_fill_iter(call.calls.iter().map(|ast::Args(args)| {
+                let signature = match ty {
+                    hir::Type::Fn(id) => self.symbols.function_signature(id),
+                    hir::Type::Error => return Err(()),
+                    _ => {
+                        NonCallableType::new_spanned(ty, callee.span()).emit(self.diags);
 
-                            ty = hir::Type::Error;
+                        ty = hir::Type::Error;
 
-                            return Err(());
-                        }
-                    };
-
-                    ty = signature.ret;
-
-                    if args.len() != signature.params.len() {
-                        WrongNumberOfArgs::new_spanned(
-                            signature.params.len(),
-                            args.len(),
-                            callee.span(),
-                        )
-                        .emit(self.diags);
+                        return Err(());
                     }
+                };
 
-                    Ok(hir::Application {
-                        native,
-                        args: self.arena.alloc_slice_fill_iter(
-                            args.iter().zip(signature.params).map(|(expr, &ty)| {
-                                let mut expr = self.analyze_expr(expr);
-                                self.expect_ty(ty, &expr);
+                ty = signature.ret;
 
-                                expr.1 = ty;
+                if args.len() != signature.params.len() {
+                    WrongNumberOfArgs::new_spanned(
+                        signature.params.len(),
+                        args.len(),
+                        callee.span(),
+                    )
+                    .emit(self.diags);
+                }
 
-                                expr
-                            }),
-                        ),
-                    })
-                }))
-                .unwrap_or_default();
+                Ok(hir::Args(self.arena.alloc_slice_fill_iter(
+                    args.iter().zip(signature.params).map(|(expr, &ty)| {
+                        let mut expr = self.analyze_expr(expr);
+                        self.expect_ty(ty, &expr);
+
+                        expr.1 = ty;
+
+                        expr
+                    }),
+                )))
+            }))
+            .unwrap_or_default();
 
         (
             hir::Call {
                 callee: self.arena.alloc(callee.into_inner()),
-                apps,
+                calls,
             },
             ty,
         )
@@ -803,7 +793,6 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
                         Binding::Local(id) => hir::Expr::Local(id),
                         Binding::Global(id) => hir::Expr::Global(id),
                         Binding::Function(id) => hir::Expr::Function(id),
-                        Binding::Native(id) => hir::Expr::Native(id),
                     },
                     ty,
                 )

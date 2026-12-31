@@ -3,7 +3,7 @@ use core::num::NonZeroU32;
 
 use bumpalo::Bump;
 
-use crate::{HashMap, diagnostics::DiagnosticFmt};
+use crate::{HashMap, diagnostics::DiagnosticFmt, native::Native};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Index(NonZeroU32);
@@ -74,6 +74,16 @@ pub mod builtin {
 impl<'a> Pool<Lexing<'a>> {
     #[must_use]
     pub fn new(arena: &'a Bump) -> Self {
+        Self::seeded(arena, [])
+    }
+
+    #[must_use]
+    pub fn with_natives(arena: &'a Bump, natives: &[Native]) -> Self {
+        Self::seeded(arena, natives.iter().map(|native| native.name))
+    }
+
+    #[must_use]
+    pub fn seeded(arena: &'a Bump, seeds: impl IntoIterator<Item = &'static str>) -> Self {
         let mut pool = Self(Lexing {
             map: HashMap::default(),
             vec: Vec::new(),
@@ -83,6 +93,10 @@ impl<'a> Pool<Lexing<'a>> {
 
         for name in builtin::NAMES {
             pool.insert(name);
+        }
+
+        for seed in seeds {
+            pool.insert(seed);
         }
 
         pool

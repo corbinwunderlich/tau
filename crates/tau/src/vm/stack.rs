@@ -1,7 +1,7 @@
 use alloc::vec::Vec;
 
 use crate::{
-    bytecode::{Instruction, InstructionIndex, Program, Reg},
+    bytecode::{Function, Instruction, InstructionIndex, Program, Reg},
     hir::FunctionId,
     vm::Value,
 };
@@ -81,8 +81,12 @@ impl Stack {
 
     pub fn next_instruction(&mut self, program: &Program) -> Option<Instruction> {
         let frame = self.frame_mut()?;
-        let function = program.function(frame.function);
-        let instruction = function.instructions[frame.pc.index()];
+
+        let Function::Bytecode { instructions, .. } = program.function(frame.function) else {
+            return None;
+        };
+
+        let instruction = instructions[frame.pc.index()];
 
         frame.pc.increment();
 

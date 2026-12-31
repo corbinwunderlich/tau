@@ -4,7 +4,7 @@ use core::mem;
 use bumpalo::{Bump, collections::Vec as BumpVec};
 
 use crate::{
-    hir::{self, FunctionId, GlobalId, LocalId, NativeId, Ty},
+    hir::{self, FunctionId, GlobalId, LocalId, Ty},
     lexer::pool::{self, Pool},
     native::Native,
 };
@@ -67,7 +67,6 @@ pub enum Binding {
     Local(LocalId),
     Global(GlobalId),
     Function(FunctionId),
-    Native(NativeId),
 }
 
 #[derive(Clone, Copy)]
@@ -83,7 +82,6 @@ pub enum Error {
 
 pub struct Table<'arena> {
     functions: Vec<hir::FunctionSignature<'arena>>,
-    natives: Box<[Native]>,
     globals: BumpVec<'arena, hir::Global>,
     initialized_globals: usize,
     locals: BumpVec<'arena, hir::Local>,
@@ -92,14 +90,9 @@ pub struct Table<'arena> {
 }
 
 impl<'arena> Table<'arena> {
-    pub fn new(
-        arena: &'arena Bump,
-        pool: &Pool<pool::Resolved>,
-        natives: impl Into<Box<[Native]>>,
-    ) -> Self {
+    pub fn new(arena: &'arena Bump, pool: &Pool<pool::Resolved>, natives: &[Native]) -> Self {
         let mut table = Self {
             functions: Vec::new(),
-            natives: Box::new([]),
             globals: BumpVec::new_in(arena),
             initialized_globals: 0,
             locals: BumpVec::new_in(arena),
@@ -107,21 +100,18 @@ impl<'arena> Table<'arena> {
             scope: Scope::new(pool.len()),
         };
 
-        let natives = natives.into();
-
-        for (id, Native { name, .. }) in natives.iter().enumerate() {
-            let id = NativeId::new(id as u16);
-
+        for &Native {
+            name, signature, ..
+        } in natives
+        {
             let Some(name) = pool.index_of(name) else {
                 continue;
             };
 
             table
-                .bind(name, Binding::Native(id))
+                .declare_function(name, signature)
                 .expect("natives cannot have naming conflicts");
         }
-
-        table.natives = natives;
 
         table
     }
@@ -185,7 +175,6 @@ impl<'arena> Table<'arena> {
         let binding = self.scope.bindings[name.index()]?.binding;
 
         let ty = match binding {
-            Binding::Native(id) => hir::Type::NativeFn(id),
             Binding::Function(id) => hir::Type::Fn(id),
             Binding::Global(id) if self.is_initialized(id) => self.globals[id.index()].ty(),
             Binding::Global(_) => return None,
@@ -205,10 +194,6 @@ impl<'arena> Table<'arena> {
         self.functions.len()
     }
 
-    pub fn native_signature(&self, id: NativeId) -> hir::FunctionSignature<'arena> {
-        self.natives[id.index()].signature
-    }
-
     #[must_use]
     pub fn global_type(&self, id: GlobalId) -> hir::Type {
         self.globals[id.index()].ty()
@@ -220,10 +205,7 @@ impl<'arena> Table<'arena> {
     }
 
     #[must_use]
-    pub fn finish_program(self, arena: &'arena Bump) -> (&'arena [hir::Global], &'arena [Native]) {
-        (
-            self.globals.into_bump_slice(),
-            arena.alloc_slice_fill_iter(self.natives),
-        )
+    pub fn into_globals(self) -> &'arena [hir::Global] {
+        self.globals.into_bump_slice()
     }
 }

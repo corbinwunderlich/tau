@@ -15,6 +15,7 @@ use crate::{
         pool::Pool,
         token::Token,
     },
+    native::Native,
     source::{self, Spanned},
 };
 
@@ -53,18 +54,42 @@ pub struct Lexer<'arena, 'src, 'd, 'diag> {
 type Result<'diag, T> = core::result::Result<T, &'diag mut dyn UnspannedDiagnostic>;
 
 impl<'arena, 'src, 'd, 'diag> Lexer<'arena, 'src, 'd, 'diag> {
+    #[must_use]
     pub fn new(
         source_entry: &'src source::Entry,
         arena: &'arena Bump,
         diagnostics: &'d DiagnosticEngine<'diag>,
     ) -> Self {
+        Self::with_pool(source_entry, Pool::new(arena), diagnostics)
+    }
+
+    #[must_use]
+    pub const fn with_pool(
+        source_entry: &'src source::Entry,
+        pool: Pool<pool::Lexing<'arena>>,
+        diagnostics: &'d DiagnosticEngine<'diag>,
+    ) -> Self {
         Self {
             cursor: Cursor::new(source_entry),
-            pool: Pool::new(arena),
+            pool,
             string_buffer: String::new(),
 
             diags: diagnostics,
         }
+    }
+
+    #[must_use]
+    pub fn with_natives(
+        source_entry: &'src source::Entry,
+        arena: &'arena Bump,
+        natives: &[Native],
+        diagnostics: &'d DiagnosticEngine<'diag>,
+    ) -> Self {
+        Self::with_pool(
+            source_entry,
+            Pool::with_natives(arena, natives),
+            diagnostics,
+        )
     }
 
     fn skip_trivia(&mut self) {

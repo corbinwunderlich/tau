@@ -100,7 +100,7 @@ pub fn analyze<'src>(
     let lexer = Lexer::new(entry, arena, diagnostics);
     let parser = Parser::new(lexer, arena, diagnostics);
     let ast = parser.parse();
-    let analyzer = Analyzer::new(arena, diagnostics, &ast, []);
+    let analyzer = Analyzer::new(arena, diagnostics, &ast, &[]);
     let program = analyzer.analyze();
 
     (arena, program, ast.pool, map, diagnostics)
@@ -114,7 +114,7 @@ pub fn emit<'src>(
     let lexer = Lexer::new(entry, arena, diagnostics);
     let parser = Parser::new(lexer, arena, diagnostics);
     let ast = parser.parse();
-    let analyzer = Analyzer::new(arena, diagnostics, &ast, []);
+    let analyzer = Analyzer::new(arena, diagnostics, &ast, &[]);
     let hir = analyzer.analyze();
 
     assert!(!diagnostics.is_err());

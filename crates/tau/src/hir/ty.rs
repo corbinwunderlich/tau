@@ -2,7 +2,7 @@ use core::{fmt, ops::Deref};
 
 use crate::{
     ast::Dump,
-    hir::{FunctionId, NativeId},
+    hir::FunctionId,
     source::{self, HasSpan, Spanned},
 };
 
@@ -14,7 +14,6 @@ pub enum Type {
     Bool,
     Str,
     Fn(FunctionId),
-    NativeFn(NativeId),
     Error,
 }
 
@@ -26,7 +25,7 @@ impl Type {
 
     #[must_use]
     pub const fn callable(&self) -> bool {
-        matches!(self, Self::Fn(_) | Self::NativeFn(_) | Self::Error)
+        matches!(self, Self::Fn(_) | Self::Error)
     }
 }
 
@@ -39,7 +38,6 @@ impl fmt::Display for Type {
             Self::Bool => f.write_str("Bool"),
             Self::Str => f.write_str("Str"),
             Self::Fn(_) => write!(f, "Fn"),
-            Self::NativeFn(_) => write!(f, "NativeFn"),
             Self::Error => f.write_str("{Error}"),
         }
     }

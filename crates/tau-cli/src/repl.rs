@@ -42,9 +42,17 @@ pub fn run() -> ExitCode {
         let arena = Bump::new();
         let diagnostics = DiagnosticEngine::new(&arena);
 
-        let lexer = Lexer::new(map.get(id), &arena, &diagnostics);
+        let lexer = Lexer::with_natives(map.get(id), &arena, NATIVES, &diagnostics);
         let parser = Parser::new(lexer, &arena, &diagnostics);
         let ast = parser.parse();
+
+        if diagnostics.is_err() {
+            for render in diagnostics.render(&map, &ast.pool, &DIAGNOSTICS_RENDERER) {
+                anstream::eprintln!("{render}\n");
+            }
+
+            continue;
+        }
 
         let analyzer = Analyzer::new(&arena, &diagnostics, &ast, NATIVES);
         let hir = analyzer.analyze();
@@ -60,7 +68,7 @@ pub fn run() -> ExitCode {
         let emitter = Emitter::new(&hir, &ast.pool);
         let program = emitter.emit();
 
-        let mut vm = Vm::new(&program, NATIVES);
+        let mut vm = Vm::new(&program);
 
         if let Err(panic) = vm.run() {
             anstream::eprintln!("VM panicked: {panic:?}");

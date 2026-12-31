@@ -4,7 +4,7 @@ use crate::{
     ast::Dump,
     hir::{Block, Ty, Type},
     lexer::pool,
-    native::Native,
+    vm::NativeFn,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -46,31 +46,6 @@ impl GlobalId {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct NativeId(u16);
-
-impl Ty for NativeId {
-    fn ty(&self) -> Type {
-        Type::NativeFn(*self)
-    }
-}
-
-impl fmt::Display for NativeId {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "(native {})", self.0)
-    }
-}
-
-impl NativeId {
-    pub(crate) const fn new(id: u16) -> Self {
-        Self(id)
-    }
-
-    pub(crate) const fn index(self) -> usize {
-        self.0 as usize
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FunctionId(u32);
 
 impl FunctionId {
@@ -98,7 +73,6 @@ impl fmt::Display for FunctionId {
 pub struct Program<'a> {
     pub globals: &'a [Global],
 
-    pub natives: &'a [Native],
     pub functions: &'a [Function<'a>],
     pub entry: FunctionId,
 }
@@ -131,31 +105,48 @@ impl fmt::Display for Dump<'_, Program<'_>> {
     }
 }
 
-pub struct Function<'a> {
-    pub name: pool::Index,
-    pub signature: FunctionSignature<'a>,
-    pub locals: &'a [Local],
-    pub body: Block<'a>,
+pub enum Function<'a> {
+    Native {
+        name: &'static str,
+        signature: FunctionSignature<'a>,
+        func: NativeFn,
+    },
+    Bytecode {
+        name: pool::Index,
+        signature: FunctionSignature<'a>,
+        locals: &'a [Local],
+        body: Block<'a>,
+    },
 }
 
 impl fmt::Display for Dump<'_, Function<'_>> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Function::Bytecode {
+            name,
+            signature,
+            locals,
+            body,
+        } = self.node
+        else {
+            return Ok(());
+        };
+
         write!(
             f,
             "(function {} {}",
-            self.pool.resolve(self.node.name),
-            Dump::new(&self.node.signature, self.pool)
+            self.pool.resolve(*name),
+            Dump::new(signature, self.pool)
         )?;
 
-        for local in self.node.locals {
+        for local in *locals {
             write!(f, " {}", Dump::new(local, self.pool))?;
         }
 
-        write!(f, " {})", Dump::new(&self.node.body, self.pool))
+        write!(f, " {})", Dump::new(body, self.pool))
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Debug, Clone, Copy)]
 pub struct FunctionSignature<'a> {
     pub params: &'a [Type],
     pub ret: Type,

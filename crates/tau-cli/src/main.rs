@@ -63,7 +63,7 @@ fn main() -> ExitCode {
                 let ast = parser.parse();
 
                 if !diagnostics.is_err() {
-                    let analyzer = Analyzer::new(&arena, &diagnostics, &ast, []);
+                    let analyzer = Analyzer::new(&arena, &diagnostics, &ast, &[]);
                     let _ = analyzer.analyze();
                 }
 

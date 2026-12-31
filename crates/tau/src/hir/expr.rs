@@ -4,7 +4,7 @@ use tau_macros::Spanned;
 
 use crate::{
     ast::Dump,
-    hir::{Block, FunctionId, GlobalId, LocalId, NativeId, Ty, Type, Typed, op},
+    hir::{Block, FunctionId, GlobalId, LocalId, Ty, Type, Typed, op},
     lexer::pool,
     source::Spanned,
 };
@@ -27,7 +27,6 @@ pub enum Expr<'a> {
     Local(LocalId),
     Global(GlobalId),
     Function(FunctionId),
-    Native(NativeId),
     String(pool::Index),
     Integer(i64),
     Bool(bool),
@@ -84,7 +83,6 @@ impl fmt::Display for Dump<'_, Expr<'_>> {
             Expr::Local(id) => Dump::new(id, self.pool).fmt(f),
             Expr::Global(id) => id.fmt(f),
             Expr::Function(id) => id.fmt(f),
-            Expr::Native(id) => id.fmt(f),
             &Expr::String(index) => write!(f, "(string {:?})", self.pool.resolve(index)),
             &Expr::Integer(value) => write!(f, "(integer {value})"),
             &Expr::Bool(value) => write!(f, "(bool {value})"),
@@ -184,31 +182,28 @@ impl fmt::Display for Dump<'_, While<'_>> {
 
 pub struct Call<'a> {
     pub callee: &'a Expr<'a>,
-    pub apps: &'a [Application<'a>],
+    pub calls: &'a [Args<'a>],
 }
 
 impl fmt::Display for Dump<'_, Call<'_>> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "(call {}", Dump::new(self.node.callee, self.pool))?;
 
-        for application in self.node.apps {
-            write!(f, " {}", Dump::new(application, self.pool))?;
+        for call in self.node.calls {
+            write!(f, " {}", Dump::new(call, self.pool))?;
         }
 
         f.write_str(")")
     }
 }
 
-pub struct Application<'a> {
-    pub native: bool,
-    pub args: &'a [Typed<Expr<'a>>],
-}
+pub struct Args<'a>(pub &'a [Typed<Expr<'a>>]);
 
-impl fmt::Display for Dump<'_, Application<'_>> {
+impl fmt::Display for Dump<'_, Args<'_>> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("(")?;
 
-        let mut args = self.node.args.iter();
+        let mut args = self.node.0.iter();
 
         if let Some(arg) = args.next() {
             Dump::new(arg, self.pool).fmt(f)?;
