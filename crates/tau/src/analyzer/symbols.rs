@@ -4,7 +4,7 @@ use core::mem;
 use bumpalo::{Bump, collections::Vec as BumpVec};
 
 use crate::{
-    hir::{self, FunctionId, GlobalId, LocalId, NativeId, Ty},
+    hir::{self, FunctionId, GlobalId, LocalId, Native, NativeId, Ty},
     lexer::pool::{self, Pool},
 };
 
@@ -75,6 +75,7 @@ struct ScopedBinding {
     scope_id: ScopeId,
 }
 
+#[derive(Debug)]
 pub enum Error {
     Duplicate,
 }
@@ -107,8 +108,16 @@ impl<'arena> Table<'arena> {
 
         let natives = natives.into();
 
-        for (id, native) in natives.iter().enumerate() {
-            let _ = table.bind(native.name, Binding::Native(NativeId::new(id as u16)));
+        for (id, Native { name, .. }) in natives.iter().enumerate() {
+            let id = NativeId::new(id as u16);
+
+            let Some(name) = pool.index_of(name) else {
+                continue;
+            };
+
+            table
+                .bind(name, Binding::Native(id))
+                .expect("natives cannot have naming conflicts");
         }
 
         table.natives = natives;

@@ -44,7 +44,7 @@ pub fn lex<'src>(
 ) {
     let (arena, map, entry, diagnostics) = new_entry_and_diagnostics(text);
 
-    let mut lexer = Lexer::new(entry, &[], arena, diagnostics);
+    let mut lexer = Lexer::new(entry, arena, diagnostics);
     let tokens = {
         let mut tokens = Vec::new();
 
@@ -79,7 +79,7 @@ pub fn parse<'src>(
 ) {
     let (arena, map, entry, diagnostics) = new_entry_and_diagnostics(text);
 
-    let lexer = Lexer::new(entry, &[], arena, diagnostics);
+    let lexer = Lexer::new(entry, arena, diagnostics);
     let parser = Parser::new(lexer, arena, diagnostics);
     let ast = parser.parse();
 
@@ -97,7 +97,7 @@ pub fn analyze<'src>(
 ) {
     let (arena, map, entry, diagnostics) = new_entry_and_diagnostics(text);
 
-    let lexer = Lexer::new(entry, &[], arena, diagnostics);
+    let lexer = Lexer::new(entry, arena, diagnostics);
     let parser = Parser::new(lexer, arena, diagnostics);
     let ast = parser.parse();
     let analyzer = Analyzer::new(arena, diagnostics, &ast, []);
@@ -111,7 +111,7 @@ pub fn emit<'src>(
 ) -> (bytecode::Program, Pool<pool::Resolved<'static>>) {
     let (arena, _, entry, diagnostics) = new_entry_and_diagnostics(text);
 
-    let lexer = Lexer::new(entry, &[], arena, diagnostics);
+    let lexer = Lexer::new(entry, arena, diagnostics);
     let parser = Parser::new(lexer, arena, diagnostics);
     let ast = parser.parse();
     let analyzer = Analyzer::new(arena, diagnostics, &ast, []);

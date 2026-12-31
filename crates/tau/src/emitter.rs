@@ -100,7 +100,7 @@ impl<'a> Emitter<'a> {
                 .natives
                 .iter()
                 .map(|native| bytecode::Native {
-                    name: self.pool.resolve(native.name).into(),
+                    name: native.name,
                     params: native.signature.params.len() as u32,
                     ret: Self::emit_ty(native.signature.ret),
                 })

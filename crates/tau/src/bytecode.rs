@@ -95,7 +95,7 @@ impl fmt::Display for Const {
 }
 
 pub struct Native {
-    pub name: Box<str>,
+    pub name: &'static str,
     pub params: u32,
     pub ret: Type,
 }

@@ -131,7 +131,7 @@ impl fmt::Display for Dump<'_, Program<'_>> {
 }
 
 pub struct Native<'a> {
-    pub name: pool::Index,
+    pub name: &'static str,
     pub signature: FunctionSignature<'a>,
 }
 

@@ -40,9 +40,7 @@ pub fn run() -> ExitCode {
         let arena = Bump::new();
         let diagnostics = DiagnosticEngine::new(&arena);
 
-        let mut lexer = Lexer::new(map.get(id), &["print"], &arena, &diagnostics);
-        let print_index = lexer.index_of("print");
-
+        let lexer = Lexer::new(map.get(id), &arena, &diagnostics);
         let parser = Parser::new(lexer, &arena, &diagnostics);
         let ast = parser.parse();
 
@@ -51,7 +49,7 @@ pub fn run() -> ExitCode {
             &diagnostics,
             &ast,
             [Native {
-                name: print_index,
+                name: "print",
                 signature: FunctionSignature {
                     params: &[Type::Str],
                     ret: Type::Unit,

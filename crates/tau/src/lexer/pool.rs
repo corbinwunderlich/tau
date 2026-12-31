@@ -73,7 +73,7 @@ pub mod builtin {
 
 impl<'a> Pool<Lexing<'a>> {
     #[must_use]
-    pub fn new(arena: &'a Bump, natives: &[&str]) -> Self {
+    pub fn new(arena: &'a Bump) -> Self {
         let mut pool = Self(Lexing {
             map: HashMap::default(),
             vec: Vec::new(),
@@ -83,10 +83,6 @@ impl<'a> Pool<Lexing<'a>> {
 
         for name in builtin::NAMES {
             pool.insert(name);
-        }
-
-        for native in natives {
-            pool.insert(native);
         }
 
         pool
@@ -129,5 +125,14 @@ impl<'a> Pool<Resolved<'a>> {
     #[must_use]
     pub const fn is_empty(&self) -> bool {
         self.0.vec.is_empty()
+    }
+
+    #[must_use]
+    pub fn index_of(&self, identifier: &str) -> Option<Index> {
+        self.0
+            .vec
+            .iter()
+            .position(|&interned| interned == identifier)
+            .map(|index| Index::new(index as u32 + 1))
     }
 }
