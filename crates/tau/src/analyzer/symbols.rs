@@ -4,7 +4,7 @@ use core::mem;
 use bumpalo::{Bump, collections::Vec as BumpVec};
 
 use crate::{
-    hir::{self, FunctionId, GlobalId, LocalId, Ty},
+    hir::{self, FunctionId, GlobalId, LocalId, NativeId, Ty},
     lexer::pool::{self, Pool},
 };
 
@@ -66,6 +66,7 @@ pub enum Binding {
     Local(LocalId),
     Global(GlobalId),
     Function(FunctionId),
+    Native(NativeId),
 }
 
 #[derive(Clone, Copy)]
@@ -80,6 +81,7 @@ pub enum Error {
 
 pub struct Table<'arena> {
     functions: Vec<hir::FunctionSignature<'arena>>,
+    natives: Box<[hir::Native<'arena>]>,
     globals: BumpVec<'arena, hir::Global>,
     initialized_globals: usize,
     locals: BumpVec<'arena, hir::Local>,
@@ -88,15 +90,30 @@ pub struct Table<'arena> {
 }
 
 impl<'arena> Table<'arena> {
-    pub fn new(arena: &'arena Bump, pool: &Pool<pool::Resolved>) -> Self {
-        Self {
+    pub fn new(
+        arena: &'arena Bump,
+        pool: &Pool<pool::Resolved>,
+        natives: impl Into<Box<[hir::Native<'arena>]>>,
+    ) -> Self {
+        let mut table = Self {
             functions: Vec::new(),
+            natives: Box::new([]),
             globals: BumpVec::new_in(arena),
             initialized_globals: 0,
             locals: BumpVec::new_in(arena),
 
             scope: Scope::new(pool.len()),
+        };
+
+        let natives = natives.into();
+
+        for (id, native) in natives.iter().enumerate() {
+            let _ = table.bind(native.name, Binding::Native(NativeId::new(id as u16)));
         }
+
+        table.natives = natives;
+
+        table
     }
 
     pub fn declare_function(
@@ -158,6 +175,7 @@ impl<'arena> Table<'arena> {
         let binding = self.scope.bindings[name.index()]?.binding;
 
         let ty = match binding {
+            Binding::Native(id) => hir::Type::NativeFn(id),
             Binding::Function(id) => hir::Type::Fn(id),
             Binding::Global(id) if self.is_initialized(id) => self.globals[id.index()].ty(),
             Binding::Global(_) => return None,
@@ -168,13 +186,17 @@ impl<'arena> Table<'arena> {
     }
 
     #[must_use]
-    pub fn signature(&self, id: FunctionId) -> hir::FunctionSignature<'arena> {
+    pub fn function_signature(&self, id: FunctionId) -> hir::FunctionSignature<'arena> {
         self.functions[id.index()]
     }
 
     #[must_use]
     pub const fn function_count(&self) -> usize {
         self.functions.len()
+    }
+
+    pub fn native_signature(&self, id: NativeId) -> hir::FunctionSignature<'arena> {
+        self.natives[id.index()].signature
     }
 
     #[must_use]
@@ -188,7 +210,13 @@ impl<'arena> Table<'arena> {
     }
 
     #[must_use]
-    pub fn into_globals(self) -> &'arena [hir::Global] {
-        self.globals.into_bump_slice()
+    pub fn finish_program(
+        self,
+        arena: &'arena Bump,
+    ) -> (&'arena [hir::Global], &'arena [hir::Native<'arena>]) {
+        (
+            self.globals.into_bump_slice(),
+            arena.alloc_slice_fill_iter(self.natives),
+        )
     }
 }

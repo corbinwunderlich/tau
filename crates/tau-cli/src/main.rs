@@ -57,13 +57,13 @@ fn main() -> ExitCode {
                 let arena = Bump::new();
                 let diagnostics = DiagnosticEngine::new(&arena);
 
-                let lexer = Lexer::new(map.get(id), &arena, &diagnostics);
+                let lexer = Lexer::new(map.get(id), &[], &arena, &diagnostics);
                 let parser = Parser::new(lexer, &arena, &diagnostics);
 
                 let ast = parser.parse();
 
                 if !diagnostics.is_err() {
-                    let analyzer = Analyzer::new(&arena, &diagnostics, &ast);
+                    let analyzer = Analyzer::new(&arena, &diagnostics, &ast, []);
                     let _ = analyzer.analyze();
                 }
 

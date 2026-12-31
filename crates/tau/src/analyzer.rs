@@ -1,4 +1,4 @@
-use alloc::vec::Vec;
+use alloc::{boxed::Box, vec::Vec};
 
 use bumpalo::{Bump, collections::Vec as BumpVec};
 
@@ -41,6 +41,7 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
         arena: &'arena Bump,
         diags: &'d DiagnosticEngine<'diag>,
         ast: &'ast Ast<'ast>,
+        natives: impl Into<Box<[hir::Native<'arena>]>>,
     ) -> Self {
         Self {
             arena,
@@ -48,7 +49,7 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
 
             ast,
 
-            symbols: symbols::Table::new(arena, &ast.pool),
+            symbols: symbols::Table::new(arena, &ast.pool, natives),
             body: Body {
                 ret: hir::Type::Unit,
             },
@@ -132,7 +133,7 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
                 break;
             }
 
-            let signature = self.symbols.signature(id);
+            let signature = self.symbols.function_signature(id);
 
             self.body = Body { ret: signature.ret };
             self.symbols.scope.enter();
@@ -233,9 +234,11 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
         functions.push(entrypoint);
 
         let functions = functions.into_bump_slice();
+        let (globals, natives) = self.symbols.finish_program(self.arena);
 
         hir::Program {
-            globals: self.symbols.into_globals(),
+            globals,
+            natives,
             functions,
             entry: FunctionId::new(functions.len() as u32 - 1),
         }
@@ -319,6 +322,15 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
                 Some((Binding::Function(id), _)) => {
                     ValueIsNotAssignable::new_spanned(hir::Type::Fn(id), assignment.target.span())
                         .emit(self.diags);
+
+                    (hir::Location::Error, hir::Type::Error)
+                }
+                Some((Binding::Native(id), _)) => {
+                    ValueIsNotAssignable::new_spanned(
+                        hir::Type::NativeFn(id),
+                        assignment.target.span(),
+                    )
+                    .emit(self.diags);
 
                     (hir::Location::Error, hir::Type::Error)
                 }
@@ -615,7 +627,10 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
                     rest,
                 })
             }
-            ty @ (hir::Type::Unit | hir::Type::Never | hir::Type::Fn(_)) => {
+            ty @ (hir::Type::Unit
+            | hir::Type::Never
+            | hir::Type::Fn(_)
+            | hir::Type::NativeFn(_)) => {
                 CannotCompareType::new_spanned(ty, first.span()).emit(self.diags);
 
                 hir::Expr::Error
@@ -722,50 +737,53 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
 
         let mut ty = callee.ty();
 
-        let calls = self
-            .arena
-            .alloc_slice_try_fill_iter(call.calls.iter().map(|ast::Args(args)| {
-                let id = match ty {
-                    hir::Type::Fn(id) => id,
-                    hir::Type::Error => return Err(()),
-                    _ => {
-                        NonCallableType::new_spanned(ty, callee.span()).emit(self.diags);
+        let apps =
+            self.arena
+                .alloc_slice_try_fill_iter(call.calls.iter().map(|ast::Args(args)| {
+                    let (native, signature) = match ty {
+                        hir::Type::Fn(id) => (false, self.symbols.function_signature(id)),
+                        hir::Type::NativeFn(id) => (true, self.symbols.native_signature(id)),
+                        hir::Type::Error => return Err(()),
+                        _ => {
+                            NonCallableType::new_spanned(ty, callee.span()).emit(self.diags);
 
-                        ty = hir::Type::Error;
+                            ty = hir::Type::Error;
 
-                        return Err(());
+                            return Err(());
+                        }
+                    };
+
+                    ty = signature.ret;
+
+                    if args.len() != signature.params.len() {
+                        WrongNumberOfArgs::new_spanned(
+                            signature.params.len(),
+                            args.len(),
+                            callee.span(),
+                        )
+                        .emit(self.diags);
                     }
-                };
 
-                let signature = self.symbols.signature(id);
-                ty = signature.ret;
+                    Ok(hir::Application {
+                        native,
+                        args: self.arena.alloc_slice_fill_iter(
+                            args.iter().zip(signature.params).map(|(expr, &ty)| {
+                                let mut expr = self.analyze_expr(expr);
+                                self.expect_ty(ty, &expr);
 
-                if args.len() != signature.params.len() {
-                    WrongNumberOfArgs::new_spanned(
-                        signature.params.len(),
-                        args.len(),
-                        callee.span(),
-                    )
-                    .emit(self.diags);
-                }
+                                expr.1 = ty;
 
-                Ok(hir::Args(self.arena.alloc_slice_fill_iter(
-                    args.iter().zip(signature.params).map(|(expr, &ty)| {
-                        let mut expr = self.analyze_expr(expr);
-                        self.expect_ty(ty, &expr);
-
-                        expr.1 = ty;
-
-                        expr
-                    }),
-                )))
-            }))
-            .unwrap_or_default();
+                                expr
+                            }),
+                        ),
+                    })
+                }))
+                .unwrap_or_default();
 
         (
             hir::Call {
                 callee: self.arena.alloc(callee.into_inner()),
-                calls,
+                apps,
             },
             ty,
         )
@@ -784,6 +802,7 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
                         Binding::Local(id) => hir::Expr::Local(id),
                         Binding::Global(id) => hir::Expr::Global(id),
                         Binding::Function(id) => hir::Expr::Function(id),
+                        Binding::Native(id) => hir::Expr::Native(id),
                     },
                     ty,
                 )

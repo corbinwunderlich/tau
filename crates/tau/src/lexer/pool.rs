@@ -73,7 +73,7 @@ pub mod builtin {
 
 impl<'a> Pool<Lexing<'a>> {
     #[must_use]
-    pub fn new(arena: &'a Bump) -> Self {
+    pub fn new(arena: &'a Bump, natives: &[&str]) -> Self {
         let mut pool = Self(Lexing {
             map: HashMap::default(),
             vec: Vec::new(),
@@ -83,6 +83,10 @@ impl<'a> Pool<Lexing<'a>> {
 
         for name in builtin::NAMES {
             pool.insert(name);
+        }
+
+        for native in natives {
+            pool.insert(native);
         }
 
         pool

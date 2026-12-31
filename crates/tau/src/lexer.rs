@@ -55,16 +55,21 @@ type Result<'diag, T> = core::result::Result<T, &'diag mut dyn UnspannedDiagnost
 impl<'arena, 'src, 'd, 'diag> Lexer<'arena, 'src, 'd, 'diag> {
     pub fn new(
         source_entry: &'src source::Entry,
+        natives: &[&str],
         arena: &'arena Bump,
         diagnostics: &'d DiagnosticEngine<'diag>,
     ) -> Self {
         Self {
             cursor: Cursor::new(source_entry),
-            pool: Pool::new(arena),
+            pool: Pool::new(arena, natives),
             string_buffer: String::new(),
 
             diags: diagnostics,
         }
+    }
+
+    pub fn index_of(&mut self, identifier: &str) -> pool::Index {
+        self.pool.insert(identifier)
     }
 
     fn skip_trivia(&mut self) {
@@ -293,7 +298,7 @@ pub mod test_utils {
         }
 
         fn pool(self) -> Pool<pool::Resolved<'static>> {
-            Pool::new(Box::leak(Box::new(Bump::new()))).resolve()
+            Pool::new(Box::leak(Box::new(Bump::new())), &[]).resolve()
         }
     }
 }

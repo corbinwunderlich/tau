@@ -4,7 +4,7 @@ use core::mem;
 use crate::{
     HashMap,
     bytecode::{self, Const, ConstId, Instruction, InstructionIndex, Reg},
-    hir::{self, FunctionId, GlobalId, Ty},
+    hir::{self, FunctionId, GlobalId, NativeId, Ty},
     lexer::pool::{self, Pool},
     source::Spanned,
 };
@@ -95,6 +95,16 @@ impl<'a> Emitter<'a> {
                 .iter()
                 .map(|global| Self::emit_ty(global.ty()))
                 .collect(),
+            natives: self
+                .hir
+                .natives
+                .iter()
+                .map(|native| bytecode::Native {
+                    name: self.pool.resolve(native.name).into(),
+                    params: native.signature.params.len() as u32,
+                    ret: Self::emit_ty(native.signature.ret),
+                })
+                .collect(),
             functions: self
                 .hir
                 .functions
@@ -182,6 +192,7 @@ impl<'a> Emitter<'a> {
             hir::Type::Bool => bytecode::Type::Bool,
             hir::Type::Str => bytecode::Type::Str,
             hir::Type::Fn(id) => bytecode::Type::Fn(id),
+            hir::Type::NativeFn(id) => bytecode::Type::NativeFn(id),
             hir::Type::Never | hir::Type::Error => {
                 unreachable!("no register can have type {ty:?}")
             }
@@ -264,6 +275,7 @@ impl<'a> Emitter<'a> {
             &hir::Expr::Local(id) => Some(id.into()),
             &hir::Expr::Global(id) => Some(self.emit_global(id)),
             &hir::Expr::Function(id) => Some(self.emit_function(id)),
+            &hir::Expr::Native(id) => Some(self.emit_native(id)),
             &hir::Expr::String(index) => Some(self.emit_string(index)),
             &hir::Expr::Integer(value) => Some(self.emit_integer(value)),
             &hir::Expr::Bool(value) => Some(self.emit_bool(value)),
@@ -610,9 +622,9 @@ impl<'a> Emitter<'a> {
     }
 
     fn emit_call(&mut self, call: &hir::Call) -> Reg {
-        call.calls
-            .iter()
-            .fold(self.emit_expr(call.callee), |callee, hir::Args(args)| {
+        call.apps.iter().fold(
+            self.emit_expr(call.callee),
+            |callee, &hir::Application { native, args }| {
                 let src = self.fresh_reg();
                 let regs: Box<_> = args.iter().map(|_| self.fresh_reg()).collect();
 
@@ -637,10 +649,18 @@ impl<'a> Emitter<'a> {
 
                 let dst = self.alloc_reg();
 
-                self.instructions.push(Instruction::Call {
-                    src,
-                    args: args.len() as u32,
-                    dst,
+                self.instructions.push(if native {
+                    Instruction::CallNative {
+                        src,
+                        args: args.len() as u32,
+                        dst,
+                    }
+                } else {
+                    Instruction::Call {
+                        src,
+                        args: args.len() as u32,
+                        dst,
+                    }
                 });
 
                 for reg in regs {
@@ -648,7 +668,8 @@ impl<'a> Emitter<'a> {
                 }
 
                 dst
-            })
+            },
+        )
     }
 
     fn emit_global(&mut self, id: GlobalId) -> Reg {
@@ -661,6 +682,13 @@ impl<'a> Emitter<'a> {
     fn emit_function(&mut self, id: FunctionId) -> Reg {
         let dst = self.alloc_reg();
         self.instructions.push(Instruction::LoadFunc { id, dst });
+
+        dst
+    }
+
+    fn emit_native(&mut self, id: NativeId) -> Reg {
+        let dst = self.alloc_reg();
+        self.instructions.push(Instruction::LoadNative { id, dst });
 
         dst
     }

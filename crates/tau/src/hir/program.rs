@@ -45,6 +45,31 @@ impl GlobalId {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NativeId(u16);
+
+impl Ty for NativeId {
+    fn ty(&self) -> Type {
+        Type::NativeFn(*self)
+    }
+}
+
+impl fmt::Display for NativeId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "(native {})", self.0)
+    }
+}
+
+impl NativeId {
+    pub(crate) const fn new(id: u16) -> Self {
+        Self(id)
+    }
+
+    pub(crate) const fn index(self) -> usize {
+        self.0 as usize
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FunctionId(u32);
 
 impl FunctionId {
@@ -72,6 +97,7 @@ impl fmt::Display for FunctionId {
 pub struct Program<'a> {
     pub globals: &'a [Global],
 
+    pub natives: &'a [Native<'a>],
     pub functions: &'a [Function<'a>],
     pub entry: FunctionId,
 }
@@ -102,6 +128,11 @@ impl fmt::Display for Dump<'_, Program<'_>> {
 
         write!(f, " entry {})", Dump::new(&self.node.entry, self.pool))
     }
+}
+
+pub struct Native<'a> {
+    pub name: pool::Index,
+    pub signature: FunctionSignature<'a>,
 }
 
 pub struct Function<'a> {

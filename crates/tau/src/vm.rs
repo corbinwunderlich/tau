@@ -2,7 +2,7 @@ use alloc::{borrow::ToOwned, boxed::Box, vec};
 
 use crate::{
     bytecode::{Const, ConstId, Instruction, InstructionIndex, Program, Reg},
-    hir::{FunctionId, GlobalId},
+    hir::{FunctionId, GlobalId, NativeId},
     vm::{heap::Heap, stack::Stack},
 };
 
@@ -10,10 +10,10 @@ mod heap;
 mod stack;
 
 #[derive(Clone, Copy)]
-union Value {
-    byte: u64,
-    int: i64,
-    bool: bool,
+pub union Value {
+    pub byte: u64,
+    pub int: i64,
+    pub bool: bool,
 }
 
 impl Default for Value {
@@ -40,8 +40,11 @@ impl From<bool> for Value {
     }
 }
 
+pub type NativeFn = fn(heap: &Heap, args: &[Value]) -> Value;
+
 pub struct Vm<'p> {
     program: &'p Program,
+    natives: Box<[NativeFn]>,
 
     globals: Box<[Value]>,
 
@@ -60,9 +63,10 @@ pub enum Panic {
 
 impl<'p> Vm<'p> {
     #[must_use]
-    pub fn new(program: &'p Program) -> Self {
+    pub fn new(program: &'p Program, natives: impl Into<Box<[NativeFn]>>) -> Self {
         Self {
             program,
+            natives: natives.into(),
 
             globals: vec![Value::default(); program.globals.len()].into_boxed_slice(),
 
@@ -98,6 +102,9 @@ impl<'p> Vm<'p> {
                     self.stack.write(dst, value);
                 }
                 Instruction::LoadFunc { id, dst } => {
+                    self.stack.write(dst, id.index() as u64);
+                }
+                Instruction::LoadNative { id, dst } => {
                     self.stack.write(dst, id.index() as u64);
                 }
                 Instruction::Copy { src, dst } => {
@@ -163,6 +170,7 @@ impl<'p> Vm<'p> {
                     self.stack.write(dst, value);
                 }
                 Instruction::Call { src, args, dst } => self.call(src, args, dst),
+                Instruction::CallNative { src, args, dst } => self.call_native(src, args, dst),
                 Instruction::GetGlobal { id, dst } => self.get_global(id, dst),
                 Instruction::StoreGlobal { src, id } => self.store_global(src, id),
                 Instruction::Jump { target } => self.jump(target),
@@ -210,6 +218,20 @@ impl<'p> Vm<'p> {
 
         self.stack
             .prepare_call(self.program, callee, src, args, dst);
+    }
+
+    fn call_native(&mut self, src: Reg, args: u32, dst: Reg) {
+        let callee = NativeId::new(self.stack.read_raw(src) as u16);
+
+        self.stack.write(
+            dst,
+            self.natives[callee.index()](
+                &self.heap,
+                &(0..args)
+                    .map(|arg| self.stack.read(Reg(src.0 + arg + 1)))
+                    .collect::<Box<_>>(),
+            ),
+        );
     }
 
     fn get_global(&mut self, id: GlobalId, dst: Reg) {

@@ -4,7 +4,7 @@ use alloc::boxed::Box;
 
 use crate::{
     ast::Dump,
-    hir::{FunctionId, GlobalId, LocalId},
+    hir::{FunctionId, GlobalId, LocalId, NativeId},
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -14,6 +14,7 @@ pub enum Type {
     Bool,
     Str,
     Fn(FunctionId),
+    NativeFn(NativeId),
 }
 
 impl fmt::Display for Type {
@@ -24,6 +25,7 @@ impl fmt::Display for Type {
             Self::Bool => write!(f, "Bool"),
             Self::Str => write!(f, "Str"),
             Self::Fn(id) => write!(f, "Fn#f{}", id.index()),
+            Self::NativeFn(id) => write!(f, "Fn#n{}", id.index()),
         }
     }
 }
@@ -32,6 +34,7 @@ pub struct Program {
     pub consts: Box<[Const]>,
     pub globals: Box<[Type]>,
 
+    pub natives: Box<[Native]>,
     pub functions: Box<[Function]>,
     pub entry: FunctionId,
 }
@@ -65,6 +68,10 @@ impl fmt::Display for Dump<'_, Program> {
             writeln!(f)?;
         }
 
+        for (id, native) in self.node.natives.iter().enumerate() {
+            writeln!(f, "func n{id} {}", Dump::new(native, self.pool))?;
+        }
+
         for (id, function) in self.node.functions.iter().enumerate() {
             writeln!(f, "func f{id} {}", Dump::new(function, self.pool))?;
         }
@@ -84,6 +91,24 @@ impl fmt::Display for Const {
             Self::Integer(value) => write!(f, "Int {value}"),
             Self::String(value) => write!(f, "Str {value:?}"),
         }
+    }
+}
+
+pub struct Native {
+    pub name: Box<str>,
+    pub params: u32,
+    pub ret: Type,
+}
+
+impl fmt::Display for Native {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}(", self.name)?;
+
+        for param in 0..self.params {
+            write!(f, "r{param},")?;
+        }
+
+        writeln!(f, ") {}", self.ret)
     }
 }
 
@@ -198,6 +223,7 @@ pub enum Instruction {
     LoadInt { value: i16, dst: Reg },
     LoadBool { value: bool, dst: Reg },
     LoadFunc { id: FunctionId, dst: Reg },
+    LoadNative { id: NativeId, dst: Reg },
     Copy { src: Reg, dst: Reg },
 
     AddInt { a: Reg, b: Reg, dst: Reg },
@@ -218,6 +244,7 @@ pub enum Instruction {
     NotBool { src: Reg, dst: Reg },
 
     Call { src: Reg, args: u32, dst: Reg },
+    CallNative { src: Reg, args: u32, dst: Reg },
 
     GetGlobal { id: GlobalId, dst: Reg },
     StoreGlobal { src: Reg, id: GlobalId },
@@ -236,6 +263,7 @@ impl fmt::Display for Instruction {
             Self::LoadInt { value, dst } => write!(f, "{dst} = load_int {value}"),
             Self::LoadBool { value, dst } => write!(f, "{dst} = load_bool {value}"),
             Self::LoadFunc { id, dst } => write!(f, "{dst} = load_func f{}", id.index()),
+            Self::LoadNative { id, dst } => write!(f, "{dst} = load_native n{}", id.index()),
             Self::Copy { src, dst } => write!(f, "{dst} = copy {src}"),
 
             Self::AddInt { a, b, dst } => write!(f, "{dst} = add.int {a}, {b}"),
@@ -257,6 +285,15 @@ impl fmt::Display for Instruction {
 
             Self::Call { src, args, dst } => {
                 write!(f, "{dst} = call {src}(")?;
+
+                for arg in (1..=*args).map(|reg| Reg(src.0 + reg)) {
+                    write!(f, "{arg},")?;
+                }
+
+                f.write_str(")")
+            }
+            Self::CallNative { src, args, dst } => {
+                write!(f, "{dst} = call.native {src}(")?;
 
                 for arg in (1..=*args).map(|reg| Reg(src.0 + reg)) {
                     write!(f, "{arg},")?;
