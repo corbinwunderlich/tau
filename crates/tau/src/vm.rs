@@ -42,7 +42,7 @@ impl From<bool> for Value {
     }
 }
 
-pub type NativeFn = fn(heap: &Heap, args: &[Value]) -> Value;
+pub type NativeFn = fn(heap: &Heap, args: &mut dyn Iterator<Item = Value>) -> Value;
 
 pub struct Vm<'p> {
     program: &'p Program,
@@ -219,9 +219,7 @@ impl<'p> Vm<'p> {
                 dst,
                 func(
                     &self.heap,
-                    &(0..args)
-                        .map(|arg| self.stack.read(Reg(src.0 + arg + 1)))
-                        .collect::<Box<_>>(),
+                    &mut (0..args).map(|arg| self.stack.read(Reg(src.0 + arg + 1))),
                 ),
             ),
             Function::Bytecode { .. } => self.stack.prepare_call(self.program, id, src, args, dst),
