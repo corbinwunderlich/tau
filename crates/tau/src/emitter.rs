@@ -288,6 +288,10 @@ impl<'a> Emitter<'a> {
         }
         .unwrap_or_else(|| self.alloc_reg());
 
+        // TODO: fix this
+        // all this stuff is for operands to evaluate left to right
+        // i need to figure out a way to do this without looking ahead at the next operands
+        // the register cost is... immense
         let dst = self.alloc_reg();
 
         self.instructions.push(Instruction::Copy { src, dst });
