@@ -113,6 +113,8 @@ impl<'arena> Table<'arena> {
                 .expect("natives cannot have naming conflicts");
         }
 
+        table.scope.enter();
+
         table
     }
 
