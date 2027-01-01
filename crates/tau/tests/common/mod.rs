@@ -14,7 +14,7 @@ use tau::{
     native::Native,
     parser::Parser,
     source::{self, Spanned},
-    vm::{Panic, Vm},
+    vm::{Panic, Vm, VmLimit},
 };
 
 fn new_entry_and_diagnostics<'src>(
@@ -168,5 +168,5 @@ pub fn run<'src>(text: impl Into<&'src str>, natives: &'static [Native]) -> Opti
     let program = emitter.emit();
 
     let mut vm = Vm::new(&program);
-    vm.run().err()
+    vm.run(VmLimit::new(0x0010_0000)).err()
 }

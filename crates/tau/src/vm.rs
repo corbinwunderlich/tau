@@ -53,12 +53,25 @@ pub struct Vm<'p> {
     heap: Heap,
 }
 
+#[derive(Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct VmLimit(u32);
+
+impl VmLimit {
+    pub const NONE: Self = Self::new(0);
+
+    #[must_use]
+    pub const fn new(limit: u32) -> Self {
+        Self(limit)
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Panic {
     Overflow,
     ZeroDivisor,
     NegativeExponent,
     MaxFramesExceeded,
+    MaxStepsExceeded,
 }
 
 impl<'p> Vm<'p> {
@@ -76,14 +89,22 @@ impl<'p> Vm<'p> {
         }
     }
 
-    pub fn run(&mut self) -> Result<(), Panic> {
+    pub fn run(&mut self, limit: VmLimit) -> Result<(), Panic> {
         self.stack.push(
             self.program.entry,
             self.program.function(self.program.entry).size(),
             Reg(0),
         );
 
+        let mut steps: u64 = 0;
+
         loop {
+            if limit != VmLimit::NONE && steps > u64::from(limit.0) {
+                return Err(Panic::MaxStepsExceeded);
+            }
+
+            steps += 1;
+
             if self.stack.depth() > Self::MAX_FRAMES {
                 return Err(Panic::MaxFramesExceeded);
             }

@@ -3,8 +3,14 @@ use std::process::ExitCode;
 use bumpalo::Bump;
 use rustyline::{DefaultEditor, error::ReadlineError};
 use tau::{
-    analyzer::Analyzer, diagnostics::DiagnosticEngine, emitter::Emitter, lexer::Lexer,
-    native::Native, parser::Parser, source, vm::Vm,
+    analyzer::Analyzer,
+    diagnostics::DiagnosticEngine,
+    emitter::Emitter,
+    lexer::Lexer,
+    native::Native,
+    parser::Parser,
+    source,
+    vm::{Vm, VmLimit},
 };
 use tau_macros::native;
 
@@ -73,7 +79,7 @@ pub fn run() -> ExitCode {
         // also needs recoverable panics, so probably an exception system
         let mut vm = Vm::new(&program);
 
-        if let Err(panic) = vm.run() {
+        if let Err(panic) = vm.run(VmLimit::new(0x0FFF_FFFF)) {
             anstream::eprintln!("VM panicked: {panic:?}");
 
             continue;

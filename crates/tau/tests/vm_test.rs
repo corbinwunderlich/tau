@@ -82,6 +82,11 @@ fn max_frames() {
 }
 
 #[test]
+fn max_steps() {
+    check_panic("while true {}", Panic::MaxStepsExceeded);
+}
+
+#[test]
 fn constants() {
     check_no_panic(r#"assert_int_eq(10, 10)"#);
     check_no_panic(r#"assert_int_ne(8, 7)"#);
