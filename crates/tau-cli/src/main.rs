@@ -57,7 +57,7 @@ fn main() -> ExitCode {
                 let arena = Bump::new();
                 let diagnostics = DiagnosticEngine::new(&arena);
 
-                let lexer = Lexer::new(map.get(id), &arena, &diagnostics);
+                let lexer = Lexer::without_natives(map.get(id), &arena, &diagnostics);
                 let parser = Parser::new(lexer, &arena, &diagnostics);
 
                 let ast = parser.parse();

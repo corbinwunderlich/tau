@@ -55,7 +55,7 @@ type Result<'diag, T> = core::result::Result<T, &'diag mut dyn UnspannedDiagnost
 
 impl<'arena, 'src, 'd, 'diag> Lexer<'arena, 'src, 'd, 'diag> {
     #[must_use]
-    pub fn new(
+    pub fn without_natives(
         source_entry: &'src source::Entry,
         arena: &'arena Bump,
         diagnostics: &'d DiagnosticEngine<'diag>,
