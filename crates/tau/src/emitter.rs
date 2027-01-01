@@ -260,7 +260,7 @@ impl<'a> Emitter<'a> {
     }
 
     fn emit_expr(&mut self, expr: &hir::Expr) -> Reg {
-        match expr {
+        let src = match expr {
             hir::Expr::If(node) => Some(self.emit_if(node)),
             hir::Expr::While(node) => {
                 self.emit_while(node);
@@ -286,7 +286,13 @@ impl<'a> Emitter<'a> {
             &hir::Expr::Bool(value) => Some(self.emit_bool(value)),
             hir::Expr::Error => unreachable!("no expression can be an error"),
         }
-        .unwrap_or_else(|| self.alloc_reg())
+        .unwrap_or_else(|| self.alloc_reg());
+
+        let dst = self.alloc_reg();
+
+        self.instructions.push(Instruction::Copy { src, dst });
+
+        dst
     }
 
     fn emit_if(&mut self, node: &hir::If) -> Reg {
