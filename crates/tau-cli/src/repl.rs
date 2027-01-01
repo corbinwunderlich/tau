@@ -68,6 +68,9 @@ pub fn run() -> ExitCode {
         let emitter = Emitter::new(&hir, &ast.pool);
         let program = emitter.emit();
 
+        // TODO: use a single persistent vm
+        // will need a way for the emitter to append to the bytecode
+        // also needs recoverable panics, so probably an exception system
         let mut vm = Vm::new(&program);
 
         if let Err(panic) = vm.run() {
