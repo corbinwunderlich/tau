@@ -56,7 +56,6 @@ pub struct Vm<'p> {
 #[derive(Debug)]
 pub enum Panic {
     Overflow,
-    Underflow,
     ZeroDivisor,
     NegativeExponent,
     MaxFramesExceeded,
@@ -107,27 +106,13 @@ impl<'p> Vm<'p> {
                 Instruction::Copy { src, dst } => {
                     self.stack.write(dst, self.stack.read(src));
                 }
-                Instruction::AddInt { a, b, dst } => self
-                    .tac(a, b, dst, i64::checked_add)
-                    .ok_or(Panic::Overflow)?,
-                Instruction::SubInt { a, b, dst } => self
-                    .tac(a, b, dst, i64::checked_sub)
-                    .ok_or(Panic::Underflow)?,
-                Instruction::MulInt { a, b, dst } => self
-                    .tac(a, b, dst, i64::checked_mul)
-                    .ok_or(Panic::Overflow)?,
-                Instruction::DivInt { a, b, dst } => self
-                    .tac(a, b, dst, i64::checked_div)
-                    .ok_or(Panic::ZeroDivisor)?,
-                Instruction::ModInt { a, b, dst } => self
-                    .tac(a, b, dst, i64::checked_rem)
-                    .ok_or(Panic::ZeroDivisor)?,
+                Instruction::AddInt { a, b, dst } => self.add_int(a, b, dst)?,
+                Instruction::SubInt { a, b, dst } => self.sub_int(a, b, dst)?,
+                Instruction::MulInt { a, b, dst } => self.mul_int(a, b, dst)?,
+                Instruction::DivInt { a, b, dst } => self.div_int(a, b, dst)?,
+                Instruction::ModInt { a, b, dst } => self.mod_int(a, b, dst)?,
                 Instruction::PowInt { a, b, dst } => self.pow_int(a, b, dst)?,
-                Instruction::NegInt { src, dst } => {
-                    let value = self.stack.read_int(src).wrapping_neg();
-
-                    self.stack.write(dst, value);
-                }
+                Instruction::NegInt { src, dst } => self.neg_int(src, dst)?,
                 Instruction::ConcatStr { a, b, dst } => {
                     let whole = self.read_str(a).to_owned() + self.read_str(b);
                     let offset = self.heap.alloc_str(&whole);
@@ -207,6 +192,53 @@ impl<'p> Vm<'p> {
         self.stack.write(dst, value);
     }
 
+    fn add_int(&mut self, a: Reg, b: Reg, dst: Reg) -> Result<(), Panic> {
+        self.tac(a, b, dst, i64::checked_add)
+            .ok_or(Panic::Overflow)?;
+
+        Ok(())
+    }
+
+    fn sub_int(&mut self, a: Reg, b: Reg, dst: Reg) -> Result<(), Panic> {
+        self.tac(a, b, dst, i64::checked_sub)
+            .ok_or(Panic::Overflow)?;
+
+        Ok(())
+    }
+
+    fn mul_int(&mut self, a: Reg, b: Reg, dst: Reg) -> Result<(), Panic> {
+        self.tac(a, b, dst, i64::checked_mul)
+            .ok_or(Panic::Overflow)?;
+
+        Ok(())
+    }
+
+    fn div_int(&mut self, a: Reg, b: Reg, dst: Reg) -> Result<(), Panic> {
+        let (dividend, divisor) = (self.stack.read_int(a), self.stack.read_int(b));
+
+        if divisor == 0 {
+            return Err(Panic::ZeroDivisor);
+        }
+
+        self.stack
+            .write(dst, dividend.checked_div(divisor).ok_or(Panic::Overflow)?);
+
+        Ok(())
+    }
+
+    fn mod_int(&mut self, a: Reg, b: Reg, dst: Reg) -> Result<(), Panic> {
+        let (dividend, divisor) = (self.stack.read_int(a), self.stack.read_int(b));
+
+        if divisor == 0 {
+            return Err(Panic::ZeroDivisor);
+        }
+
+        self.stack
+            .write(dst, dividend.checked_rem(divisor).ok_or(Panic::Overflow)?);
+
+        Ok(())
+    }
+
     fn pow_int(&mut self, a: Reg, b: Reg, dst: Reg) -> Result<(), Panic> {
         let (base, exponent) = (self.stack.read_int(a), self.stack.read_int(b));
 
@@ -218,6 +250,18 @@ impl<'p> Vm<'p> {
 
         self.stack
             .write(dst, base.checked_pow(exponent).ok_or(Panic::Overflow)?);
+
+        Ok(())
+    }
+
+    fn neg_int(&mut self, src: Reg, dst: Reg) -> Result<(), Panic> {
+        self.stack.write(
+            dst,
+            self.stack
+                .read_int(src)
+                .checked_neg()
+                .ok_or(Panic::Overflow)?,
+        );
 
         Ok(())
     }
