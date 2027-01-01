@@ -1,4 +1,4 @@
-use std::{iter, mem};
+use std::mem;
 
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
@@ -27,8 +27,6 @@ pub fn expand(function: &mut ItemFn) -> Result<TokenStream> {
         ReturnType::Type(_, ty) => quote! { #ty },
     };
 
-    let iter = iter::repeat_n(TokenStream::new(), args.len());
-
     Ok(quote! {
         #[allow(non_upper_case_globals)]
         #vis const #name: ::tau::native::Native = {
@@ -41,7 +39,7 @@ pub fn expand(function: &mut ItemFn) -> Result<TokenStream> {
                     ret: <#ret as ::tau::native::Return>::TYPE
                 },
                 func: |heap, args| {
-                    let (#(Some(#args)),*) = (#(#iter args.next()),*) else {
+                    let &[#(#args),*] = args else {
                         unreachable!("args were already checked by the analyzer");
                     };
 

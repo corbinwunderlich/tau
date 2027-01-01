@@ -116,6 +116,10 @@ impl Stack {
         self.buffer[self.slot(reg)]
     }
 
+    pub fn read_range(&self, start: Reg, end: Reg) -> &[Value] {
+        &self.buffer[self.slot(start)..self.slot(end)]
+    }
+
     #[must_use]
     pub fn read_raw(&self, reg: Reg) -> u64 {
         unsafe { self.read(reg).byte }
