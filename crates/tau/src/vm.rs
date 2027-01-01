@@ -122,9 +122,7 @@ impl<'p> Vm<'p> {
                 Instruction::ModInt { a, b, dst } => self
                     .tac(a, b, dst, i64::checked_rem)
                     .ok_or(Panic::ZeroDivisor)?,
-                Instruction::PowInt { a, b, dst } => self
-                    .tac(a, b, dst, |a, b| Some(a.pow(b.try_into().ok()?)))
-                    .ok_or(Panic::NegativeExponent)?,
+                Instruction::PowInt { a, b, dst } => self.pow_int(a, b, dst)?,
                 Instruction::NegInt { src, dst } => {
                     let value = self.stack.read_int(src).wrapping_neg();
 
@@ -207,6 +205,21 @@ impl<'p> Vm<'p> {
         };
 
         self.stack.write(dst, value);
+    }
+
+    fn pow_int(&mut self, a: Reg, b: Reg, dst: Reg) -> Result<(), Panic> {
+        let (base, exponent) = (self.stack.read_int(a), self.stack.read_int(b));
+
+        if exponent < 0 {
+            return Err(Panic::NegativeExponent);
+        }
+
+        let exponent = u32::try_from(exponent).map_err(|_| Panic::Overflow)?;
+
+        self.stack
+            .write(dst, base.checked_pow(exponent).ok_or(Panic::Overflow)?);
+
+        Ok(())
     }
 
     fn call(&mut self, src: Reg, args: u32, dst: Reg) {
