@@ -1,6 +1,7 @@
+use alloc::vec::Vec;
 use core::mem;
 
-use alloc::vec::Vec;
+use crate::mem::Allocator;
 
 #[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -57,17 +58,14 @@ impl Heap {
             data: &self.arena[offset + size_of::<Tag>() + size_of::<usize>()..][..len],
         }
     }
+}
 
-    #[must_use]
-    pub fn alloc_str(&mut self, string: &str) -> usize {
+impl Allocator for Heap {
+    fn alloc_str(&mut self, string: &str) -> usize {
         self.push(Tag::Str, string.as_bytes())
     }
 
-    /// # Panics
-    ///
-    /// Panics if the heap has been corrupted with non utf8 data
-    #[must_use]
-    pub fn get_str(&self, offset: usize) -> &str {
+    fn get_str(&self, offset: usize) -> &str {
         let header = self.header(offset);
 
         debug_assert_eq!(header.tag, Tag::Str);

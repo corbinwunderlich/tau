@@ -5,7 +5,6 @@ use alloc::boxed::Box;
 use crate::{
     ast::Dump,
     hir::{FunctionId, GlobalId, LocalId},
-    vm::NativeFn,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -94,7 +93,6 @@ pub enum Function {
         name: &'static str,
         params: u32,
         ret: Type,
-        func: NativeFn,
     },
     Bytecode {
         name: Box<str>,

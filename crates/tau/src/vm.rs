@@ -3,6 +3,8 @@ use alloc::{borrow::ToOwned, boxed::Box, vec};
 use crate::{
     bytecode::{Const, ConstId, Function, Instruction, InstructionIndex, Program, Reg},
     hir::{FunctionId, GlobalId},
+    mem::{Allocator, Value},
+    native::NativeFn,
     vm::stack::Stack,
 };
 
@@ -11,46 +13,14 @@ pub use heap::Heap;
 
 mod stack;
 
-#[derive(Clone, Copy)]
-pub union Value {
-    pub byte: u64,
-    pub int: i64,
-    pub bool: bool,
-}
-
-impl Default for Value {
-    fn default() -> Self {
-        Self { byte: 0 }
-    }
-}
-
-impl From<u64> for Value {
-    fn from(byte: u64) -> Self {
-        Value { byte }
-    }
-}
-
-impl From<i64> for Value {
-    fn from(int: i64) -> Self {
-        Value { int }
-    }
-}
-
-impl From<bool> for Value {
-    fn from(bool: bool) -> Self {
-        Value { bool }
-    }
-}
-
-pub type NativeFn = fn(heap: &Heap, args: &[Value]) -> Value;
-
-pub struct Vm<'p> {
-    program: &'p Program,
+pub struct Vm<'a, A: Allocator> {
+    program: &'a Program,
+    natives: &'a [NativeFn<A>],
 
     globals: Box<[Value]>,
 
     stack: Stack,
-    heap: Heap,
+    heap: A,
 }
 
 #[derive(Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -74,18 +44,30 @@ pub enum Panic {
     MaxStepsExceeded,
 }
 
-impl<'p> Vm<'p> {
+impl<'a> Vm<'a, Heap> {
+    #[must_use]
+    pub fn new(program: &'a Program, natives: impl Into<&'static [NativeFn<Heap>]>) -> Self {
+        Self::with_allocator(program, natives, Heap::new())
+    }
+}
+
+impl<'a, A: Allocator + 'static> Vm<'a, A> {
     pub const MAX_FRAMES: usize = 1000;
 
     #[must_use]
-    pub fn new(program: &'p Program) -> Self {
+    pub fn with_allocator(
+        program: &'a Program,
+        natives: impl Into<&'static [NativeFn<A>]>,
+        allocator: A,
+    ) -> Self {
         Self {
             program,
+            natives: natives.into(),
 
             globals: vec![Value::default(); program.globals.len()].into_boxed_slice(),
 
             stack: Stack::new(),
-            heap: Heap::new(),
+            heap: allocator,
         }
     }
 
@@ -293,10 +275,10 @@ impl<'p> Vm<'p> {
         let function = self.program.function(id);
 
         match function {
-            Function::Native { func, .. } => self.stack.write(
+            Function::Native { .. } => self.stack.write(
                 dst,
-                func(
-                    &self.heap,
+                self.natives[id.index()](
+                    &mut self.heap,
                     self.stack.read_range(Reg(src.0 + 1), Reg(src.0 + 1 + args)),
                 ),
             ),

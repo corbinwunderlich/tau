@@ -29,14 +29,16 @@ pub fn expand(function: &mut ItemFn) -> Result<TokenStream> {
 
     Ok(quote! {
         #[allow(non_upper_case_globals)]
-        #vis const #name: ::tau::native::Native = {
+        #vis const fn #name<A: ::tau::mem::Allocator>() -> ::tau::native::Native<A> {
             #function
 
             ::tau::native::Native {
-                name: ::core::stringify!(#name),
-                signature: ::tau::hir::FunctionSignature {
-                    params: &[#(<#types as ::tau::native::Param>::TYPE),*],
-                    ret: <#ret as ::tau::native::Return>::TYPE
+                decl: ::tau::native::NativeDeclaration {
+                    name: ::core::stringify!(#name),
+                    signature: ::tau::hir::FunctionSignature {
+                        params: &[#(<#types as ::tau::native::Param>::TYPE),*],
+                        ret: <#ret as ::tau::native::Return>::TYPE
+                    },
                 },
                 func: |heap, args| {
                     let &[#(#args),*] = args else {
@@ -48,6 +50,6 @@ pub fn expand(function: &mut ItemFn) -> Result<TokenStream> {
                     ))
                 }
             }
-        };
+        }
     })
 }

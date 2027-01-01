@@ -6,7 +6,7 @@ use bumpalo::{Bump, collections::Vec as BumpVec};
 use crate::{
     hir::{self, FunctionId, GlobalId, LocalId, Ty},
     lexer::pool::{self, Pool},
-    native::Native,
+    native::NativeDeclaration,
 };
 
 #[derive(Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -90,7 +90,11 @@ pub struct Table<'arena> {
 }
 
 impl<'arena> Table<'arena> {
-    pub fn new(arena: &'arena Bump, pool: &Pool<pool::Resolved>, natives: &[Native]) -> Self {
+    pub fn new(
+        arena: &'arena Bump,
+        pool: &Pool<pool::Resolved>,
+        natives: impl Into<&'static [NativeDeclaration]>,
+    ) -> Self {
         let mut table = Self {
             functions: Vec::new(),
             globals: BumpVec::new_in(arena),
@@ -100,9 +104,9 @@ impl<'arena> Table<'arena> {
             scope: Scope::new(pool.len()),
         };
 
-        for &Native {
+        for &NativeDeclaration {
             name, signature, ..
-        } in natives
+        } in natives.into()
         {
             let Some(name) = pool.index_of(name) else {
                 continue;

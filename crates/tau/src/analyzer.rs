@@ -16,7 +16,7 @@ use crate::{
     diagnostics::{Diagnostic, DiagnosticEngine},
     hir::{self, FunctionId, LocalId, Ty as _, op},
     lexer::pool::{self, builtin},
-    native::Native,
+    native::NativeDeclaration,
     source::{self, HasSpan as _, Spanned},
 };
 
@@ -28,7 +28,7 @@ pub struct Analyzer<'arena, 'ast, 'd, 'diag> {
     diags: &'d DiagnosticEngine<'diag>,
 
     ast: &'ast Ast<'ast>,
-    natives: &'static [Native],
+    natives: &'static [NativeDeclaration],
 
     symbols: symbols::Table<'arena>,
     body: Body,
@@ -39,12 +39,24 @@ struct Body {
 }
 
 impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
-    pub fn new(
+    #[must_use]
+    pub fn without_natives(
         arena: &'arena Bump,
         diags: &'d DiagnosticEngine<'diag>,
         ast: &'ast Ast<'ast>,
-        natives: &'static [Native],
     ) -> Self {
+        Self::with_natives(arena, diags, ast, &[] as &[NativeDeclaration])
+    }
+
+    #[must_use]
+    pub fn with_natives(
+        arena: &'arena Bump,
+        diags: &'d DiagnosticEngine<'diag>,
+        ast: &'ast Ast<'ast>,
+        natives: impl Into<&'static [NativeDeclaration]>,
+    ) -> Self {
+        let natives = natives.into();
+
         Self {
             arena,
             diags,
@@ -128,7 +140,6 @@ impl<'arena, 'ast, 'd, 'diag> Analyzer<'arena, 'ast, 'd, 'diag> {
         functions.extend(self.natives.iter().map(|native| hir::Function::Native {
             name: native.name,
             signature: native.signature,
-            func: native.func,
         }));
 
         for (id, decl) in decls.into_iter().enumerate().map(|(index, decl)| {

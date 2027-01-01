@@ -11,10 +11,11 @@ use tau::{
         pool::{self, Pool},
         token::Token,
     },
-    native::Native,
+    mem::Allocator,
+    native::{Native, Natives},
     parser::Parser,
     source::{self, Spanned},
-    vm::{Panic, Vm, VmLimit},
+    vm::{Heap, Panic, Vm, VmLimit},
 };
 
 fn new_entry_and_diagnostics<'src>(
@@ -102,7 +103,7 @@ pub fn analyze<'src>(
     let lexer = Lexer::without_natives(entry, arena, diagnostics);
     let parser = Parser::new(lexer, arena, diagnostics);
     let ast = parser.parse();
-    let analyzer = Analyzer::new(arena, diagnostics, &ast, &[]);
+    let analyzer = Analyzer::without_natives(arena, diagnostics, &ast);
     let program = analyzer.analyze();
 
     (arena, program, ast.pool, map, diagnostics)
@@ -116,7 +117,7 @@ pub fn emit<'src>(
     let lexer = Lexer::without_natives(entry, arena, diagnostics);
     let parser = Parser::new(lexer, arena, diagnostics);
     let ast = parser.parse();
-    let analyzer = Analyzer::new(arena, diagnostics, &ast, &[]);
+    let analyzer = Analyzer::without_natives(arena, diagnostics, &ast);
     let hir = analyzer.analyze();
 
     assert!(
@@ -140,13 +141,13 @@ pub fn emit<'src>(
     (program, ast.pool)
 }
 
-pub fn run<'src>(text: impl Into<&'src str>, natives: &'static [Native]) -> Option<Panic> {
+pub fn run<'src>(text: impl Into<&'src str>, natives: Natives<Heap>) -> Option<Panic> {
     let (arena, map, entry, diagnostics) = new_entry_and_diagnostics(text);
 
-    let lexer = Lexer::with_natives(entry, arena, natives, diagnostics);
+    let lexer = Lexer::with_natives(entry, arena, &natives, diagnostics);
     let parser = Parser::new(lexer, arena, diagnostics);
     let ast = parser.parse();
-    let analyzer = Analyzer::new(arena, diagnostics, &ast, natives);
+    let analyzer = Analyzer::with_natives(arena, diagnostics, &ast, &natives);
     let hir = analyzer.analyze();
 
     assert!(
@@ -167,6 +168,6 @@ pub fn run<'src>(text: impl Into<&'src str>, natives: &'static [Native]) -> Opti
     let emitter = Emitter::new(&hir, &ast.pool);
     let program = emitter.emit();
 
-    let mut vm = Vm::new(&program);
+    let mut vm = Vm::new(&program, natives);
     vm.run(VmLimit::new(0x0010_0000)).err()
 }

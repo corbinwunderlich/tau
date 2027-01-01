@@ -3,7 +3,7 @@ use core::num::NonZeroU32;
 
 use bumpalo::Bump;
 
-use crate::{HashMap, diagnostics::DiagnosticFmt, native::Native};
+use crate::{HashMap, diagnostics::DiagnosticFmt, native::NativeDeclaration};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Index(NonZeroU32);
@@ -78,8 +78,8 @@ impl<'a> Pool<Lexing<'a>> {
     }
 
     #[must_use]
-    pub fn with_natives(arena: &'a Bump, natives: &[Native]) -> Self {
-        Self::seeded(arena, natives.iter().map(|native| native.name))
+    pub fn with_natives(arena: &'a Bump, natives: impl Into<&'static [NativeDeclaration]>) -> Self {
+        Self::seeded(arena, natives.into().iter().map(|native| native.name))
     }
 
     #[must_use]

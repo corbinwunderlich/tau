@@ -15,7 +15,7 @@ use crate::{
         pool::Pool,
         token::Token,
     },
-    native::Native,
+    native::NativeDeclaration,
     source::{self, Spanned},
 };
 
@@ -82,7 +82,7 @@ impl<'arena, 'src, 'd, 'diag> Lexer<'arena, 'src, 'd, 'diag> {
     pub fn with_natives(
         source_entry: &'src source::Entry,
         arena: &'arena Bump,
-        natives: &[Native],
+        natives: impl Into<&'static [NativeDeclaration]>,
         diagnostics: &'d DiagnosticEngine<'diag>,
     ) -> Self {
         Self::with_pool(

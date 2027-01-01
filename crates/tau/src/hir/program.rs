@@ -4,7 +4,6 @@ use crate::{
     ast::Dump,
     hir::{Block, Ty, Type},
     lexer::pool,
-    vm::NativeFn,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -109,7 +108,6 @@ pub enum Function<'a> {
     Native {
         name: &'static str,
         signature: FunctionSignature<'a>,
-        func: NativeFn,
     },
     Bytecode {
         name: pool::Index,

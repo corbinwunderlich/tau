@@ -100,15 +100,10 @@ impl<'a> Emitter<'a> {
                 .functions
                 .iter()
                 .map(|function| match function {
-                    &hir::Function::Native {
-                        name,
-                        signature,
-                        func,
-                    } => bytecode::Function::Native {
+                    &hir::Function::Native { name, signature } => bytecode::Function::Native {
                         name,
                         params: signature.params.len() as u32,
                         ret: Self::emit_ty(signature.ret),
-                        func,
                     },
                     hir::Function::Bytecode {
                         name,

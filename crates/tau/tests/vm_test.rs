@@ -1,6 +1,10 @@
 use assert2::check;
 use indoc::indoc;
-use tau::{native::Native, vm::Panic};
+use tau::{
+    native::Natives,
+    natives,
+    vm::{Heap, Panic},
+};
 use tau_macros::native;
 
 use crate::common::run;
@@ -52,7 +56,7 @@ const fn ret_bool() -> bool {
     true
 }
 
-const NATIVES: &[Native] = &[
+const NATIVES: Natives<Heap> = natives![Heap:
     assert,
     assert_int_eq,
     assert_int_ne,

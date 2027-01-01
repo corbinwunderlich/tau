@@ -7,10 +7,11 @@ use tau::{
     diagnostics::DiagnosticEngine,
     emitter::Emitter,
     lexer::Lexer,
-    native::Native,
+    native::Natives,
+    natives,
     parser::Parser,
     source,
-    vm::{Vm, VmLimit},
+    vm::{Heap, Vm, VmLimit},
 };
 use tau_macros::native;
 
@@ -21,7 +22,7 @@ fn print(string: &str) {
     println!("{string}");
 }
 
-const NATIVES: &[Native] = &[print];
+const NATIVES: Natives<Heap> = natives![Heap: print];
 
 pub fn run() -> ExitCode {
     let Ok(mut editor) = DefaultEditor::new() else {
@@ -60,7 +61,7 @@ pub fn run() -> ExitCode {
             continue;
         }
 
-        let analyzer = Analyzer::new(&arena, &diagnostics, &ast, NATIVES);
+        let analyzer = Analyzer::with_natives(&arena, &diagnostics, &ast, NATIVES);
         let hir = analyzer.analyze();
 
         for render in diagnostics.render(&map, &ast.pool, &DIAGNOSTICS_RENDERER) {
@@ -77,7 +78,7 @@ pub fn run() -> ExitCode {
         // TODO: use a single persistent vm
         // will need a way for the emitter to append to the bytecode
         // also needs recoverable panics, so probably an exception system
-        let mut vm = Vm::new(&program);
+        let mut vm = Vm::new(&program, NATIVES);
 
         if let Err(panic) = vm.run(VmLimit::new(0x0FFF_FFFF)) {
             anstream::eprintln!("VM panicked: {panic:?}");
