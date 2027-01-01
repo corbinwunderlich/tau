@@ -53,7 +53,7 @@ pub struct Vm<'p> {
     heap: Heap,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Panic {
     Overflow,
     ZeroDivisor,
@@ -62,6 +62,8 @@ pub enum Panic {
 }
 
 impl<'p> Vm<'p> {
+    pub const MAX_FRAMES: usize = 1000;
+
     #[must_use]
     pub fn new(program: &'p Program) -> Self {
         Self {
@@ -75,8 +77,6 @@ impl<'p> Vm<'p> {
     }
 
     pub fn run(&mut self) -> Result<(), Panic> {
-        const MAX_FRAMES: usize = 1000;
-
         self.stack.push(
             self.program.entry,
             self.program.function(self.program.entry).size(),
@@ -84,7 +84,7 @@ impl<'p> Vm<'p> {
         );
 
         loop {
-            if self.stack.depth() > MAX_FRAMES {
+            if self.stack.depth() > Self::MAX_FRAMES {
                 return Err(Panic::MaxFramesExceeded);
             }
 

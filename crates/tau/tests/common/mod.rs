@@ -11,8 +11,10 @@ use tau::{
         pool::{self, Pool},
         token::Token,
     },
+    native::Native,
     parser::Parser,
     source::{self, Spanned},
+    vm::{Panic, Vm},
 };
 
 fn new_entry_and_diagnostics<'src>(
@@ -109,7 +111,7 @@ pub fn analyze<'src>(
 pub fn emit<'src>(
     text: impl Into<&'src str>,
 ) -> (bytecode::Program, Pool<pool::Resolved<'static>>) {
-    let (arena, _, entry, diagnostics) = new_entry_and_diagnostics(text);
+    let (arena, map, entry, diagnostics) = new_entry_and_diagnostics(text);
 
     let lexer = Lexer::new(entry, arena, diagnostics);
     let parser = Parser::new(lexer, arena, diagnostics);
@@ -117,10 +119,54 @@ pub fn emit<'src>(
     let analyzer = Analyzer::new(arena, diagnostics, &ast, &[]);
     let hir = analyzer.analyze();
 
-    assert!(!diagnostics.is_err());
+    assert!(
+        !diagnostics.is_err(),
+        "{}",
+        diagnostics
+            .render(
+                map,
+                &ast.pool,
+                &tau::diagnostics::renderer::AnnotateSnippetsRenderer::new(
+                    &annotate_snippets::Renderer::plain()
+                        .decor_style(annotate_snippets::renderer::DecorStyle::Ascii),
+                ),
+            )
+            .join("\n")
+    );
 
     let emitter = Emitter::new(&hir, &ast.pool);
     let program = emitter.emit();
 
     (program, ast.pool)
+}
+
+pub fn run<'src>(text: impl Into<&'src str>, natives: &'static [Native]) -> Option<Panic> {
+    let (arena, map, entry, diagnostics) = new_entry_and_diagnostics(text);
+
+    let lexer = Lexer::with_natives(entry, arena, natives, diagnostics);
+    let parser = Parser::new(lexer, arena, diagnostics);
+    let ast = parser.parse();
+    let analyzer = Analyzer::new(arena, diagnostics, &ast, natives);
+    let hir = analyzer.analyze();
+
+    assert!(
+        !diagnostics.is_err(),
+        "{}",
+        diagnostics
+            .render(
+                map,
+                &ast.pool,
+                &tau::diagnostics::renderer::AnnotateSnippetsRenderer::new(
+                    &annotate_snippets::Renderer::plain()
+                        .decor_style(annotate_snippets::renderer::DecorStyle::Ascii),
+                ),
+            )
+            .join("\n")
+    );
+
+    let emitter = Emitter::new(&hir, &ast.pool);
+    let program = emitter.emit();
+
+    let mut vm = Vm::new(&program);
+    vm.run().err()
 }
