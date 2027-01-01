@@ -18,10 +18,10 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: x86_64-unknown-none
+          targets: thumbv7em-none-eabihf
       - name: Cache Cargo dependencies
         uses: Swatinem/rust-cache@v2
       - name: Check no_std compilation without default features
-        run: cargo check -p tau --no-default-features --target x86_64-unknown-none
+        run: cargo check -p tau --no-default-features --target thumbv7em-none-eabihf
       - name: Check Clippy lints for no_std
-        run: cargo clippy -p tau --no-default-features --target x86_64-unknown-none
+        run: cargo clippy -p tau --no-default-features --target thumbv7em-none-eabihf
