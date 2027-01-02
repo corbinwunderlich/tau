@@ -64,6 +64,7 @@ fn max_frames() {
 }
 
 #[test]
+#[cfg_attr(miri, ignore)]
 fn max_steps() {
     check_panic("while true {}", Panic::MaxStepsExceeded);
 }

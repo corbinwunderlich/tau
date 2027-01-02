@@ -25,3 +25,20 @@ jobs:
         run: cargo clippy --workspace
       - name: Run tests
         run: cargo test -p tau
+  check-miri:
+    name: Run Miri checks
+    needs: build-std
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: miri
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+      - name: Run tests
+        run: cargo miri test -p tau --test vm_test
+        env:
+          MIRIFLAGS: "-Zmiri-ignore-leaks"
