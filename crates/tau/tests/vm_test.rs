@@ -1,72 +1,50 @@
 use assert2::check;
 use indoc::indoc;
-use tau::{
-    native::Natives,
-    natives,
-    vm::{Heap, Panic},
-};
-use tau_macros::native;
+use tau::vm::Panic;
+use tau_macros::natives;
 
 use crate::common::run;
 
 mod common;
 
-#[native]
-fn assert(condition: bool) {
-    check!(condition);
-}
+#[natives]
+mod natives {
+    fn assert(condition: bool) {
+        check!(condition);
+    }
 
-#[native]
-fn assert_int_eq(a: i64, b: i64) {
-    check!(a == b);
-}
+    fn assert_int_eq(a: i64, b: i64) {
+        check!(a == b);
+    }
 
-#[native]
-fn assert_int_ne(a: i64, b: i64) {
-    check!(a != b);
-}
+    fn assert_int_ne(a: i64, b: i64) {
+        check!(a != b);
+    }
 
-#[native]
-fn assert_bool_eq(a: bool, b: bool) {
-    check!(a == b);
-}
+    fn assert_bool_eq(a: bool, b: bool) {
+        check!(a == b);
+    }
 
-#[native]
-fn assert_bool_ne(a: bool, b: bool) {
-    check!(a != b);
-}
+    fn assert_bool_ne(a: bool, b: bool) {
+        check!(a != b);
+    }
 
-#[native]
-fn assert_str_eq(a: &str, b: &str) {
-    check!(a == b);
-}
+    fn assert_str_eq(a: &str, b: &str) {
+        check!(a == b);
+    }
 
-#[native]
-fn assert_str_ne(a: &str, b: &str) {
-    check!(a != b);
-}
+    fn assert_str_ne(a: &str, b: &str) {
+        check!(a != b);
+    }
 
-#[native]
-const fn ret_int() -> i64 {
-    18
-}
+    const fn ret_int() -> i64 {
+        18
+    }
 
-#[native]
-const fn ret_bool() -> bool {
-    true
+    const fn ret_bool() -> bool {
+        true
+    }
 }
-
-const NATIVES: Natives<Heap> = natives![Heap:
-    assert,
-    assert_int_eq,
-    assert_int_ne,
-    assert_bool_eq,
-    assert_bool_ne,
-    assert_str_eq,
-    assert_str_ne,
-    ret_int,
-    ret_bool,
-];
 
 fn check_panic<'src>(text: impl Into<&'src str>, expected: Panic) {
     let result = run(text, NATIVES);

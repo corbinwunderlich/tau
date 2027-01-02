@@ -1,9 +1,9 @@
 use proc_macro::TokenStream;
-use syn::{DeriveInput, ItemFn, parse_macro_input};
+use syn::{DeriveInput, ItemMod, parse_macro_input};
 
 mod derive_diagnostic;
 mod derive_spanned;
-mod native;
+mod natives;
 
 #[proc_macro_derive(Spanned)]
 pub fn derive_spanned(input: TokenStream) -> TokenStream {
@@ -22,10 +22,10 @@ pub fn derive_diagnostic(input: TokenStream) -> TokenStream {
 }
 
 #[proc_macro_attribute]
-pub fn native(_: TokenStream, item: TokenStream) -> TokenStream {
-    let mut input = parse_macro_input!(item as ItemFn);
+pub fn natives(_: TokenStream, item: TokenStream) -> TokenStream {
+    let mut input = parse_macro_input!(item as ItemMod);
 
-    native::expand(&mut input)
+    natives::expand(&mut input)
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }

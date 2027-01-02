@@ -42,13 +42,6 @@ impl<A: Allocator> From<&Natives<A>> for &'static [NativeDeclaration] {
     }
 }
 
-#[macro_export]
-macro_rules! natives {
-    ($allocator:ty : $($native:ident),+ $(,)?) => {
-        Natives::new(&[$($native::<$allocator>().func),+], &[$($native::<$allocator>().decl),+])
-    };
-}
-
 #[derive(Clone, Copy)]
 pub struct NativeDeclaration {
     pub name: &'static str,

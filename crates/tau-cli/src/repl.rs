@@ -7,22 +7,20 @@ use tau::{
     diagnostics::DiagnosticEngine,
     emitter::Emitter,
     lexer::Lexer,
-    native::Natives,
-    natives,
     parser::Parser,
     source,
-    vm::{Heap, Vm, VmLimit},
+    vm::{Vm, VmLimit},
 };
-use tau_macros::native;
+use tau_macros::natives;
 
 use crate::DIAGNOSTICS_RENDERER;
 
-#[native]
-fn print(string: &str) {
-    println!("{string}");
+#[natives]
+mod natives {
+    fn print(string: &str) {
+        println!("{string}");
+    }
 }
-
-const NATIVES: Natives<Heap> = natives![Heap: print];
 
 pub fn run() -> ExitCode {
     let Ok(mut editor) = DefaultEditor::new() else {
