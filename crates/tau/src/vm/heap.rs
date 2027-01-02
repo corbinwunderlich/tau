@@ -1,5 +1,4 @@
 use alloc::vec::Vec;
-use core::mem;
 
 use crate::mem::Allocator;
 
@@ -11,7 +10,10 @@ pub enum Tag {
 
 impl From<u8> for Tag {
     fn from(value: u8) -> Self {
-        unsafe { mem::transmute(value) }
+        match value {
+            0 => Self::Str,
+            _ => unreachable!("{value} must be convertible to Tag"),
+        }
     }
 }
 
